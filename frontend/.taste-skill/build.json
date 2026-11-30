@@ -1,0 +1,11 @@
+{
+ "page": "dist/index.html",
+ "url": null,
+ "root": "dist",
+ "kind": "software",
+ "category": "RGB biometrics",
+ "primary": "Explore solutions",
+ "rounds": 3,
+ "start": "2026-11-30T03:40:29.096Z",
+ "by": "gate.mjs --start"
+}

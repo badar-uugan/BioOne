@@ -1,0 +1,46 @@
+# Frontend tools and generated output
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Python environments, build output and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+.aws/
+
+# Local data, biometric artifacts and model weights
+captures/
+datasets/
+embeddings/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+pgdata/
+*.sqlite3
+
+# Operating system and editor state
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

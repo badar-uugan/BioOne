@@ -27,6 +27,7 @@ const titles: Record<string, string> = {
 
 function Navigation() {
   const { language, setLanguage, t } = useLanguage()
+  const nextLanguage = language === 'mn' ? 'en' : 'mn'
   const { pathname, hash } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -66,15 +67,14 @@ function Navigation() {
   ]
 
   const languageSwitch = (
-    <div className="language-switch" role="group" aria-label={t('Language')}>
-      {(['mn', 'en'] as const).map((option) => (
-        <button key={option} type="button" lang={option}
-          aria-label={option === 'mn' ? 'Монгол' : 'English'}
-          aria-pressed={language === option} onClick={() => setLanguage(option)}>
-          {option === 'mn' ? 'МН' : 'EN'}
-        </button>
-      ))}
-    </div>
+    <button
+      className="language-switch"
+      type="button"
+      aria-label={nextLanguage === 'en' ? 'EN · Англи хэл рүү солих' : 'МН · Switch to Mongolian'}
+      onClick={() => setLanguage(nextLanguage)}
+    >
+      {nextLanguage === 'en' ? 'EN' : 'МН'}
+    </button>
   )
 
   return (

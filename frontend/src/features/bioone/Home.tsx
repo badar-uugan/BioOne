@@ -1,11 +1,14 @@
-import { ArrowRight, CreditCard, Eye, Hand, Play, ScanFace, Waves } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import { ArrowRight, CreditCard, Hand, Play, ScanFace } from 'lucide-react'
+import { useEffect, useRef, type ComponentProps } from 'react'
+import { animate } from 'motion/mini'
+import { useInView, useReducedMotion } from 'motion/react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
 import { activeProducts, futureProducts } from '../../app/products'
-import BlurText from '../../components/BlurText'
+import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
 import { HeroBiometrics } from './HeroBiometrics'
+import { ResearchCards } from './ResearchCards'
 import './home.css'
 
 const asciiStyle = {
@@ -30,47 +33,87 @@ const facts = [
   ['B1Pay + B1ID', 'In one place'],
 ] as const
 
-const researchTopics = [
-  [Hand, 'Palm vein', 'Research into vein patterns beneath the palm.'],
-  [ScanFace, '3D face', 'Research into facial depth and shape.'],
-  [Eye, 'Iris recognition', 'Research into the texture of the iris.'],
-] as const
+const restingPose = 'translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)'
+
+function SolutionName({ name }: { name: string }) {
+  return <h3>{name.slice(0, 2)}<span className="solution-name-suffix">{name.slice(2)}</span></h3>
+}
 
 function ProductArt({ payment }: { payment: boolean }) {
-  return <div className={'solution-art ' + (payment ? 'wallet-art' : 'identity-art')} aria-hidden="true">
-    {payment ? <div className="wallet-card"><CreditCard /><Waves /><b>B1Pay</b><i /></div> :
-      <div className="identity-card"><ScanFace /><span /><i /><b>B1ID</b></div>}
-  </div>
+  const artRef = useRef<HTMLDivElement>(null)
+  const pivotRef = useRef<HTMLDivElement>(null)
+  const animationRef = useRef<ReturnType<typeof animate> | null>(null)
+  const inView = useInView(artRef, { amount: 0.25 })
+  const reducedMotion = useReducedMotion()
+  const Icon = payment ? CreditCard : ScanFace
+
+  useEffect(() => {
+    const pivot = pivotRef.current
+    if (reducedMotion || !pivot?.animate) return
+
+    const poses = payment
+      ? ['translate3d(4px, -15px, 16px) rotateX(-9deg) rotateY(25deg) rotateZ(9deg)',
+        'translate3d(-3px, -5px, 3px) rotateX(4deg) rotateY(-8deg) rotateZ(-4deg)']
+      : ['translate3d(-4px, -6px, 4px) rotateX(5deg) rotateY(10deg) rotateZ(5deg)',
+        'translate3d(3px, -15px, 15px) rotateX(-12deg) rotateY(-24deg) rotateZ(-9deg)']
+
+    const animation = animate(pivot, {
+      transform: [restingPose, ...poses, restingPose],
+    }, { autoplay: false, duration: payment ? 4.3 : 4.7, repeat: Infinity, ease: 'easeInOut' })
+    animationRef.current = animation
+
+    return () => {
+      animation.cancel()
+      animationRef.current = null
+    }
+  }, [payment, reducedMotion])
+
+  useEffect(() => {
+    if (inView && !reducedMotion) animationRef.current?.play()
+    else animationRef.current?.pause()
+  }, [inView, reducedMotion])
+
+  return (
+    <div ref={artRef} className="solution-art" aria-hidden="true">
+      <div ref={pivotRef} className="solution-object-pivot">
+        <div className="solution-object">
+          <div className="solution-object-face">
+            <Icon className="solution-object-symbol" />
+            {payment ? <Hand className="solution-object-palm" /> : <span className="solution-object-details" />}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function Home() {
   const { t } = useLanguage()
   return <div className="bio-home">
-    <section className="intro-stage" data-enter aria-labelledby="intro-heading">
+    <section className="intro-stage" aria-labelledby="intro-heading">
       <div className="intro-ascii" aria-hidden="true">
         <GradientASCII {...asciiStyle} shape="horizon" />
       </div>
       <div className="container intro-foreground">
         <div className="intro-layout">
-          <div className="intro-text">
-            <p className="intro-kicker">{t('RGB biometric platform')}</p>
-            <h1 id="intro-heading">{t('Payments and attendance')} <em>{t('with biometrics.')}</em></h1>
-            <p className="intro-summary">{t('Explore palm and face recognition for contactless payments with B1Pay and classroom attendance with B1ID.')}</p>
+          <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
+            <h1 id="intro-heading">{t('Payments and attendance.')} <em>{t('With your palm or face.')}</em></h1>
+            <p className="intro-summary">{t('B1Pay is for contactless payments and B1ID is for classroom attendance. Palmprint and face recognition are planned for both.')}</p>
             <div className="intro-actions">
-              <Link className="action-solid" to="/#solutions">{t('Explore solutions')} <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>
               <Link className="action-outline" to="/demo"><Play size={16} aria-hidden="true" />{t('Watch the demo')}</Link>
             </div>
-          </div>
+          </AnimatedContent>
           <HeroBiometrics />
         </div>
-        <dl className="platform-facts">
+        <AnimatedContent as="dl" className="platform-facts" distance={14} stagger={0.075} duration={0.55}>
           {facts.map(([label, value]) => (
             <div key={label}>
               <dt>{t(label)}</dt>
-              <dd><BlurText key={t(value)} text={t(value)} delay={85} distance={12} stepDuration={0.25} /></dd>
+              <dd>{t(value)}</dd>
             </div>
           ))}
-        </dl>
+        </AnimatedContent>
       </div>
     </section>
     <section id="solutions" tabIndex={-1} className="solution-block" aria-labelledby="solutions-heading">
@@ -78,25 +121,27 @@ export function Home() {
         <GradientASCII {...asciiStyle} shape="pinch" dpr={1.25} />
       </div>
       <div className="container section-foreground">
-        <h2 id="solutions-heading">{t('Solutions')}</h2>
-        <div className="core-grid">
+        <AnimatedContent distance={18} duration={0.55}>
+          <h2 id="solutions-heading">{t('Solutions')}</h2>
+        </AnimatedContent>
+        <AnimatedContent className="core-grid" distance={24} stagger={0.08} threshold={0.08} duration={0.65}>
           {activeProducts.map(({ name, path, category, summary }) => {
             const pay = name === 'B1Pay'
-            return <Link key={path} to={path} className={`core-card ${pay ? 'pay-card' : 'id-card'}`}>
+            return <Link key={path} to={path} className={`glass-card core-card ${pay ? 'pay-card' : 'id-card'}`}>
               <div className="core-copy">
                 <p className="core-category">{t(category)}</p>
-                <h3>{name}</h3>
+                <SolutionName name={name} />
                 <p>{t(summary)}</p>
                 <span className="core-link">{t('Explore product')} <ArrowRight size={16} aria-hidden="true" /></span>
               </div>
               <ProductArt payment={pay} />
             </Link>
           })}
-          {futureProducts.map(({ name, category, icon: Icon }) => (
-            <article key={name} className="core-card future-card">
+          {futureProducts.map(({ name, category, icon: Icon, tone }) => (
+            <article key={name} className="glass-card core-card future-card" data-tone={tone}>
               <div className="core-copy">
                 <p className="core-category">{t('Coming soon')}</p>
-                <h3>{name}</h3>
+                <SolutionName name={name} />
                 <p>{t(category)}</p>
               </div>
               <div className="solution-art" aria-hidden="true">
@@ -104,28 +149,9 @@ export function Home() {
               </div>
             </article>
           ))}
-        </div>
+        </AnimatedContent>
       </div>
     </section>
-    <section className="research-section" aria-labelledby="research-heading">
-      <div className="section-ascii" aria-hidden="true">
-        <GradientASCII {...asciiStyle} shape="rise" dpr={1.25} />
-      </div>
-      <div className="container section-foreground">
-        <header className="research-heading">
-          <h2 id="research-heading">{t('Next-generation technologies')}</h2>
-          <p>{t('Planned research')}</p>
-        </header>
-        <div className="research-topics">
-          {researchTopics.map(([Icon, label, description]) => (
-            <article key={label}>
-              <Icon aria-hidden="true" />
-              <h3>{t(label)}</h3>
-              <p>{t(description)}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+    <ResearchCards background={<GradientASCII {...asciiStyle} shape="rise" dpr={1.25} />} />
   </div>
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, CreditCard, Hand, Play, ScanFace } from 'lucide-react'
+import { ArrowDown, ArrowRight, CreditCard, Hand, ScanFace } from 'lucide-react'
 import { useEffect, useRef, type ComponentProps } from 'react'
 import { animate } from 'motion/mini'
 import { useInView, useReducedMotion } from 'motion/react'
@@ -100,8 +100,8 @@ export function Home() {
             <h1 id="intro-heading">{t('Payments and attendance.')} <em>{t('With your palm or face.')}</em></h1>
             <p className="intro-summary">{t('B1Pay is for contactless payments and B1ID is for classroom attendance. Palmprint and face recognition are planned for both.')}</p>
             <div className="intro-actions">
+              <Link className="action-outline" to="/#solutions">{t('Explore solutions')} <ArrowDown size={16} aria-hidden="true" /></Link>
               <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>
-              <Link className="action-outline" to="/demo"><Play size={16} aria-hidden="true" />{t('Watch the demo')}</Link>
             </div>
           </AnimatedContent>
           <HeroBiometrics />

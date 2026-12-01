@@ -1,6 +1,5 @@
 import { useLanguage } from '../../../app/language'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { Reveal } from '../../../shared/Reveal'
 import { TechMonitor } from '../../../shared/TechMonitor'
@@ -81,9 +80,6 @@ export function TechnologySection() {
             <TechMonitor active={active} />
             <div className="tech-foot">
               <span>{t("Illustrative pipeline. No recognition runs here.")}</span>
-              <Link className="text-link" to="/technology">
-                {t("Read the technology")} <ArrowUpRight size={14} aria-hidden="true" />
-              </Link>
             </div>
           </div>
         </div>

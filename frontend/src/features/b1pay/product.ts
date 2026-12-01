@@ -6,9 +6,9 @@ export const product = {
   path: '/b1pay',
   category: 'Payments',
   summary: 'Contactless checkout with a demo wallet.',
-  tagline: 'Pay with a palm.',
+  tagline: 'Pay with your palm or face.',
   description:
-    'A contactless checkout layer for the places where reaching for a card slows the line. The palm is the credential. The payment is simulated.',
+    'B1Pay is designed for camera-based checkout. Try the POS with a demo wallet and confirm the amount before paying.',
   icon: Wallet,
   status: 'Concept prototype · simulated payments',
   capabilities: [

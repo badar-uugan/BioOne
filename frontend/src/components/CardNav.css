@@ -216,7 +216,8 @@
 }
 
 .card-nav[data-narrow] .card-nav__actions {
-  display: none;
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .card-nav__content {

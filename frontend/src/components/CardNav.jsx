@@ -421,7 +421,16 @@ const CardNav = ({
           if (wide) setOpen(false);
         }
       },
-      target.label
+      <>
+        {target.label}
+        <HugeiconsIcon
+          className="card-nav__cta-icon"
+          icon={ArrowUpRight01Icon}
+          size={15}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </>
     );
 
   return (
@@ -473,10 +482,10 @@ const CardNav = ({
             </LinkComponent>
           )}
 
-          {!narrow && (utility || cta) && (
+          {(utility || (!narrow && cta)) && (
             <div className={ACTIONS}>
               {utility && <div className={UTILITY}>{utility}</div>}
-              {cta && ctaButton(cta, false)}
+              {!narrow && cta && ctaButton(cta, false)}
             </div>
           )}
         </div>
@@ -526,15 +535,14 @@ const CardNav = ({
               </div>
             ))}
           </div>
-          {narrow && (utility || cta) && (
+          {narrow && cta && (
             <div
               className="card-nav__menu-actions"
               ref={element => {
                 cardRefs.current[items.length] = element;
               }}
             >
-              {utility && <div className={UTILITY}>{utility}</div>}
-              {cta && ctaButton(cta, true)}
+              {ctaButton(cta, true)}
             </div>
           )}
         </div>

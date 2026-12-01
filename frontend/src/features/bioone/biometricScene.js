@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const duration = 4400
 
-async function loadSculpture(path, tiltX, height, material, signal) {
+export async function loadSculpture(path, tiltX, height, material, signal) {
   const response = await fetch(path, { signal })
   if (!response.ok) throw new Error(`Could not load ${path}`)
 
@@ -64,6 +64,7 @@ export function mountBiometricScene(canvas, onReady) {
   try {
     renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true })
   } catch {
+    onReady(false)
     return () => {}
   }
 

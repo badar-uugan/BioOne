@@ -9,7 +9,7 @@ export const productRoutes = features.map(({ route }) => route)
 
 export const activeProducts = [B1Pay.product, B1ID.product]
 export const futureProducts = [
-  { name: 'B1Health', category: 'Patient check-in', icon: HeartPulse },
-  { name: 'B1Access', category: 'Physical access', icon: ScanLine },
-  { name: 'B1Time', category: 'Employee time tracking', icon: Timer },
+  { name: 'B1Health', category: 'Patient check-in', icon: HeartPulse, tone: 'coral' },
+  { name: 'B1Access', category: 'Physical access', icon: ScanLine, tone: 'sky' },
+  { name: 'B1Time', category: 'Employee time tracking', icon: Timer, tone: 'amber' },
 ] as const

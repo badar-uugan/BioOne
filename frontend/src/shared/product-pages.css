@@ -1,0 +1,83 @@
+.service-page {
+  --service-accent: #194ed2;
+  --service-tint: #e7efff;
+  background: linear-gradient(125deg, #fff 32%, var(--service-tint) 130%);
+}
+.service-page[data-product="B1ID"] { --service-accent: #086861; --service-tint: #e1f4eb; }
+.service-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+  min-height: 100svh;
+  padding-block: calc(7rem + env(safe-area-inset-top, 0px)) 4rem;
+}
+.service-back, .service-register, .service-name, .panel-bar span, .attended, .receipt-total span {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+}
+.service-back { min-height: 44px; color: var(--muted); font-size: .9rem; }
+.service-back:hover { color: var(--service-accent); }
+.service-name { display: flex; margin: clamp(1.5rem, 4vw, 4rem) 0 .8rem; color: var(--service-accent); font-weight: 700; }
+.service-intro h1 {
+  max-width: 15ch;
+  font-size: clamp(2.6rem, 5vw, 5.4rem);
+  font-weight: 620;
+  line-height: 1.06;
+  letter-spacing: -.052em;
+  text-wrap: balance;
+}
+.service-description { color: var(--muted); max-width: 44ch; margin-block: 1.2rem 1.7rem; line-height: 1.65; }
+.service-register, .panel-action { min-height: 46px; padding: .7rem 1.15rem; border-radius: 10px; font-weight: 600; }
+.service-register { color: white; background: var(--service-accent); }
+.service-register:hover, .panel-action:hover { filter: brightness(.92); }
+.service-panel {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 20px 60px -35px #1d384e60;
+}
+.panel-bar, .wallet-strip, .panel-title, .class-header, .session-status, .class-roster li, .panel-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+}
+.panel-bar { padding: 1rem clamp(1rem, 3vw, 2rem); font-weight: 650; border-bottom: 1px solid var(--line); }
+.panel-bar span:last-child, .course-code, .session-status, .class-roster { font-size: .85rem; }
+.panel-body { padding: clamp(1.1rem, 3vw, 2rem); }
+.service-panel h2 { font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 620; line-height: 1.2; letter-spacing: -.03em; }
+.pay-panel { background: #101c34; color: #f3f7ff; border-color: #223a63; }
+.pay-panel .panel-bar { background: #152641; border-color: #304667; }
+.pay-panel .panel-bar span:last-child { color: #b5ceff; }
+.wallet-strip { color: #d2e2ff; padding-bottom: 1rem; border-bottom: 1px solid #304667; flex-wrap: wrap; }
+.wallet-strip strong, .receipt-total strong, .amount-field input { font-variant-numeric: tabular-nums; }
+.panel-title { margin-block: 1.6rem 1rem; }
+.panel-title svg { color: #a6c9ff; }
+.amount-label, .receipt-total { display: grid; gap: .35rem; font-size: .9rem; color: #c5d4e9; }
+.amount-field { display: flex; align-items: center; gap: .4rem; border-bottom: 1px solid #6586b9; }
+.amount-field input, .receipt-total strong { min-width: 0; width: 100%; font-size: clamp(2rem, 4vw, 3.3rem); color: white; }
+.amount-field input { border: 0; background: transparent; padding: .15rem; }
+.amount-field > span { font-size: 1.6rem; }
+.panel-action { width: 100%; margin-top: 1.3rem; justify-content: center; color: white; background: var(--service-accent); }
+.pay-panel .panel-action { background: #a9cbff; color: #102342; }
+.panel-link { color: #cbdcff; text-decoration: underline; min-height: 44px; }
+.amount-error { color: #ffc5bc; margin-top: .6rem; }
+.panel-foot { border-top: 1px solid var(--line); padding: .9rem clamp(1rem, 3vw, 2rem); color: var(--muted); font-size: .85rem; }
+.pay-panel .panel-foot { color: #b9cbe4; border-color: #304667; }
+.attendance-panel .panel-bar { background: #103c39; color: white; }
+.class-header { margin-bottom: 1.2rem; }
+.class-header > svg, .course-code, .attended { color: var(--service-accent); }
+.course-code { font-family: ui-monospace, monospace; margin-bottom: .4rem; }
+.session-status { padding: .7rem .8rem; background: var(--service-tint); color: #164d46; border-radius: 7px; flex-wrap: wrap; }
+.class-roster li { min-height: 3.2rem; border-bottom: 1px solid var(--line); }
+.class-roster button { min-height: 44px; color: var(--service-accent); text-decoration: underline; text-underline-offset: .2em; }
+.roster-note { color: var(--muted); }
+@media (max-width: 800px) {
+  .service-layout { grid-template-columns: minmax(0, 1fr); min-height: auto; gap: 2rem; padding-block: calc(5.5rem + env(safe-area-inset-top, 0px)) 3rem; }
+  .service-name { margin-top: .8rem; }
+  .service-intro h1 { max-width: 18ch; }
+}

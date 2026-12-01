@@ -44,8 +44,8 @@ export function Hero() {
             <Link className="btn btn-primary" to="/#solutions">
               {t("Explore solutions")} <ArrowDown size={15} aria-hidden="true" />
             </Link>
-            <Link className="btn btn-secondary" to="/demo">
-              {t("Try biometric demo")} <ArrowUpRight size={15} aria-hidden="true" />
+            <Link className="btn btn-secondary" to="/register">
+              {t("Register")} <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </motion.div>
           <motion.dl className="hero-meta" {...rise(0.38)}>

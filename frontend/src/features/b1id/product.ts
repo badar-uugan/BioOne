@@ -6,9 +6,9 @@ export const product = {
   path: '/b1id',
   category: 'Student attendance',
   summary: 'Class attendance for students and instructors.',
-  tagline: 'Classroom attendance with biometrics.',
+  tagline: 'Class attendance in one place.',
   description:
-    'B1ID is a classroom attendance concept. Students check in for class using their palm or face, and instructors review the session roster.',
+    'B1ID is designed for palm or face check-in. Try the instructor view to open a class, mark attendance and review the roster.',
   icon: ClipboardCheck,
   status: 'Concept prototype',
   capabilities: [

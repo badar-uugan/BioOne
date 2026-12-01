@@ -2581,20 +2581,6 @@ h3 {
   letter-spacing: -0.02em;
 }
 
-.product-cta {
-  text-align: center;
-  border-top: 1px solid var(--line);
-}
-
-.product-cta h2 {
-  max-width: 18ch;
-  margin-inline: auto;
-}
-
-.product-cta .hero-actions {
-  justify-content: center;
-}
-
 /* ------------------------------------------------------------------ */
 /* Missing page                                                        */
 /* ------------------------------------------------------------------ */
@@ -2641,7 +2627,7 @@ h3 {
 
 .footer-top {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
   gap: 2rem;
 }
 
@@ -2857,7 +2843,7 @@ h3 {
   }
 
   .footer-top {
-    grid-template-columns: 1.4fr 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .footer-brand {
@@ -2912,14 +2898,6 @@ h3 {
   .timeline-item {
     grid-template-columns: 1fr;
     gap: 0.4rem;
-  }
-
-  .footer-top {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .footer-brand {
-    grid-column: 1 / -1;
   }
 
   .footer-bottom {
@@ -3018,6 +2996,7 @@ h3 {
   --cn-radius: 18px;
   --cn-divider: rgb(43 74 123 / 14%);
   --cn-detail: #355c91;
+  --cn-current: var(--signal);
   --cn-cta: var(--signal);
   --cn-cta-ink: #fff;
   --cn-cta-shadow: inset 0 0 0 1px rgb(187 215 255 / 30%);
@@ -3035,6 +3014,7 @@ h3 {
   --cn-ring: #a6c9ff;
   --cn-divider: rgb(188 211 255 / 18%);
   --cn-detail: #a9cbff;
+  --cn-current: #8cbcff;
   color-scheme: dark;
 }
 
@@ -3137,6 +3117,20 @@ h3 {
 .bio-card-nav .card-nav__links { gap: 0; margin-top: 0; }
 .bio-card-nav .card-nav__link { min-height: 37px; opacity: 1; }
 .bio-card-nav .card-nav__arrow { color: var(--cn-detail); }
+
+.bio-card-nav .card-nav__link[aria-current="page"] {
+  color: var(--cn-current);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bio-card-nav .card-nav__link[aria-current="page"]::after {
+  width: 6px;
+  height: 6px;
+  opacity: 1;
+}
+
+.bio-card-nav .card-nav__link[aria-current="page"] .card-nav__arrow { color: inherit; }
 
 .bio-card-nav[data-narrow] .card-nav__cards { gap: 0; }
 .bio-card-nav[data-narrow] .card-nav__card { gap: 0; padding: 8px 6px 5px; }

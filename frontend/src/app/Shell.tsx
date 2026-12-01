@@ -16,13 +16,7 @@ function NavLinkAdapter({ href, children, ...props }: AnchorHTMLAttributes<HTMLA
 
 const titles: Record<string, string> = {
   '/': 'One identity. Endless possibilities.',
-  '/technology': 'Technology',
-  '/technology/palm': 'Palmprint recognition',
-  '/technology/face': '2D face recognition preview',
-  '/developers': 'Developers',
-  '/about': 'About',
   '/register': 'Register',
-  '/demo': 'Biometric demo',
 }
 
 function Navigation() {
@@ -41,19 +35,15 @@ function Navigation() {
     }
   }, [menuOpen])
 
-  const isCurrent = (to: string) => {
-    const [path, anchor] = to.split('#')
-    const destination = path || '/'
-    return anchor ? pathname === destination && hash === `#${anchor}` : pathname === destination
-  }
+  const currentPath = pathname.toLowerCase().replace(/\/$/, '') || '/'
+  const currentLink = currentPath === '/' && hash === '#solutions' ? '/#solutions' : currentPath
 
   const items: CardNavItem[] = [
     {
       label: t('Explore'),
       links: [
-        { label: t('Home'), href: '/', active: isCurrent('/') },
-        { label: t('Solutions'), href: '/#solutions', active: isCurrent('/#solutions') },
-        { label: t('Technology'), href: '/technology', active: isCurrent('/technology') },
+        { label: t('Home'), href: '/', active: currentLink === '/' },
+        { label: t('Solutions'), href: '/#solutions', active: currentLink === '/#solutions' },
       ],
     },
     {
@@ -61,7 +51,7 @@ function Navigation() {
       links: activeProducts.map((product) => ({
         label: product.name,
         href: product.path,
-        active: isCurrent(product.path),
+        active: currentLink === product.path,
       })),
     },
   ]
@@ -134,15 +124,9 @@ function Footer() {
             ))}
           </div>
           <div className="footer-col">
-            <p className="footer-label">{t("Technology")}</p>
-            <Link to="/technology">{t("Overview")}</Link>
-            <Link to="/technology/palm">{t("Palmprint")}</Link>
-            <Link to="/technology/face">{t("Face preview")}</Link>
-          </div>
-          <div className="footer-col">
-            <p className="footer-label">{t("Company")}</p>
-            <Link to="/about">{t("About")}</Link>
-            <Link to="/developers">{t("Developers")}</Link>
+            <p className="footer-label">BioOne</p>
+            <Link to="/">{t("Home")}</Link>
+            <Link to="/#solutions">{t("Solutions")}</Link>
             <Link to="#privacy">{t("Privacy")}</Link>
           </div>
         </div>
@@ -158,7 +142,8 @@ function Footer() {
 
 export function Shell() {
   const { t } = useLanguage()
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key } = useLocation()
+  const anchorNavigationKey = hash ? key : null
   const reduced = useReducedMotion()
   const main = useRef<HTMLElement>(null)
 
@@ -182,7 +167,7 @@ export function Shell() {
     window.scrollTo(0, 0)
     const timer = window.setTimeout(() => main.current?.focus({ preventScroll: true }), 40)
     return () => window.clearTimeout(timer)
-  }, [pathname, hash, reduced])
+  }, [pathname, hash, anchorNavigationKey, reduced])
 
   return (
     <MotionConfig reducedMotion="user">

@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+frontend
+datasets
+research
+docs
+_to_delete
+backend/pgdata
+backend/.env
+backend/.venv
+ai-engine/.venv
+ai-engine/demo
+ai-engine/checkpoints

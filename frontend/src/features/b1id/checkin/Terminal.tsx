@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, CameraOff, Clock, DoorOpen, Hand, LockOpen, RotateCcw, ScanFace, SlidersHorizontal, UserX, Users, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { PalmCapture } from '../../account/PalmCapture'
+import { FaceCapture } from '../../account/FaceCapture'
 import { courses, findCourse, findTeacher, students, type Course, type Modality } from '../data/mock'
 import { checkIn, findStudent, openSession, openSessionFor, rosterOf, summarize, useLinked, useSessions } from '../data/store'
 import { useFormat } from '../format'
@@ -102,7 +103,7 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
   const [backend, setBackend] = useState(false)
   const [preferReal, setPreferReal] = useState(true)
   const [gallery, setGallery] = useState(0)
-  const real = backend && preferReal && modality === 'palm' && realIds.length > 0
+  const real = backend && preferReal && realIds.length > 0 // palm and face both have a real model
   const live = useRef({ subject, modality, language })
   useEffect(() => { live.current = { subject, modality, language } })
 
@@ -148,16 +149,17 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
     record(who, how, 0.9 + Math.random() * 0.08)
   }, [finish, record])
 
-  // Real palm: MediaPipe ROIs go to the backend, which searches only this class's real accounts.
+  // Real palm or face: MediaPipe crops go to the backend, which searches only this class's real accounts.
   const identify = useCallback(async (samples: string[], attempt: number) => {
     feedback.scan()
     setPhase({ name: 'scan', attempt, busy: true })
-    const result = await identifyPalm(samples, realIds)
+    const how = live.current.modality
+    const result = await identifyPalm(samples, realIds, how)
     setGallery(result.gallerySize)
-    if (!result.matched) return finish('no-match', 'palm', undefined, { score: result.score ?? undefined })
+    if (!result.matched) return finish('no-match', how, undefined, { score: result.score ?? undefined })
     const student = linked.find(s => s.userId === result.userId)
-    if (!student) return finish('not-enrolled', 'palm')
-    record(student.id, 'palm', result.score)
+    if (!student) return finish('not-enrolled', how)
+    record(student.id, how, result.score)
   }, [finish, linked, realIds, record])
 
   const ready = phase.name === 'scan' && !phase.busy && !real && (noCamera || cameraFailed || cameraState === 'on')
@@ -193,7 +195,7 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
         <section className={`service-panel pay-panel pos-terminal b1id-term-panel is-${phase.name}`} aria-labelledby="term-title">
           <div className="panel-bar">
             <span><DoorOpen size={18} aria-hidden="true" /> {course.code} · {t(course.room)}</span>
-            <span className={`pos-sim-badge${real ? ' is-real' : ''}`}>{t(real ? 'Real palm recognition' : 'Simulated recognition')}</span>
+            <span className={`pos-sim-badge${real ? ' is-real' : ''}`}>{t(real ? (modality === 'face' ? 'Real face recognition' : 'Real palm recognition') : 'Simulated recognition')}</span>
           </div>
           <div className="b1id-term-bar">
             <span><Users size={14} aria-hidden="true" /> {attended}/{total} {t('checked in')}</span>
@@ -207,7 +209,9 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
                     <h2 id="term-title">{t(modality === 'palm' ? 'Show your open palm to the camera' : 'Look at the camera')}</h2>
                     <p className="pos-copy">{t(course.title)}</p>
                     {real && !phase.busy ? (
-                      <div className="pos-palmcap"><PalmCapture key={phase.attempt} needed={2} onDone={samples => void identify(samples, phase.attempt)} onCancel={onLeave} /></div>
+                      <div className="pos-palmcap">{modality === 'face'
+                        ? <FaceCapture key={phase.attempt} needed={2} onDone={samples => void identify(samples, phase.attempt)} onCancel={onLeave} />
+                        : <PalmCapture key={phase.attempt} needed={2} onDone={samples => void identify(samples, phase.attempt)} onCancel={onLeave} />}</div>
                     ) : (
                       <div className={`pos-viewfinder is-${modality}`} data-busy={phase.busy}>
                         {real ? null : noCamera || cameraFailed
@@ -239,7 +243,7 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
                       </div>
                       {!real && !noCamera && !cameraFailed && <button className="panel-link" onClick={() => setNoCamera(true)}><CameraOff size={15} /> {t('Continue without camera')}</button>}
                     </div>
-                    <p className="pos-fineprint">{t('Frames are not stored. Only a palm crop is sent for real recognition.')}</p>
+                    <p className="pos-fineprint">{t('Frames are not stored. Only a palm or face crop is sent for real recognition.')}</p>
                   </div>
                 )}
 
@@ -291,13 +295,13 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
           <h2 id="op-title"><SlidersHorizontal size={18} aria-hidden="true" />{t('Operator · simulation')}</h2>
           {backend && (
             <div className="pos-recog" role="radiogroup" aria-label={t('Recognition')}>
-              <button type="button" role="radio" aria-checked={preferReal} onClick={() => setPreferReal(true)}>{t('Real palm (BioOne backend)')}</button>
+              <button type="button" role="radio" aria-checked={preferReal} onClick={() => setPreferReal(true)}>{t('Real palm or face (BioOne backend)')}</button>
               <button type="button" role="radio" aria-checked={!preferReal} onClick={() => setPreferReal(false)}>{t('Simulated')}</button>
             </div>
           )}
           {real
-            ? <p className="b1pay-muted">{t('Palm: MediaPipe crops the palm in the browser and the backend searches only the real accounts on this class roster (HOG+LR, 1:N). Face is still simulated.')}</p>
-            : <p className="b1pay-muted">{backend && preferReal && modality === 'palm' && !realIds.length
+            ? <p className="b1pay-muted">{t('MediaPipe crops the palm or face in the browser and the backend searches only the real accounts on this class roster (1:N).')}</p>
+            : <p className="b1pay-muted">{backend && preferReal && !realIds.length
                 ? t('No real BioOne account is on this roster yet. Sign in to B1ID once as a registered student to join the demo classes.')
                 : t('The team picks who stands at the terminal. The check-in, late rule and roster update are real on the demo store.')}</p>}
           {!real && (

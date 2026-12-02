@@ -19,14 +19,14 @@ RUN pip install "fastapi>=0.115" "uvicorn[standard]>=0.30" "sqlalchemy>=2.0" "ps
 # Editable install keeps bioone_ai.paths.REPO_ROOT == /app, so checkpoints resolve to /app/ai-engine/checkpoints.
 COPY ai-engine/pyproject.toml ai-engine/README.md /app/ai-engine/
 COPY ai-engine/bioone_ai /app/ai-engine/bioone_ai
-RUN pip install -e /app/ai-engine --no-deps && pip install "numpy>=2.0" "pillow>=10.0" "scikit-learn>=1.5" "joblib>=1.4"
+RUN pip install -e /app/ai-engine --no-deps && pip install "numpy>=2.0" "pillow>=10.0" "scikit-learn>=1.5" "joblib>=1.4" "onnxruntime>=1.18"
 
 COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
 
 # Weights are git-ignored. Provide them one of two ways:
-#   1) set the CHECKPOINTS_URL build variable to a .tar.gz of ai-engine/checkpoints (palm_*.pt/.joblib), or
+#   1) set the CHECKPOINTS_URL build variable to a .tar.gz of ai-engine/checkpoints (palm_*.pt/.joblib and face/w600k_mbf.onnx), or
 #   2) mount a Railway volume at /app/ai-engine/checkpoints and upload the files there.
 ARG CHECKPOINTS_URL=""
 RUN mkdir -p /app/ai-engine/checkpoints \

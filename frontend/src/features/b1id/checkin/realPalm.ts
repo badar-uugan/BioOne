@@ -15,10 +15,11 @@ export function palmBackendAvailable(): Promise<boolean> {
   return available
 }
 
-export async function identifyPalm(samples: string[], candidates: string[]): Promise<PalmIdentify> {
+export async function identifyPalm(samples: string[], candidates: string[], modality: 'palm' | 'face' = 'palm'): Promise<PalmIdentify> {
+  // Face samples are aligned 112x112 RGB crops from FaceCapture; the endpoint differs, the contract is the same.
   let response: Response
   try {
-    response = await fetch('/api/biometric/palm/identify', {
+    response = await fetch(`/api/biometric/${modality}/identify`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ samples, service: 'b1id', candidates }),
     })

@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // The FastAPI backend (backend/, port 8000) is reached through the same origin so cookies work.
-  server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+  // The FastAPI backend (backend/) is reached through the same origin so cookies work.
+  // Default port 8000; set API_PORT=8001 when 8000 is taken.
+  server: { proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 8000}` } },
 })

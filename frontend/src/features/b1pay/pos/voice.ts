@@ -1,10 +1,11 @@
 // Spoken feedback for the demo POS.
-// Mongolian lines are pre-generated audio files in public/b1pay/voice/<line>.mp3
-// (run frontend/scripts/generate_b1pay_voices.py; keep its LINES in sync with VOICE_LINES below).
+// Mongolian lines are pre-generated MP3 files in public/voice/{common|b1pay}/<line>.mp3
+// (see public/voice/README.md; frontend/scripts/generate_b1pay_voices.py can make them, keep its LINES in sync).
 // Browsers ship no Mongolian TTS voice, so if a file is missing the POS falls back to the
 // browser voice when one exists, and otherwise stays silent (tones still play).
 
 export const VOICE_LINES = {
+  present: { mn: 'Алга эсвэл нүүрээ камерт харуулна уу.', en: 'Please show your palm or face to the camera.' },
   place_palm: { mn: 'Алгаа камерт харуулна уу.', en: 'Please show your palm to the camera.' },
   look_camera: { mn: 'Камер луу харна уу.', en: 'Please look at the camera.' },
   success: { mn: 'Төлбөр амжилттай.', en: 'Payment successful.' },
@@ -26,6 +27,10 @@ export function lineForReason(reason: string): VoiceLine {
   return 'failed'
 }
 
+/** Lines shared by every BioOne terminal live in public/voice/common/, the rest in public/voice/b1pay/. */
+const COMMON: ReadonlySet<VoiceLine> = new Set(['present', 'place_palm', 'look_camera', 'not_recognized'])
+const voiceUrl = (line: VoiceLine) => `${import.meta.env.BASE_URL}voice/${COMMON.has(line) ? 'common' : 'b1pay'}/${line}.mp3`
+
 const missing = new Set<VoiceLine>()
 let current: HTMLAudioElement | null = null
 
@@ -43,7 +48,7 @@ export function say(line: VoiceLine, language: 'mn' | 'en') {
   const text = VOICE_LINES[line][language]
   current?.pause()
   if (language === 'en' || missing.has(line)) return browserVoice(text, language)
-  const audio = new Audio(`${import.meta.env.BASE_URL}b1pay/voice/${line}.mp3`)
+  const audio = new Audio(voiceUrl(line))
   current = audio
   audio.addEventListener('error', () => { missing.add(line); if (current === audio) browserVoice(text, 'mn') }, { once: true })
   void audio.play().catch(() => { /* autoplay blocked or file missing: the error handler covers the fallback */ })

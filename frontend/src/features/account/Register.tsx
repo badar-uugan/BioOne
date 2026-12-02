@@ -22,6 +22,8 @@ const errorText: Record<string, string> = {
   palm_consent_required: 'Palm consent is required for each selected service.',
   poor_quality: 'The palm images were too dark, flat or blurry. Try again with better light.',
   inconsistent_samples: 'The samples did not look like the same palm. Hold still and try again.',
+  face_consent_required: 'Face consent is required for each selected service.',
+  face_model_unavailable: 'The face model is not available on the server.',
   palm_model_unavailable: 'The palm model is not available on the server.',
   enrollment_session_expired: 'The enrollment session expired. Start again.',
   enrollment_session_required: 'The enrollment session expired. Start again.',
@@ -71,7 +73,8 @@ export function Register() {
   const [consent, setConsent] = useState<Record<Service, boolean>>({ b1pay: false, b1id: false })
   const [userId, setUserId] = useState<string | null>(null)
   const [palmSaved, setPalmSaved] = useState(false)
-  const [faceCaptured, setFaceCaptured] = useState(false)
+  const [faceSaved, setFaceSaved] = useState(false)
+  const [faceAttempt, setFaceAttempt] = useState(0)
   const [verify, setVerify] = useState<VerifyResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -96,7 +99,7 @@ export function Register() {
     setBusy(true); setError('')
     const response = await api<{ user_id: string }>('/api/auth/register', {
       full_name: form.fullName.trim(), email: form.email.trim(), phone: form.phone.replace(/\s/g, ''),
-      username: form.username, password: form.password, services, palm_consent: true,
+      username: form.username, password: form.password, services, palm_consent: true, face_consent: true,
     })
     setBusy(false)
     if (!response.ok) {
@@ -118,6 +121,20 @@ export function Register() {
     setBusy(false)
     if (!response.ok) { fail(response.code); setPalmAttempt(a => a + 1); return }
     setPalmSaved(true)
+  }
+
+  async function enrollFace(samples: string[]) {
+    setBusy(true); setError('')
+    const response = await api('/api/biometric/face/enroll', { samples })
+    setBusy(false)
+    if (!response.ok) {
+      setError(response.code === 'poor_quality' ? 'The face images were too dark, flat or blurry. Try again with better light.'
+        : response.code === 'inconsistent_samples' ? 'The samples did not look like the same face. Hold still and try again.'
+        : errorText[response.code] ?? 'Something went wrong. Try again.')
+      setFaceAttempt(a => a + 1)
+      return
+    }
+    setFaceSaved(true)
   }
 
   async function verifyPalm(samples: string[]) {
@@ -260,11 +277,15 @@ export function Register() {
   } else if (step === 'face') {
     body = <>
       <Heading title="Register your face" text="Step 2 of 2. Face works as a second option when your hands are busy." />
-      <FaceCapture done={faceCaptured} onDone={() => setFaceCaptured(true)} onRetake={() => setFaceCaptured(false)} />
+      {faceSaved
+        ? <SavedCard icon={<ScanFace size={22} aria-hidden="true" />} text="Face template saved" />
+        : busy ? <p className="register-wait">{t('Saving…')}</p>
+          : <FaceCapture key={faceAttempt} needed={4} onDone={samples => void enrollFace(samples)} onCancel={() => setFaceAttempt(a => a + 1)} />}
+      {errorBox}
     </>
     footer = <>
       {back('palm')}
-      <button type="button" className="btn btn-primary" disabled={!faceCaptured} onClick={() => go('done')}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
+      <button type="button" className="btn btn-primary" disabled={!faceSaved} onClick={() => go('done')}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
     </>
   } else {
     const names = services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1ID')).join(', ')
@@ -277,7 +298,7 @@ export function Register() {
       <ul className="done-summary">
         <li><Check size={15} aria-hidden="true" /> {t('Services')}: {names}</li>
         <li><Hand size={15} aria-hidden="true" /> {t('Palm')}: {t('saved on the server')}</li>
-        <li className="is-warn"><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('captured (demo, not saved yet)')}</li>
+        <li><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('saved on the server')}</li>
       </ul>
       {verify
         ? <div className={`verify ${verify.matched ? 'ok' : 'bad'}`}>

@@ -4,13 +4,16 @@ import { CameraOff, Check, Delete, Hand, Receipt, RotateCcw, ScanFace, SlidersHo
 import { usePayClient } from '../data/client'
 import { attachRealMatch, countAttempt } from '../data/demo'
 import { PalmCapture } from '../../account/PalmCapture'
+import { FaceCapture } from '../../account/FaceCapture'
 import { identifyPalm, palmBackendAvailable } from './realPalm'
+import { identifyFace } from './realFace'
 import { ApiError, MERCHANT, type Customer, type HistoryRow, type Intent, type Modality, type PayClient } from '../data/types'
 import { money, useFormat } from '../format'
 import { useB1payLanguage } from '../i18n'
 import { feedback } from './feedback'
 import { placeholderFrame } from '../../../shared/placeholderFrame'
 import { useCamera } from './useCamera'
+import { Detector, type Detected } from './Detector'
 
 type Match = { customer: string; score: number; token: string; pinRequired: boolean }
 type Paid = { amount: number; customer: string; balance: number; txId: string; at: number; modality: Modality }
@@ -54,7 +57,13 @@ function Terminal({ client }: { client: PayClient }) {
   const [palmBackend, setPalmBackend] = useState(false) // BioOne backend reachable: real 1:N palm search
   const [useRealPalm, setUseRealPalm] = useState(true)
   const [realGallery, setRealGallery] = useState(0)
-  const real = palmBackend && useRealPalm && modality === 'palm'
+  // auto: the camera finds a palm (left/right) or a face by itself; manual: the old palm/face buttons
+  // (used when MediaPipe cannot load, e.g. model files missing or camera refused).
+  const [detect, setDetect] = useState<'auto' | 'manual'>('auto')
+  const [detected, setDetected] = useState<Detected | null>(null)
+  // Real recognition (palm or face) needs the BioOne backend; the toggle below can force the simulation.
+  const isReal = (m: Modality) => palmBackend && useRealPalm && (m === 'palm' || m === 'face')
+  const real = isReal(modality)
   const idemKey = useRef<{ token: string; key: string } | null>(null) // retries reuse it; a new scan gets a new one
   const live = useRef({ subject, modality, language, real: false }) // read by timers without restarting them
   useEffect(() => { live.current = { subject, modality, language, real } })
@@ -88,6 +97,7 @@ function Terminal({ client }: { client: PayClient }) {
     })
     idemKey.current = null
     setPin('')
+    setDetected(null)
   }, [client, stopCamera])
 
   function press(key: string) {
@@ -105,7 +115,9 @@ function Terminal({ client }: { client: PayClient }) {
     if (!/^\d+$/.test(amount) || !Number.isSafeInteger(value) || value < 1) return setAmountError('Enter a positive whole amount.')
     try {
       const created = await client.createIntent(value)
+      setDetected(null)
       setPhase({ name: 'scanning', intent: created, busy: false, noCamera: false, attempt: 1 })
+      if (detect === 'auto') return feedback.prompt('present', language) // Detector opens its own camera
       feedback.prompt(modality === 'palm' ? 'place_palm' : 'look_camera', language)
       if (!real) await startCamera('user') // PalmCapture opens its own camera
     } catch { setOffline(true) }
@@ -170,13 +182,14 @@ function Terminal({ client }: { client: PayClient }) {
     if (gate !== 'ok') return fail(gate)
     feedback.scan()
     setPhase({ name: 'scanning', intent: current, busy: true, noCamera: false, attempt })
-    const r = await identifyPalm(samples)
+    const how = live.current.modality
+    const r = how === 'face' ? await identifyFace(samples) : await identifyPalm(samples)
     setRealGallery(r.gallerySize)
     if (!r.matched) {
       feedback.failure(r.reason, lang)
       return setPhase({ name: 'scanning', intent: current, busy: false, noCamera: false, attempt, reason: r.reason })
     }
-    const id = await attachRealMatch(current.intent_id, { userId: r.userId, displayName: r.displayName, score: r.score }, 'palm')
+    const id = await attachRealMatch(current.intent_id, { userId: r.userId, displayName: r.displayName, score: r.score }, how)
     if (!id.matched) return fail(id.reason)
     feedback.matched()
     const match = { customer: id.customer, score: id.score, token: id.identify_token, pinRequired: id.pin_required }
@@ -184,11 +197,29 @@ function Terminal({ client }: { client: PayClient }) {
     setPhase(id.pin_required ? { name: 'pin', intent: current, match } : { name: 'matched', intent: current, match })
   }, [fail])
 
+  // Auto mode: the Detector owns the camera until it has seen a palm or a face.
+  const detecting = phase.name === 'scanning' && detect === 'auto' && !detected && !phase.noCamera
+
+  function found(current: Intent, what: Detected) {
+    setModality(what.modality)
+    setDetected(what)
+    feedback.prompt(what.modality === 'palm' ? 'place_palm' : 'look_camera', language)
+    const nextReal = isReal(what.modality)
+    if (!nextReal) void startCamera('user')
+    setPhase({ name: 'scanning', intent: current, busy: false, noCamera: false, attempt: Date.now() })
+  }
+
+  function detectorUnavailable() {
+    setDetect('manual')
+    feedback.prompt(modality === 'palm' ? 'place_palm' : 'look_camera', language)
+    if (!real) void startCamera('user')
+  }
+
   // Camera refused or missing: continue with a placeholder frame so the demo never dead-ends.
-  const cameraFailed = phase.name === 'scanning' && !phase.noCamera && !real && (cameraState === 'denied' || cameraState === 'unavailable')
+  const cameraFailed = phase.name === 'scanning' && !detecting && !phase.noCamera && !real && (cameraState === 'denied' || cameraState === 'unavailable')
 
   // Auto-capture: once the camera shows a picture, hold for HOLD_MS, then take one frame.
-  const ready = phase.name === 'scanning' && !real && !phase.busy && !phase.reason && (phase.noCamera || cameraState === 'on')
+  const ready = phase.name === 'scanning' && !detecting && !real && !phase.busy && !phase.reason && (phase.noCamera || cameraState === 'on')
   const scanKey = phase.name === 'scanning' ? phase.attempt : 0
   useEffect(() => {
     if (!ready || phase.name !== 'scanning') return
@@ -220,7 +251,7 @@ function Terminal({ client }: { client: PayClient }) {
         <section className={`service-panel pay-panel pos-terminal is-${phase.name}`} aria-labelledby="pos-title">
           <div className="panel-bar">
             <span><Receipt size={18} aria-hidden="true" /> {t(MERCHANT)}</span>
-            <span className={`pos-sim-badge${real ? ' is-real' : ''}`}>{t(real ? 'Real palm recognition' : 'Simulated recognition')}</span>
+            <span className={`pos-sim-badge${real ? ' is-real' : ''}`}>{t(real ? (modality === 'face' ? 'Real face recognition' : 'Real palm recognition') : 'Simulated recognition')}</span>
           </div>
           <ol className="pos-steps" aria-label={t('Payment steps')}>
             {STEPS.map((label, i) => (
@@ -250,16 +281,22 @@ function Terminal({ client }: { client: PayClient }) {
                     </div>
                     <Keypad onKey={press} deleteLabel={t('Delete last digit')} />
                     {amountError && <p className="amount-error" role="alert">{t(amountError)}</p>}
-                    <ModalityToggle value={modality} onChange={setModality} />
+                    {detect === 'manual' ? <ModalityToggle value={modality} onChange={setModality} />
+                      : <p className="pos-copy pos-auto-note"><Hand size={15} aria-hidden="true" /><ScanFace size={15} aria-hidden="true" /> {t('The camera will find a palm or a face by itself.')}</p>}
                     <button className="panel-action" type="submit">{t('Charge')}</button>
                   </form>
                 )}
 
                 {phase.name === 'scanning' && (
                   <div>
-                    <h2 id="pos-title">{t(modality === 'palm' ? 'Show your open palm to the camera' : 'Look at the camera')}</h2>
-                    {real && !phase.busy && !phase.reason ? (
-                      <div className="pos-palmcap"><PalmCapture key={phase.attempt} needed={2} onDone={samples => void realScan(phase.intent, samples, phase.attempt)} onCancel={reset} /></div>
+                    <h2 id="pos-title">{t(detecting ? 'Show your palm or face' : modality === 'palm' ? 'Show your open palm to the camera' : 'Look at the camera')}</h2>
+                    {detected?.hand && <p className="pos-hand-chip"><Hand size={14} aria-hidden="true" /> {t(detected.hand === 'left' ? 'Left hand' : 'Right hand')} · {t('use the hand you registered')}</p>}
+                    {detecting ? (
+                      <Detector key={phase.attempt} onDetect={what => found(phase.intent, what)} onUnavailable={detectorUnavailable} />
+                    ) : real && !phase.busy && !phase.reason ? (
+                      <div className="pos-palmcap">{modality === 'face'
+                        ? <FaceCapture key={phase.attempt} needed={2} onDone={samples => void realScan(phase.intent, samples, phase.attempt)} onCancel={reset} />
+                        : <PalmCapture key={phase.attempt} needed={2} onDone={samples => void realScan(phase.intent, samples, phase.attempt)} onCancel={reset} />}</div>
                     ) : (
                     <div className={`pos-viewfinder is-${modality}`} data-busy={phase.busy} data-miss={Boolean(phase.reason)}>
                       {real ? null : phase.noCamera || cameraFailed
@@ -292,14 +329,15 @@ function Terminal({ client }: { client: PayClient }) {
                       <button className="panel-action" onClick={() => withoutCamera(phase.intent)}><CameraOff size={15} /> {t('Continue without camera')}</button>
                     )}
                     <div className="pos-scan-foot">
-                      <ModalityToggle value={modality} onChange={m => {
+                      {!detecting && <ModalityToggle value={modality} onChange={m => {
                         setModality(m)
                         feedback.prompt(m === 'palm' ? 'place_palm' : 'look_camera', language)
-                        const nextReal = palmBackend && useRealPalm && m === 'palm'
+                        const nextReal = isReal(m)
                         if (nextReal) stopCamera()
                         else if (!phase.noCamera && cameraState !== 'on') void startCamera('user')
+                        setDetected(prev => prev && { modality: m, hand: m === 'palm' ? prev.hand : undefined })
                         setPhase({ ...phase, busy: false, reason: undefined, attempt: Date.now() })
-                      }} />
+                      }} />}
                       {!phase.noCamera && !cameraFailed && !real && <button className="panel-link" onClick={() => withoutCamera(phase.intent)}><CameraOff size={15} /> {t('Continue without camera')}</button>}
                       <button className="panel-link" onClick={reset}>{t('Cancel')}</button>
                     </div>
@@ -382,7 +420,7 @@ function Terminal({ client }: { client: PayClient }) {
           <h2 id="pos-operator-title"><SlidersHorizontal size={18} aria-hidden="true" />{t('Operator · simulation')}</h2>
           {palmBackend && (
             <div className="pos-recog" role="radiogroup" aria-label={t('Recognition')}>
-              <button type="button" role="radio" aria-checked={useRealPalm} onClick={() => setUseRealPalm(true)}>{t('Real palm (BioOne backend)')}</button>
+              <button type="button" role="radio" aria-checked={useRealPalm} onClick={() => setUseRealPalm(true)}>{t('Real palm or face (BioOne backend)')}</button>
               <button type="button" role="radio" aria-checked={!useRealPalm} onClick={() => setUseRealPalm(false)}>{t('Simulated')}</button>
             </div>
           )}

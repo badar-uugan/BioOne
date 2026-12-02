@@ -19,7 +19,7 @@ Rule: if a sentence is the same for every product, put it in `common/`. If it na
 | place_palm.mp3 | Алгаа камерт харуулна уу. |
 | look_camera.mp3 | Камер луу харна уу. |
 | not_recognized.mp3 | Таныг таньж чадсангүй. Дахин оролдоно уу. |
-| present.mp3 | *(auto palm/face detection prompt; text set by the B1Pay /demo-pos work)* |
+| present.mp3 | Алга эсвэл нүүрээ камерт харуулна уу. *(auto palm/face detection, /demo-pos)* |
 | turn_palm.mp3 | Алгаа камер руу эргүүлнэ үү. *(reserved: auto palm/face detection)* |
 
 ## b1pay/

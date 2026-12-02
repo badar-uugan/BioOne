@@ -31,6 +31,7 @@ class RegisterBody(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     services: list[Service] = Field(min_length=1)
     palm_consent: bool
+    face_consent: bool = False
 
     @field_validator("email")
     @classmethod
@@ -107,6 +108,12 @@ def register(body: RegisterBody, request: Request, response: Response):
                     "insert into core.biometric_consents (user_id, service_id, modality, consent_version, status) "
                     "values (:u, :s, 'palm', :v, 'granted')"),
                     {"u": user_id, "s": service, "v": settings.consent_version})
+            if body.face_consent:
+                for service in services:
+                    conn.execute(text(
+                        "insert into core.biometric_consents (user_id, service_id, modality, consent_version, status) "
+                        "values (:u, :s, 'face', :v, 'granted')"),
+                        {"u": user_id, "s": service, "v": settings.consent_version})
             event(conn, user_id, "register", "success", {"services": services})
     except IntegrityError:
         # One generic answer for email, phone or username clashes.
@@ -206,8 +213,10 @@ def account_summary(conn, user_id: str) -> dict:
         {"u": user_id})]
     palm = conn.execute(text("select exists (select 1 from core.biometric_templates "
                              "where user_id = :u and modality = 'palm' and state = 'active')"), {"u": user_id}).scalar_one()
+    face = conn.execute(text("select exists (select 1 from core.biometric_templates "
+                             "where user_id = :u and modality = 'face' and state = 'active')"), {"u": user_id}).scalar_one()
     return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username,
-            "services": services, "palm_enrolled": bool(palm)}
+            "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face)}
 
 
 def session_user_id(request: Request) -> str:

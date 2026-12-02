@@ -1,16 +1,22 @@
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Hand, ScanFace, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { activeProducts } from '../../app/products'
 import { useLanguage } from '../../app/language'
 import { api } from './api'
+import { FaceCapture } from './FaceCapture'
 import { PalmCapture } from './PalmCapture'
+import { saveServiceProfile } from './serviceProfiles'
 import './register.css'
 
-type Step = 'details' | 'consent' | 'enroll' | 'verify' | 'done'
-type Form = { fullName: string; email: string; phone: string; username: string; password: string }
+type Service = 'b1pay' | 'b1id'
+type Step = 'services' | 'details' | 'consent' | 'palm' | 'face' | 'done'
 type VerifyResult = { matched: boolean; scores: { hog: number; cnn: number }; thresholds: { hog: number; cnn: number } }
+const steps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
+const stepLabels: Record<Step, string> = { services: 'Services', details: 'Details', consent: 'Consent', palm: 'Palm', face: 'Face', done: 'Done' }
 
-const errors: Record<string, string> = {
+const errorText: Record<string, string> = {
   account_unavailable: 'An account with these details already exists or cannot be created.',
   invalid_input: 'Check the form: name, email, phone, username (3–32 letters, digits, _ or .) and a password of at least 8 characters.',
   palm_consent_required: 'Palm consent is required for each selected service.',
@@ -23,117 +29,322 @@ const errors: Record<string, string> = {
   network: 'The server could not be reached.',
 }
 
+// Fictional program list for the B1ID demo. Replace with the real faculty list later.
+const programs = ['Computer science', 'Software engineering', 'Applied mathematics', 'Information systems']
+
+const emptyForm = {
+  fullName: '', phone: '', email: '', username: '', password: '', confirm: '',
+  pin: '', pinConfirm: '', studentId: '', program: programs[0],
+}
+type Form = typeof emptyForm
+type Errors = Partial<Record<keyof Form, string>>
+
+function validate(form: Form, services: Service[]): Errors {
+  const e: Errors = {}
+  if (form.fullName.trim().length < 2) e.fullName = 'Enter your full name.'
+  if (!/^\+?[0-9 ]{8,15}$/.test(form.phone.trim())) e.phone = 'Enter a valid phone number.'
+  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email.'
+  if (!/^[A-Za-z0-9_.]{3,32}$/.test(form.username)) e.username = '3–32 letters, digits, _ or .'
+  if (form.password.length < 8) e.password = 'Use at least 8 characters.'
+  if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
+  if (services.includes('b1pay')) {
+    if (!/^\d{4}$/.test(form.pin)) e.pin = 'PIN must be 4 digits.'
+    else if (/^(\d)\1{3}$/.test(form.pin) || '0123456789'.includes(form.pin)) e.pin = 'Avoid easy PINs like 1111 or 1234.'
+    if (form.pinConfirm !== form.pin) e.pinConfirm = 'PINs do not match.'
+  }
+  if (services.includes('b1id') && !/^[A-Za-z0-9-]{4,20}$/.test(form.studentId.trim())) e.studentId = 'Enter your student ID (4–20 letters or digits).'
+  return e
+}
+
 export function Register() {
   const { t } = useLanguage()
+  const reduce = useReducedMotion()
   const [params] = useSearchParams()
-  const [step, setStep] = useState<Step>('details')
-  const [selected, setSelected] = useState(() => activeProducts.filter(p => p.path.slice(1) === params.get('service')).map(p => p.path))
-  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', username: '', password: '' })
-  const [consents, setConsents] = useState<string[]>([])
-  const [error, setError] = useState('')
+  const [step, setStep] = useState<Step>('services')
+  const [direction, setDirection] = useState(1)
+  const [services, setServices] = useState<Service[]>(() => {
+    const s = params.get('service')
+    return s === 'b1pay' || s === 'b1id' ? [s] : []
+  })
+  const [form, setForm] = useState<Form>(emptyForm)
+  const [touched, setTouched] = useState(false)
+  const [consent, setConsent] = useState<Record<Service, boolean>>({ b1pay: false, b1id: false })
+  const [userId, setUserId] = useState<string | null>(null)
+  const [palmSaved, setPalmSaved] = useState(false)
+  const [faceCaptured, setFaceCaptured] = useState(false)
+  const [verify, setVerify] = useState<VerifyResult | null>(null)
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<VerifyResult | null>(null)
-  const services = selected.map(path => path.slice(1))
-  const set = (key: keyof Form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value })
-  const fail = (code: string) => setError(errors[code] ?? 'Something went wrong. Try again.')
+  const [error, setError] = useState('')
+  const [palmAttempt, setPalmAttempt] = useState(0)
+  const [verifyOpen, setVerifyOpen] = useState(false)
 
-  async function register() {
+  const errors = useMemo(() => validate(form, services), [form, services])
+  const index = steps.indexOf(step)
+  const fail = (code: string) => setError(errorText[code] ?? 'Something went wrong. Try again.')
+
+  const go = (next: Step) => {
+    setDirection(steps.indexOf(next) > index ? 1 : -1)
+    setError('')
+    setStep(next)
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  }
+  const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }))
+
+  // Creates the BioOne account (core.users + selected services) once consent is given.
+  async function createAccount() {
+    if (userId) return go('palm') // already created (user came back to this step)
     setBusy(true); setError('')
-    const response = await api('/api/auth/register', {
-      full_name: form.fullName, email: form.email, phone: form.phone, username: form.username, password: form.password,
-      services, palm_consent: true,
+    const response = await api<{ user_id: string }>('/api/auth/register', {
+      full_name: form.fullName.trim(), email: form.email.trim(), phone: form.phone.replace(/\s/g, ''),
+      username: form.username, password: form.password, services, palm_consent: true,
     })
     setBusy(false)
-    if (!response.ok) return fail(response.code)
-    setStep('enroll')
+    if (!response.ok) {
+      if (response.code === 'account_unavailable' || response.code === 'invalid_input') { setTouched(true); go('details') }
+      fail(response.code)
+      return
+    }
+    setUserId(response.data.user_id)
+    await saveServiceProfile(response.data.user_id, {
+      b1pay: services.includes('b1pay') ? { pin: form.pin } : undefined,
+      b1id: services.includes('b1id') ? { studentId: form.studentId.trim().toUpperCase(), program: form.program } : undefined,
+    })
+    go('palm')
   }
 
-  async function enroll(samples: string[]) {
+  async function enrollPalm(samples: string[]) {
     setBusy(true); setError('')
     const response = await api('/api/biometric/palm/enroll', { samples })
     setBusy(false)
-    if (!response.ok) { fail(response.code); return setStep('enroll') }
-    setStep('verify')
+    if (!response.ok) { fail(response.code); setPalmAttempt(a => a + 1); return }
+    setPalmSaved(true)
   }
 
-  async function verify(samples: string[]) {
+  async function verifyPalm(samples: string[]) {
     setBusy(true); setError('')
     const response = await api<VerifyResult>('/api/biometric/palm/verify', { sample: samples[0] })
     setBusy(false)
-    if (!response.ok) { fail(response.code); return setStep('verify') }
-    setResult(response.data); setStep('done')
+    if (!response.ok) return fail(response.code)
+    setVerify(response.data)
   }
 
-  const names = Object.fromEntries(activeProducts.map(p => [p.path, p.name]))
-  return <section className="registration container">
-    <div className={`registration-card${step === 'enroll' || step === 'verify' ? ' wide' : ''}`}>
-      <p className="demo-badge">{t('Demo mode · contact verification (OTP) and face enrollment are not enabled yet')}</p>
-      <h1>{t('Register')}</h1>
-      <div aria-live="polite" role="status">{error && <p className="form-error">{t(error)}</p>}</div>
+  const field = (key: keyof Form, label: string, props: Record<string, unknown> = {}, hint?: string) => {
+    const message = touched ? errors[key] : undefined
+    return (
+      <label className={`register-field${message ? ' has-error' : ''}`}>
+        {t(label)}
+        <input value={form[key]} onChange={set(key)} aria-invalid={Boolean(message)} {...props} />
+        {message ? <small className="field-error">{t(message)}</small> : hint && <small>{t(hint)}</small>}
+      </label>
+    )
+  }
+  const back = (to: Step) => <button type="button" className="btn btn-secondary" onClick={() => go(to)}><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</button>
+  const errorBox = error && <p className="register-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> {t(error)}</p>
 
-      {step === 'details' && <form onSubmit={event => { event.preventDefault(); if (selected.length) { setError(''); setStep('consent') } }}>
-        <p>{t('Choose B1Pay, B1ID or both for your BioOne account.')}</p>
-        <fieldset>
-          <legend>{t('Select services')}</legend>
-          {activeProducts.map(({ name, path, summary, icon: Icon }) =>
-            <label className="service-choice" key={path}>
-              <Icon aria-hidden="true" /><span><strong>{name}</strong><small>{t(summary)}</small></span>
-              <input type="checkbox" checked={selected.includes(path)} onChange={event =>
-                setSelected(event.target.checked ? [...selected, path] : selected.filter(p => p !== path))} />
-            </label>)}
-        </fieldset>
-        <fieldset className="fields">
-          <legend>{t('Your details')}</legend>
-          <label>{t('Full name')}<input required minLength={2} maxLength={100} autoComplete="name" value={form.fullName} onChange={set('fullName')} /></label>
-          <label>{t('Email')}<input required type="email" autoComplete="email" value={form.email} onChange={set('email')} /></label>
-          <label>{t('Phone')}<input required type="tel" autoComplete="tel" placeholder="+976…" value={form.phone} onChange={set('phone')} /></label>
-          <label>{t('Username')}<input required pattern="[A-Za-z0-9_.]{3,32}" autoComplete="username" value={form.username} onChange={set('username')} /></label>
-          <label>{t('Password')}<input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
-        </fieldset>
-        <button className="btn btn-primary" disabled={!selected.length}>{t('Continue')}</button>
-      </form>}
+  let body: ReactNode
+  let footer: ReactNode = null
 
-      {step === 'consent' && <form onSubmit={event => { event.preventDefault(); void register() }}>
-        <h2>{t('Palm recognition consent')}</h2>
-        <p>{t('We will use your camera to capture a few images of your palm. Only a mathematical template is stored, never the photos. You can withdraw consent later.')}</p>
-        <fieldset>
-          {selected.map(path => <label className="consent" key={path}>
-            <input type="checkbox" required checked={consents.includes(path)} onChange={event =>
-              setConsents(event.target.checked ? [...consents, path] : consents.filter(p => p !== path))} />
-            <span>{t('I agree that')} {names[path]} {t('may use my palm template to recognize me.')}</span>
-          </label>)}
-        </fieldset>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setStep('details')}>{t('Back')}</button>
-          <button className="btn btn-primary" disabled={busy || consents.length !== selected.length}>{t('Create account')}</button>
+  if (step === 'services') {
+    body = <>
+      <Heading title="Choose your services" text="One BioOne account. Pick B1Pay, B1ID or both. You can add the other one later." />
+      <fieldset className="service-grid">
+        <legend className="sr-only">{t('Select services')}</legend>
+        {activeProducts.map(({ name, path, summary, icon: Icon }) => {
+          const id = path.slice(1) as Service
+          const on = services.includes(id)
+          return (
+            <label className={`service-tile service-${id}${on ? ' is-on' : ''}`} key={path}>
+              <input type="checkbox" checked={on} onChange={e => setServices(s => e.target.checked ? [...s, id] : s.filter(x => x !== id))} />
+              <span className="service-tile-icon"><Icon aria-hidden="true" /></span>
+              <strong>{name}</strong>
+              <small>{t(summary)}</small>
+              <span className="service-tile-fields">{t(id === 'b1pay' ? 'Adds: wallet PIN, demo balance' : 'Adds: student ID, program')}</span>
+              <span className="service-tile-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
+            </label>
+          )
+        })}
+      </fieldset>
+    </>
+    footer = <button type="button" className="btn btn-primary" disabled={!services.length} onClick={() => go('details')}>{t('Continue')} <ArrowRight size={16} aria-hidden="true" /></button>
+  } else if (step === 'details') {
+    body = <>
+      <Heading title="Your details" text="Shared details are asked only once, even if you chose both services." />
+      <div className="form-section">
+        <h3>{t('BioOne account')}</h3>
+        {field('fullName', 'Full name', { autoComplete: 'name' })}
+        <div className="form-row">
+          {field('phone', 'Phone', { type: 'tel', autoComplete: 'tel', placeholder: '+976 9911 2233' })}
+          {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
         </div>
-      </form>}
-
-      {step === 'enroll' && <>
-        <h2>{t('Register your palm')}</h2>
-        <p>{t('Hold your open palm facing the camera until the bar fills.')}</p>
-        {busy ? <p>{t('Saving…')}</p> : <PalmCapture needed={4} onDone={enroll} onCancel={() => setStep('consent')} />}
-      </>}
-
-      {step === 'verify' && <>
-        <h2>{t('Check your palm')}</h2>
-        <p>{t('Show the same palm once more to confirm it is recognized.')}</p>
-        {busy ? <p>{t('Checking…')}</p> : <PalmCapture needed={1} onDone={verify} onCancel={() => setStep('done')} />}
-      </>}
-
-      {step === 'done' && <section className="registration-review">
-        <h2>{t('Account created')}</h2>
-        <p>{t('Your palm template is saved for')} {selected.map(p => names[p]).join(', ')}.</p>
-        {result && <div className={`verify ${result.matched ? 'ok' : 'bad'}`}>
-          <strong>{result.matched ? t('Palm recognized') : t('Palm not recognized')}</strong>
-          <small>HOG+LR {result.scores.hog.toFixed(3)} (≥ {result.thresholds.hog.toFixed(3)}) · CNN {result.scores.cnn.toFixed(3)}</small>
-          <small>{t('Experimental: the model was trained on Tongji ROI images, not webcam captures, so webcam results can be unreliable.')}</small>
-        </div>}
-        <div className="actions">
-          <button className="btn" onClick={() => { setResult(null); setStep('verify') }}>{t('Check again')}</button>
-          <Link className="btn btn-primary" to={selected[0] ?? '/'}>{t('Continue')}</Link>
+        {field('username', 'Username', { autoComplete: 'username' }, '3–32 letters, digits, _ or .')}
+        <div className="form-row">
+          {field('password', 'Password', { type: 'password', autoComplete: 'new-password' }, 'At least 8 characters.')}
+          {field('confirm', 'Confirm password', { type: 'password', autoComplete: 'new-password' })}
         </div>
-      </section>}
+      </div>
+      <AnimatePresence initial={false}>
+        {services.includes('b1pay') && (
+          <motion.div key="b1pay" className="form-section form-b1pay" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <h3>B1Pay <span>{t('Wallet')}</span></h3>
+            <div className="form-row">
+              {field('pin', 'Wallet PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off' }, 'Asked at the POS for large payments.')}
+              {field('pinConfirm', 'Confirm PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off' })}
+            </div>
+          </motion.div>
+        )}
+        {services.includes('b1id') && (
+          <motion.div key="b1id" className="form-section form-b1id" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <h3>B1ID <span>{t('Student')}</span></h3>
+            <div className="form-row">
+              {field('studentId', 'Student ID', { autoComplete: 'off', placeholder: '22B1NUM0001' })}
+              <label className="register-field">
+                {t('Program')}
+                <select value={form.program} onChange={set('program')}>
+                  {programs.map(p => <option key={p} value={p}>{t(p)}</option>)}
+                </select>
+              </label>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {errorBox}
+    </>
+    footer = <>
+      {back('services')}
+      <button type="button" className="btn btn-primary" onClick={() => { setTouched(true); if (!Object.keys(errors).length) go('consent') }}>
+        {t('Continue')} <ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </>
+  } else if (step === 'consent') {
+    body = <>
+      <Heading title="Biometric consent" text="Next you will register your palm and face with the camera. Only a mathematical template is stored, never the photos." />
+      <div className="consent-list">
+        {services.map(s => (
+          <label key={s} className={`consent-card${consent[s] ? ' is-on' : ''}`}>
+            <input type="checkbox" checked={consent[s]} onChange={e => setConsent(c => ({ ...c, [s]: e.target.checked }))} />
+            <span>
+              <strong>{s === 'b1pay' ? 'B1Pay' : 'B1ID'}</strong>
+              <small>{t(s === 'b1pay'
+                ? 'I allow B1Pay to use my palm and face templates to find my account at the POS (1:N). A match alone never moves money.'
+                : 'I allow B1ID to use my palm and face templates to record my class attendance.')}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      <ul className="consent-facts">
+        <li><ShieldCheck size={16} aria-hidden="true" /> {t('Photos are discarded after the template is made.')}</li>
+        <li><ShieldCheck size={16} aria-hidden="true" /> {t('Templates are used only by the services you allowed.')}</li>
+        <li><ShieldCheck size={16} aria-hidden="true" /> {t('You can withdraw consent later.')}</li>
+      </ul>
+      {errorBox}
+    </>
+    footer = <>
+      {back('details')}
+      <button type="button" className="btn btn-primary" disabled={busy || !services.every(s => consent[s])} onClick={() => void createAccount()}>
+        {t(busy ? 'Creating…' : 'Create account and continue')} <ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </>
+  } else if (step === 'palm') {
+    body = <>
+      <Heading title="Register your palm" text="Step 1 of 2. Hold your open palm facing the camera until the bar fills." />
+      {palmSaved
+        ? <SavedCard icon={<Hand size={22} aria-hidden="true" />} text="Palm template saved" />
+        : busy ? <p className="register-wait">{t('Saving…')}</p>
+          : <PalmCapture key={palmAttempt} needed={4} onDone={samples => void enrollPalm(samples)} onCancel={() => setPalmAttempt(a => a + 1)} />}
+      {errorBox}
+    </>
+    footer = <>
+      <span />
+      <button type="button" className="btn btn-primary" disabled={!palmSaved} onClick={() => go('face')}>{t('Continue')} <ArrowRight size={16} aria-hidden="true" /></button>
+    </>
+  } else if (step === 'face') {
+    body = <>
+      <Heading title="Register your face" text="Step 2 of 2. Face works as a second option when your hands are busy." />
+      <FaceCapture done={faceCaptured} onDone={() => setFaceCaptured(true)} onRetake={() => setFaceCaptured(false)} />
+    </>
+    footer = <>
+      {back('palm')}
+      <button type="button" className="btn btn-primary" disabled={!faceCaptured} onClick={() => go('done')}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
+    </>
+  } else {
+    const names = services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1ID')).join(', ')
+    body = <div className="register-done" role="status">
+      <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
+        <CheckCircle2 size={48} aria-hidden="true" />
+      </motion.div>
+      <h1>{t('Account created')}</h1>
+      <p>{t('Welcome, {name}.').replace('{name}', form.fullName.trim().split(/\s+/)[0])}</p>
+      <ul className="done-summary">
+        <li><Check size={15} aria-hidden="true" /> {t('Services')}: {names}</li>
+        <li><Hand size={15} aria-hidden="true" /> {t('Palm')}: {t('saved on the server')}</li>
+        <li className="is-warn"><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('captured (demo, not saved yet)')}</li>
+      </ul>
+      {verify
+        ? <div className={`verify ${verify.matched ? 'ok' : 'bad'}`}>
+            <strong>{verify.matched ? t('Palm recognized') : t('Palm not recognized')}</strong>
+            <small>HOG+LR {verify.scores.hog.toFixed(3)} (≥ {verify.thresholds.hog.toFixed(3)}) · CNN {verify.scores.cnn.toFixed(3)}</small>
+            <small>{t('Experimental: the model was trained on Tongji ROI images, not webcam captures, so webcam results can be unreliable.')}</small>
+          </div>
+        : <details className="done-verify" open={verifyOpen} onToggle={e => setVerifyOpen(e.currentTarget.open)}>
+            <summary>{t('Check your palm')}</summary>
+            {/* Mounted only while open, so the camera does not start on its own. */}
+            {verifyOpen && (busy ? <p>{t('Checking…')}</p> : <PalmCapture needed={1} onDone={samples => void verifyPalm(samples)} onCancel={() => setVerifyOpen(false)} />)}
+          </details>}
+      {errorBox}
+      <div className="done-actions">
+        {services.includes('b1pay') && <Link className="btn btn-primary" to="/b1pay">{t('Open B1Pay')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+        {services.includes('b1id') && <Link className={`btn ${services.includes('b1pay') ? 'btn-secondary' : 'btn-primary'}`} to="/b1id">{t('Open B1ID')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+        <Link className="btn btn-secondary" to="/">{t('Back to BioOne')}</Link>
+      </div>
     </div>
-  </section>
+  }
+
+  return (
+    <section className="registration container">
+      <div className="registration-card">
+        {step !== 'done' && <Progress current={index} />}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, x: 28 * direction }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -28 * direction }}
+            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="register-step"
+          >
+            {body}
+          </motion.div>
+        </AnimatePresence>
+        {footer && <div className="register-footer">{footer}</div>}
+      </div>
+    </section>
+  )
+}
+
+function Progress({ current }: { current: number }) {
+  const { t } = useLanguage()
+  return (
+    <ol className="register-progress" aria-label={t('Registration steps')}>
+      {steps.slice(0, -1).map((s, i) => (
+        <li key={s} className={i < current ? 'is-done' : i === current ? 'is-current' : ''} aria-current={i === current ? 'step' : undefined}>
+          <span className="dot">{i < current ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : i + 1}</span>
+          <span className="label">{t(stepLabels[s])}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Heading({ title, text }: { title: string; text: string }) {
+  const { t } = useLanguage()
+  return <header className="register-heading"><h1>{t(title)}</h1><p>{t(text)}</p></header>
+}
+
+function SavedCard({ icon, text }: { icon: ReactNode; text: string }) {
+  const { t } = useLanguage()
+  return (
+    <motion.div className="saved-card" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
+      <span>{icon}</span><strong>{t(text)}</strong><CheckCircle2 size={22} aria-hidden="true" />
+    </motion.div>
+  )
 }

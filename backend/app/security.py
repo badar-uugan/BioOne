@@ -56,3 +56,28 @@ def rate_limit(key: str, limit: int, window: float = 60.0) -> None:
     if len(hits) >= limit:
         raise HTTPException(429, "too_many_requests")
     hits.append(now)
+
+
+# --- Login session (B1Pay / web sign-in) -------------------------------------------------
+# Signed cookie that carries a core.sessions row id. Revoking or expiring that row ends the session.
+SESSION_COOKIE = "bioone_session"
+SESSION_MAX_AGE = 8 * 60 * 60
+_session_signer = URLSafeTimedSerializer(settings.secret_key, salt="bioone-session")
+
+
+def issue_session_token(session_id: str, user_id: str) -> str:
+    return _session_signer.dumps({"sid": session_id, "uid": user_id, "purpose": "session"})
+
+
+def read_session_token(request: Request) -> dict:
+    """Signature and age check only; the caller must also check core.sessions."""
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(401, "login_required")
+    try:
+        data = _session_signer.loads(token, max_age=SESSION_MAX_AGE)
+    except (BadSignature, SignatureExpired):
+        raise HTTPException(401, "login_required")
+    if data.get("purpose") != "session":
+        raise HTTPException(401, "login_required")
+    return data

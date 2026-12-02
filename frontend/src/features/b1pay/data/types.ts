@@ -11,6 +11,12 @@ export type PaymentResult =
 export type HistoryRow = { id: string; amount: number; modality: Modality | null; customer: string; created_at: number }
 export type Customer = { id: string; display_name: string; balance: number }
 
+export type WalletTx = {
+  id: string; kind: 'payment' | 'topup'; amount: number; balance_after: number
+  terminal_id: string | null; modality: Modality | null; created_at: number
+}
+export type WalletView = { balance: number; pin_set: boolean; transactions: WalletTx[] }
+
 /** One interface, two implementations: the FastAPI backend, or the in-browser demo. */
 export interface PayClient {
   mode: Mode

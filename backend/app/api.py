@@ -1,6 +1,7 @@
 import base64
 import re
 from typing import Literal
+from uuid import UUID
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -12,8 +13,9 @@ from bioone_ai.palm import infer
 
 from .config import settings
 from .db import engine
-from .security import (COOKIE, COOKIE_MAX_AGE, current_user_id, hash_password, issue_enroll_token,
-                       rate_limit)
+from .security import (COOKIE, COOKIE_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, check_password,
+                       current_user_id, hash_password, issue_enroll_token, issue_session_token,
+                       rate_limit, read_session_token)
 
 router = APIRouter(prefix="/api")
 ROI_BYTES = 96 * 96
@@ -179,3 +181,157 @@ def verify_palm(body: VerifyBody, request: Request):
             "decision_model": "hog-lr", "model_version": models.version,
             "demo": True,
             "note": "Thresholds were calibrated on Tongji ROI images, not webcam captures."}
+
+
+# --- Sign-in (used by B1Pay) ---------------------------------------------------------------
+
+class LoginBody(BaseModel):
+    login: str = Field(min_length=3, max_length=254)  # email or username
+    password: str = Field(min_length=1, max_length=128)
+
+
+# Verified against when the login is unknown, so both cases take about the same time.
+_DUMMY_HASH = hash_password("not-a-real-password")
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+def account_summary(conn, user_id: str) -> dict:
+    user = conn.execute(text("select id, full_name, email, username from core.users where id = :u"),
+                        {"u": user_id}).one()
+    services = [r[0] for r in conn.execute(text(
+        "select service_id from core.user_services where user_id = :u and status = 'active' order by service_id"),
+        {"u": user_id})]
+    palm = conn.execute(text("select exists (select 1 from core.biometric_templates "
+                             "where user_id = :u and modality = 'palm' and state = 'active')"), {"u": user_id}).scalar_one()
+    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username,
+            "services": services, "palm_enrolled": bool(palm)}
+
+
+def session_user_id(request: Request) -> str:
+    data = read_session_token(request)
+    with engine.connect() as conn:
+        alive = conn.execute(text(
+            "select 1 from core.sessions where id = :s and user_id = :u and revoked_at is null and expires_at > now()"),
+            {"s": data["sid"], "u": data["uid"]}).first()
+    if not alive:
+        raise HTTPException(401, "login_required")
+    return data["uid"]
+
+
+@router.post("/auth/login")
+def login(body: LoginBody, request: Request, response: Response):
+    rate_limit("login:" + client_ip(request), 10)
+    key = body.login.strip().lower()
+    with engine.connect() as conn:
+        row = conn.execute(text("select id, password_hash, status from core.users where email = :k or username = :k"),
+                           {"k": key}).first()
+    ok = check_password(row.password_hash if row else _DUMMY_HASH, body.password) and row is not None
+    if not ok or row.status == "suspended":
+        if row:
+            with engine.begin() as conn:
+                event(conn, str(row.id), "login", "failure")
+        # One answer for unknown login, wrong password and suspended account.
+        raise HTTPException(401, "bad_credentials")
+    user_id = str(row.id)
+    with engine.begin() as conn:
+        session_id = str(conn.execute(text(
+            "insert into core.sessions (user_id, expires_at) values (:u, now() + make_interval(secs => :t)) returning id"),
+            {"u": user_id, "t": SESSION_MAX_AGE}).scalar_one())
+        event(conn, user_id, "login", "success")
+        summary = account_summary(conn, user_id)
+    response.set_cookie(SESSION_COOKIE, issue_session_token(session_id, user_id), max_age=SESSION_MAX_AGE,
+                        httponly=True, samesite="lax", secure=settings.cookie_secure)
+    return summary
+
+
+@router.get("/auth/me")
+def me(request: Request):
+    user_id = session_user_id(request)
+    with engine.connect() as conn:
+        return account_summary(conn, user_id)
+
+
+@router.post("/auth/logout")
+def logout(request: Request, response: Response):
+    try:
+        data = read_session_token(request)
+    except HTTPException:
+        data = None
+    if data:
+        with engine.begin() as conn:
+            conn.execute(text("update core.sessions set revoked_at = now() where id = :s and revoked_at is null"),
+                         {"s": data["sid"]})
+    response.delete_cookie(SESSION_COOKIE)
+    return {"ok": True}
+
+
+# --- 1:N palm identification for the B1Pay demo POS ---------------------------------------
+
+IDENTIFY_MARGIN = 0.05  # GUESS: best score must beat the runner-up by this much, to avoid look-alike matches
+
+
+class IdentifyBody(BaseModel):
+    samples: list[str] = Field(min_length=1, max_length=3)
+    service: Service = "b1pay"
+    # Optional gallery restriction, e.g. the B1ID classroom terminal sends the class roster's user ids
+    # so a student is only searched among classmates (smaller gallery, fewer look-alike matches).
+    candidates: list[UUID] | None = Field(default=None, max_length=500)
+
+
+def mask_name(full_name: str) -> str:
+    parts = full_name.split()  # same shape as maskName() in the B1Pay frontend
+    if len(parts) >= 2:
+        return f"{parts[0][:1]}. {parts[-1][:3]}***"
+    return f"{full_name.strip()[:3]}***"
+
+
+@router.post("/biometric/palm/identify")
+def identify_palm(body: IdentifyBody, request: Request):
+    """Searches every active palm template of users who joined `service` and consented to palm for it.
+
+    No login: the POS terminal calls this. Set TERMINAL_KEY to require an X-Terminal-Key header.
+    Returns a masked name and the user id; the demo POS uses the id to debit the demo wallet.
+    """
+    if settings.terminal_key and request.headers.get("x-terminal-key") != settings.terminal_key:
+        raise HTTPException(401, "terminal_key_required")
+    rate_limit("identify:" + client_ip(request), 30)
+    rois = [decode_roi(s) for s in body.samples]
+    good = [r for r in rois if infer.quality(r)[0]]
+    if not good:
+        raise HTTPException(422, "poor_quality")
+    models = load_models()
+    _, hogs = infer.embed(np.stack(good), models)
+    probe = hogs.mean(axis=0)
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "select t.user_id, u.full_name, t.embedding from core.biometric_templates t "
+            "join core.users u on u.id = t.user_id and u.status <> 'suspended' "
+            "join core.user_services s on s.user_id = t.user_id and s.service_id = :svc and s.status = 'active' "
+            "where t.modality = 'palm' and t.state = 'active' and t.model_name = :m "
+            "and exists (select 1 from core.biometric_consents c where c.user_id = t.user_id "
+            "and c.service_id = :svc and c.modality = 'palm' and c.status = 'granted')"
+            + (" and t.user_id = any(cast(:ids as uuid[]))" if body.candidates is not None else "")),
+            {"svc": body.service, "m": MODEL_NAME_HOG,
+             **({"ids": [str(c) for c in body.candidates]} if body.candidates is not None else {})}).all()
+    scored = sorted(((infer.hog_score(probe, np.asarray(r.embedding, dtype=np.float32), models), r) for r in rows),
+                    key=lambda pair: pair[0], reverse=True)
+    best = scored[0] if scored else None
+    runner_up = scored[1][0] if len(scored) > 1 else 0.0
+    matched = bool(best and best[0] >= models.hog_threshold and best[0] - runner_up >= IDENTIFY_MARGIN)
+    result = {"matched": matched, "gallery_size": len(scored), "runner_up": round(runner_up, 4),
+              "threshold": models.hog_threshold, "margin": IDENTIFY_MARGIN, "decision_model": "hog-lr",
+              "model_version": models.version, "demo": True,
+              "note": "Thresholds were calibrated on Tongji ROI images, not webcam captures."}
+    with engine.begin() as conn:
+        if matched:
+            user_id = str(best[1].user_id)
+            event(conn, user_id, "palm_identify", "success", {"score": best[0], "gallery": len(scored)})
+            return {**result, "user_id": user_id, "display_name": mask_name(best[1].full_name), "score": round(best[0], 4)}
+        conn.execute(text("insert into core.security_events (event, outcome, detail) values "
+                          "('palm_identify', 'failure', cast(:d as jsonb))"),
+                     {"d": __import__("json").dumps({"best": best[0] if best else None, "gallery": len(scored)})})
+    return {**result, "reason": "no_match", "score": round(best[0], 4) if best else None}
+

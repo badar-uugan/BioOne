@@ -1,6 +1,6 @@
-import { Hand, MousePointerClick, PenLine, ScanFace } from 'lucide-react'
+import { BadgeCheck, Hand, MousePointerClick, PenLine, ScanFace } from 'lucide-react'
 import { useB1idLanguage as useLanguage } from './i18n'
-import type { Course, DisplayStatus, Method } from './data/mock'
+import type { Course, DisplayStatus, Method, Modality } from './data/mock'
 import { initials, statusLabels } from './format'
 
 const methodIcons = { palm: Hand, face: ScanFace, demo: MousePointerClick, manual: PenLine }
@@ -18,6 +18,19 @@ export function MethodTag({ method }: { method: Method }) {
     <span className="b1id-method">
       <Icon size={14} aria-hidden="true" />
       {t(methodLabels[method])}
+    </span>
+  )
+}
+
+/** Small palm / face icons: which biometric templates a student has. `real` marks a BioOne backend account. */
+export function EnrolledBadges({ enrolled, real }: { enrolled: Modality[]; real?: boolean }) {
+  const { t } = useLanguage()
+  return (
+    <span className="b1id-enrolled">
+      {enrolled.includes('palm') && <span title={t('Palm enrolled')}><Hand size={13} aria-label={t('Palm enrolled')} /></span>}
+      {enrolled.includes('face') && <span title={t('Face enrolled')}><ScanFace size={13} aria-label={t('Face enrolled')} /></span>}
+      {!enrolled.length && <span className="is-none">{t('No biometric')}</span>}
+      {real && <span className="is-real" title={t('Real BioOne account')}><BadgeCheck size={13} aria-label={t('Real BioOne account')} /></span>}
     </span>
   )
 }

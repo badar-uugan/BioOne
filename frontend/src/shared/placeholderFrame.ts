@@ -1,4 +1,4 @@
-/** Demo-only stand-in for a camera frame when no camera is available. Clearly synthetic. */
+/** Demo-only stand-in for a camera frame (no camera, or simulated enrollment). Clearly synthetic. */
 export function placeholderFrame(): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
   canvas.width = 480

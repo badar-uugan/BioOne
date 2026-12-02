@@ -1,8 +1,8 @@
 // Client for backend/app/routers/b1pay.py (prefix /b1pay/pos).
 // The terminal key is a DEMO value: anything in a Vite bundle is public.
-import { ApiError, type Customer, type HistoryRow, type IdentifyResult, type Intent, type Modality, type PayClient, type PaymentResult } from './types'
+import { API_URL } from '../../../shared/backend'
+import { ApiError, type Customer, type HistoryRow, type IdentifyResult, type Intent, type Modality, type PayClient, type PaymentResult, type WalletView } from './types'
 
-export const API_URL: string | undefined = import.meta.env.VITE_B1PAY_API
 const TERMINAL_ID = import.meta.env.VITE_B1PAY_TERMINAL_ID ?? 'pos_campus_cafe'
 const TERMINAL_KEY = import.meta.env.VITE_B1PAY_TERMINAL_KEY ?? 'change-me-terminal-key'
 
@@ -15,17 +15,6 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   // identify answers {matched:false} with 200/422; confirm stores failures as {status:'failed'}
   if (res.ok || (body && ('matched' in body || 'status' in body))) return body as T
   throw new ApiError(res.status, typeof body?.detail === 'string' ? body.detail : `http_${res.status}`)
-}
-
-/** Resolves true when the backend answers /health within the timeout. */
-export async function apiReachable(timeoutMs = 1500): Promise<boolean> {
-  if (!API_URL) return false
-  try {
-    const res = await fetch(`${API_URL}/health`, { signal: AbortSignal.timeout(timeoutMs) })
-    return res.ok
-  } catch {
-    return false
-  }
 }
 
 export const apiClient: PayClient = {
@@ -61,4 +50,21 @@ export const apiClient: PayClient = {
   },
   terminalHistory: () => call<HistoryRow[]>(`/b1pay/pos/terminals/${TERMINAL_ID}/transactions`),
   customers: () => call<Customer[]>('/b1pay/pos/demo/subjects'),
+}
+
+// ---- Signed-in customer wallet (Bearer token from /auth/login) ----
+
+async function authed<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+  })
+  if (!res.ok) throw new ApiError(res.status, `http_${res.status}`)
+  return res.status === 204 ? (undefined as T) : res.json()
+}
+
+export const apiWallet = {
+  get: (token: string) => authed<WalletView>(token, '/b1pay/wallet'),
+  topUp: (token: string, amount: number) => authed(token, '/b1pay/wallet/topup', { method: 'POST', body: JSON.stringify({ amount }) }),
+  setPin: (token: string, pin: string) => authed(token, '/b1pay/wallet/pin', { method: 'POST', body: JSON.stringify({ pin }) }),
 }

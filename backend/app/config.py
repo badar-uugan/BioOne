@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     secret_key: str = secrets.token_urlsafe(32)
     cookie_secure: bool = False  # set true behind HTTPS
     consent_version: str = "demo-2026-12"
+    # Optional shared secret for /api/biometric/palm/identify (the POS). Empty: open, demo only.
+    terminal_key: str = ""
 
     @field_validator("database_url")
     @classmethod

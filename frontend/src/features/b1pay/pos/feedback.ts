@@ -1,6 +1,6 @@
-// Sound feedback. Tones are generated with Web Audio so no asset is needed.
-// Speech uses the browser's Mongolian voice when one exists; most browsers ship none,
-// so TODO: record short Mongolian clips into public/audio/ and play those instead.
+// Sound feedback: short Web Audio tones (no asset needed) plus a spoken line (see voice.ts).
+import { lineForReason, say, type VoiceLine } from './voice'
+
 let ctx: AudioContext | null = null
 
 function tone(freqs: number[], step = 0.12) {
@@ -21,26 +21,19 @@ function tone(freqs: number[], step = 0.12) {
   } catch { /* audio blocked: visual feedback still shows */ }
 }
 
-function speak(mn: string, en: string, language: 'mn' | 'en') {
-  if (!('speechSynthesis' in window)) return
-  const lang = language === 'mn' ? 'mn' : 'en'
-  const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang))
-  if (!voice) return
-  const utterance = new SpeechSynthesisUtterance(language === 'mn' ? mn : en)
-  utterance.voice = voice
-  speechSynthesis.cancel()
-  speechSynthesis.speak(utterance)
-}
+type Lang = 'mn' | 'en'
 
 export const feedback = {
+  prompt: (line: VoiceLine, language: Lang) => say(line, language),
   scan: () => tone([880], 0.08),
   matched: () => tone([660, 990], 0.09),
-  success: (language: 'mn' | 'en') => {
+  pin: (language: Lang) => { tone([740], 0.1); say('pin_required', language) },
+  success: (language: Lang) => {
     tone([523, 659, 784, 1047])
-    speak('Төлбөр амжилттай', 'Payment successful', language)
+    say('success', language)
   },
-  failure: (language: 'mn' | 'en') => {
+  failure: (reason: string, language: Lang) => {
     tone([330, 220], 0.18)
-    speak('Төлбөр амжилтгүй', 'Payment failed', language)
+    say(lineForReason(reason), language)
   },
 }

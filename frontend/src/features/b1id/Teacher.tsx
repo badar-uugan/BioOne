@@ -1,33 +1,42 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ClipboardList, History, Lock, LockOpen, Search } from 'lucide-react'
+import { BarChart3, ClipboardList, Download, History, Lock, LockOpen, ScanLine, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useB1idLanguage as useLanguage } from './i18n'
-import { LATE_AFTER_MINUTES, courses, findCourse, findStudent, type DisplayStatus, type Status } from './data/mock'
-import { closeSession, openSession, openSessionFor, sessionsFor, setStatus, statusOf, summarize, useSessions } from './data/store'
+import { LATE_AFTER_MINUTES, coursesOfTeacher, findTeacher, isToday, type Course, type DisplayStatus, type Session, type Status } from './data/mock'
+import {
+  closeSession, findStudent, openSession, openSessionFor, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
+  summarize, useLinked, useSessions,
+} from './data/store'
 import { statusLabels, useFormat } from './format'
-import { Avatar, MethodTag, Schedule, StatusPill } from './ui'
+import { Avatar, EnrolledBadges, MethodTag, Schedule, StatusPill } from './ui'
 
 const filters: (DisplayStatus | 'all')[] = ['all', 'waiting', 'present', 'late', 'absent', 'excused']
 const editable: Status[] = ['present', 'late', 'absent', 'excused']
 
-export function Teacher() {
+export function Teacher({ teacherId }: { teacherId: string }) {
   const { t } = useLanguage()
   const format = useFormat()
   const sessions = useSessions()
+  const linked = useLinked()
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<DisplayStatus | 'all'>('all')
 
-  const course = findCourse(params.get('course')) ?? courses[0]
-  const history = useMemo(() => sessionsFor(sessions, course.id), [sessions, course.id])
+  const myCourses = coursesOfTeacher(teacherId)
+  const teacher = findTeacher(teacherId)
+  const course = myCourses.find(item => item.id === params.get('course')) ?? myCourses.find(item => isToday(item)) ?? myCourses[0]
+  const history = course ? sessionsFor(sessions, course.id) : []
+  if (!course) return <p className="roster-note">{t('No classes are assigned to this account yet.')}</p>
+
   const open = openSessionFor(sessions, course.id)
   const session = history.find(item => item.id === params.get('session')) ?? open ?? history[0]
   const viewingPast = Boolean(session && session !== open && params.get('session'))
-  const { counts, attended, total } = summarize(session, course)
+  const roster = rosterOf(course, linked, session)
+  const { counts, attended, total } = summarize(session, roster)
 
-  const roster = course.studentIds
-    .map(id => findStudent(id)!)
+  const visible = roster
+    .map(id => findStudent(id, linked)!)
     .filter(student => filter === 'all' || statusOf(session, student.id) === filter)
     .filter(student => `${student.name} ${student.id}`.toLowerCase().includes(query.trim().toLowerCase()))
 
@@ -48,17 +57,13 @@ export function Teacher() {
       <aside className="b1id-side" aria-labelledby="my-classes">
         <p className="b1id-label" id="my-classes">{t('My classes')}</p>
         <ul className="b1id-course-list">
-          {courses.map(item => {
+          {myCourses.map(item => {
             const live = openSessionFor(sessions, item.id)
             return (
               <li key={item.id}>
-                <Link
-                  to={`?course=${item.id}`}
-                  replace
-                  className={`b1id-course${item.id === course.id ? ' is-active' : ''}`}
-                  aria-current={item.id === course.id ? 'page' : undefined}
-                >
-                  <span className="course-code">{item.code}</span>
+                <Link to={`?course=${item.id}`} replace className={`b1id-course${item.id === course.id ? ' is-active' : ''}`}
+                  aria-current={item.id === course.id ? 'page' : undefined}>
+                  <span className="course-code">{item.code}{isToday(item) && <em className="b1id-today">{t('Today')}</em>}</span>
                   <strong>{t(item.title)}</strong>
                   <small><Schedule course={item} /></small>
                   {live && <span className="b1id-live">{t('Check-in open')}</span>}
@@ -67,18 +72,19 @@ export function Teacher() {
             )
           })}
         </ul>
+        {teacher && <p className="b1id-muted b1id-side-note">{t(teacher.department)}</p>}
       </aside>
 
       <div className="b1id-main">
         <section className="service-panel attendance-panel" aria-labelledby="session-title">
           <div className="panel-bar">
             <span><ClipboardList size={18} aria-hidden="true" /> {course.code}</span>
-            <span>{t('Demo instructor')}</span>
+            <span>{t(course.room)}</span>
           </div>
           <div className="panel-body">
             <div className="class-header">
               <div>
-                <p className="course-code">{t(course.room)} · {course.studentIds.length} {t('students')}</p>
+                <p className="course-code">{t(course.room)} · {total} {t('students')}</p>
                 <h2 id="session-title">{t(course.title)}</h2>
               </div>
               {open && session === open
@@ -91,7 +97,10 @@ export function Teacher() {
               <strong>{attended} / {total} {t('checked in')}</strong>
             </div>
             {open && session === open && (
-              <p className="b1id-hint">{t('Students can now check in from the student view. Check-ins after')} {LATE_AFTER_MINUTES} {t('minutes are marked late.')}</p>
+              <p className="b1id-hint">
+                {t('Students check in at the classroom terminal. Check-ins after')} {LATE_AFTER_MINUTES} {t('minutes are marked late.')}{' '}
+                <Link className="b1id-link" to={`/demo-checkin?course=${course.id}`}><ScanLine size={14} aria-hidden="true" /> {t('Open the terminal')}</Link>
+              </p>
             )}
             {viewingPast && <p className="b1id-hint">{t('You are editing a past session. Changes are marked as edited.')}</p>}
 
@@ -118,15 +127,14 @@ export function Teacher() {
 
             <ul className="class-roster b1id-roster">
               <AnimatePresence initial={false}>
-                {roster.map(student => {
+                {visible.map(student => {
                   const record = session?.records[student.id]
-                  const status = statusOf(session, student.id)
                   return (
                     <motion.li key={student.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                       <span className="b1id-person">
                         <Avatar name={student.name} />
                         <span>
-                          <strong>{student.name}</strong>
+                          <strong>{student.name}<EnrolledBadges enrolled={student.enrolled} real={Boolean(student.userId)} /></strong>
                           <small>
                             {student.id}
                             {record && <> · {format.time(record.at)} · <MethodTag method={record.method} /></>}
@@ -135,13 +143,11 @@ export function Teacher() {
                         </span>
                       </span>
                       <span className="b1id-row-end">
-                        <StatusPill status={status} />
+                        <StatusPill status={statusOf(session, student.id)} />
                         {session && (
-                          <select
-                            aria-label={`${t('Change attendance')} · ${student.name}`}
+                          <select aria-label={`${t('Change attendance')} · ${student.name}`}
                             value={record?.status ?? (session.closedAt ? 'absent' : '')}
-                            onChange={event => setStatus(session.id, student.id, (event.target.value || null) as Status | null)}
-                          >
+                            onChange={event => setStatus(session.id, student.id, (event.target.value || null) as Status | null)}>
                             {!session.closedAt && <option value="">{t('Waiting')}</option>}
                             {editable.map(key => <option key={key} value={key}>{t(statusLabels[key])}</option>)}
                           </select>
@@ -151,11 +157,11 @@ export function Teacher() {
                   )
                 })}
               </AnimatePresence>
-              {!roster.length && <li className="roster-note">{t('No students match this filter.')}</li>}
+              {!visible.length && <li className="roster-note">{t('No students match this filter.')}</li>}
             </ul>
             {!session && <p className="b1id-hint">{t('Open check-in to start recording attendance for this class.')}</p>}
           </div>
-          <p className="panel-foot">{t('Fictional students. Instructors can correct any check-in by hand.')}</p>
+          <p className="panel-foot">{t('Fictional students. Palm and face badges show who has enrolled a biometric template.')}</p>
         </section>
 
         <section className="b1id-card" aria-labelledby="history-title">
@@ -163,8 +169,8 @@ export function Teacher() {
           {history.length ? (
             <ul className="b1id-history">
               {history.map(item => {
-                const result = summarize(item, course)
-                const rate = Math.round((result.attended / result.total) * 100)
+                const result = summarize(item, rosterOf(course, linked, item))
+                const rate = result.total ? Math.round((result.attended / result.total) * 100) : 0
                 const active = item.id === session?.id
                 return (
                   <li key={item.id} className={active ? 'is-active' : undefined}>
@@ -183,7 +189,60 @@ export function Teacher() {
             </ul>
           ) : <p className="roster-note">{t('No sessions yet.')}</p>}
         </section>
+
+        <Report course={course} session={session} sessions={sessions} />
       </div>
     </div>
+  )
+}
+
+/** Per-student attendance rate for the course, plus a CSV of the selected session. */
+function Report({ course, session, sessions }: { course: Course; session: Session | undefined; sessions: Session[] }) {
+  const { t } = useLanguage()
+  const format = useFormat()
+  const linked = useLinked()
+  const rows = rosterOf(course, linked)
+    .map(id => {
+      const student = findStudent(id, linked)!
+      const joined = linked.find(item => item.id === id)?.joinedAt ?? 0
+      return { student, rate: studentRate(sessions, course.id, id, joined) }
+    })
+    .sort((a, b) => (a.rate?.rate ?? 101) - (b.rate?.rate ?? 101))
+
+  function exportCsv() {
+    if (!session) return
+    const lines = [['student_id', 'name', 'status', 'method', 'time', 'edited'].join(',')]
+    rosterOf(course, linked, session).forEach(id => {
+      const record = session.records[id]
+      const name = findStudent(id, linked)?.name ?? ''
+      lines.push([id, `"${name}"`, statusOf(session, id), record?.method ?? '', record ? format.time(record.at) : '', record?.edited ? 'yes' : ''].join(','))
+    })
+    const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `${course.id}-${new Date(session.openedAt).toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
+
+  return (
+    <section className="b1id-card" aria-labelledby="report-title">
+      <div className="b1id-card-head">
+        <h2 id="report-title"><BarChart3 size={18} aria-hidden="true" />{t('Attendance report')}</h2>
+        <button type="button" className="b1id-btn is-outline" disabled={!session} onClick={exportCsv}>
+          <Download size={15} aria-hidden="true" />{t('Export session CSV')}
+        </button>
+      </div>
+      <p className="b1id-muted">{t('Lowest attendance first, across closed sessions of this class.')}</p>
+      <ul className="b1id-rates">
+        {rows.map(({ student, rate }) => (
+          <li key={student.id} className={rate && rate.rate < 70 ? 'is-low' : undefined}>
+            <span><span className="course-code">{student.id}</span><strong>{student.name}</strong></span>
+            <span className="b1id-rate" aria-hidden="true"><span style={{ width: `${rate?.rate ?? 0}%` }} /></span>
+            <span className="b1id-rate-text">{rate ? `${rate.rate}% · ${rate.attended}/${rate.total}` : '—'}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

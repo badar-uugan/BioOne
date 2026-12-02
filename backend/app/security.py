@@ -1,0 +1,58 @@
+import time
+from collections import defaultdict, deque
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import HTTPException, Request
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+
+from .config import settings
+
+COOKIE = "bioone_enroll"
+COOKIE_MAX_AGE = 15 * 60
+
+_hasher = PasswordHasher()
+_signer = URLSafeTimedSerializer(settings.secret_key, salt="bioone-enroll")
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def check_password(stored: str, password: str) -> bool:
+    try:
+        return _hasher.verify(stored, password)
+    except VerifyMismatchError:
+        return False
+
+
+def issue_enroll_token(user_id: str) -> str:
+    return _signer.dumps({"uid": user_id, "purpose": "enroll"})
+
+
+def current_user_id(request: Request) -> str:
+    """User id from the signed enrollment cookie. This is NOT a full login session."""
+    token = request.cookies.get(COOKIE)
+    if not token:
+        raise HTTPException(401, "enrollment_session_required")
+    try:
+        data = _signer.loads(token, max_age=COOKIE_MAX_AGE)
+    except (BadSignature, SignatureExpired):
+        raise HTTPException(401, "enrollment_session_expired")
+    if data.get("purpose") != "enroll":
+        raise HTTPException(401, "enrollment_session_required")
+    return data["uid"]
+
+
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def rate_limit(key: str, limit: int, window: float = 60.0) -> None:
+    """In-memory sliding window. Per process only; replace with a shared store in production."""
+    now = time.monotonic()
+    hits = _hits[key]
+    while hits and now - hits[0] > window:
+        hits.popleft()
+    if len(hits) >= limit:
+        raise HTTPException(429, "too_many_requests")
+    hits.append(now)

@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# MediaPipe runtime and model copied by scripts/setup-mediapipe.mjs
+public/mediapipe/

@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { LanguageContext, type Language } from './language'
 import { mongolian } from './mongolian'
+import { accountMongolian } from '../features/account/mongolian'
 
 const storageKey = 'bioone.language'
 const english = (message: string) => message
-const translate = (message: string) => mongolian[message] ?? message
+const translate = (message: string) => mongolian[message] ?? accountMongolian[message] ?? message
 
 function initialLanguage(): Language {
   try {

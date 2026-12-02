@@ -3,13 +3,23 @@ name = "bioone-ai"
 version = "0.1.0"
 description = "BioOne shared palmprint and face recognition engine"
 requires-python = ">=3.12,<3.13"
+# Runtime dependencies used by the backend. Training and evaluation extras live in the "research" group.
 dependencies = [
   "numpy>=2.0",
   "pillow>=10.0",
   "scikit-learn>=1.5",
   "joblib>=1.4",
-  "matplotlib>=3.9",
   "torch>=2.4",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+research = [
+  "matplotlib>=3.9",
   "torchvision>=0.19",
   "onnxruntime>=1.18",
   "scikit-image>=0.24",
@@ -19,11 +29,9 @@ dependencies = [
 ]
 
 [tool.uv]
+default-groups = ["dev", "research"]
 # facenet-pytorch pins old torch/numpy/pillow; its code runs on current versions.
 override-dependencies = ["torch>=2.4", "torchvision>=0.19", "numpy>=2.0", "pillow>=10.0"]
-
-[dependency-groups]
-dev = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]
 include = ["bioone_ai*"]

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioOne · Алганы загвар туршилт</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#111827; --mute:#6b7280; --line:#e5e7eb; --blue:#1d4ed8; --ok:#15803d; --bad:#b91c1c; --warn:#92400e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b0f17; --card:#111827; --ink:#f3f4f6; --mute:#9ca3af; --line:#243041; --blue:#60a5fa; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 12px; }
+  .sub { color:var(--mute); margin:0 0 16px; }
+  .banner { background:color-mix(in srgb,var(--warn) 12%,transparent); border:1px solid color-mix(in srgb,var(--warn) 40%,transparent); color:var(--warn); padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:640px){ .grid{grid-template-columns:1fr;} }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .slot { display:flex; gap:14px; align-items:flex-start; }
+  canvas { width:144px; height:144px; image-rendering:pixelated; background:#000; border-radius:8px; flex:none; }
+  label { display:block; font-size:12px; color:var(--mute); margin:0 0 4px; }
+  select, input[type=file] { width:100%; font:inherit; padding:7px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); margin-bottom:10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); } th { color:var(--mute); font-weight:500; font-size:12px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; font-weight:600; font-size:13px; }
+  .ok { background:color-mix(in srgb,var(--ok) 15%,transparent); color:var(--ok); } .bad { background:color-mix(in srgb,var(--bad) 15%,transparent); color:var(--bad); }
+  .truth { margin-top:10px; font-size:13px; color:var(--mute); } .num { font-variant-numeric:tabular-nums; }
+  .rank { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:640px){ .rank{grid-template-columns:1fr;} }
+  ol { margin:0; padding-left:20px; } li { margin:2px 0; } li.hit { font-weight:600; color:var(--ok); }
+  .note { color:var(--mute); font-size:12px; margin-top:16px; }
+  .time { color:var(--mute); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Алганы загвар туршилт</h1>
+  <p class="sub">BioOne-д сургасан хоёр загвар: HOG + Logistic Regression ба Siamese CNN. Бүгд энэ хуудас дотор, браузерт ажиллана.</p>
+  <div class="banner">Судалгааны demo. Загвар зөвхөн Tongji ROI (өмнө нь crop хийсэн алганы дотор талын зураг) дээр сурсан. Вэбкамерын зураг эсвэл бүтэн гарын зураг оруулбал үр дүн утгагүй. Бодит төлбөр, нэвтрэлтэд ашиглахгүй.</div>
+
+  <div class="grid">
+    <section class="card"><h2>A · Бүртгэсэн алга</h2>
+      <div class="slot"><canvas id="ca" width="96" height="96"></canvas>
+        <div style="flex:1"><label>Жишээ зураг</label><select id="sa"></select><label>эсвэл өөрийн ROI зураг</label><input id="fa" type="file" accept="image/*"></div></div></section>
+    <section class="card"><h2>B · Шалгах алга</h2>
+      <div class="slot"><canvas id="cb" width="96" height="96"></canvas>
+        <div style="flex:1"><label>Жишээ зураг</label><select id="sb"></select><label>эсвэл өөрийн ROI зураг</label><input id="fb" type="file" accept="image/*"></div></div></section>
+  </div>
+
+  <section class="card" style="margin-top:16px"><h2>1:1 харьцуулалт — ижил алга уу?</h2>
+    <table><thead><tr><th>Загвар</th><th>Оноо</th><th>Босго</th><th>Шийдвэр</th></tr></thead><tbody id="res"></tbody></table>
+    <div class="truth" id="truth"></div><div class="time" id="time"></div></section>
+
+  <section class="card" style="margin-top:16px"><h2>1:N хайлт — B зураг хэний алга вэ?</h2>
+    <p class="sub" style="margin-bottom:10px">B зургийг 12 бүртгэлтэй алгатай (session 1) харьцуулж эрэмбэлнэ. Бодит POS-д ийм хайлт шаардлагатай.</p>
+    <div class="rank"><div><label>HOG + LR</label><ol id="rh"></ol></div><div><label>Siamese CNN</label><ol id="rc"></ol></div></div></section>
+
+  <p class="note">Оноо: HOG+LR нь 0–1 магадлал, Siamese CNN нь embedding-ийн cosine. Хоёр босго validation дээр сонгогдсон. Хуулагдсан зураг 96×96 саарал болж хувиргагдана; өөрийн зургийг JavaScript canvas-аар жижигрүүлдэг тул Python-оос бага зэрэг зөрж болно. Жишээ зургууд test-д ашигласан алгууд, сургалтад ороогүй.</p>
+</main>
+<script>/*ENGINE*/</script>
+<script>
+const MODELS_RAW = /*MODELS*/;
+const SAMPLES = /*SAMPLES*/;
+const f32 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
+const u8 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const models = { hog: { coef: f32(MODELS_RAW.hog.coef), intercept: MODELS_RAW.hog.intercept, threshold: MODELS_RAW.hog.threshold },
+                 cnn: { threshold: MODELS_RAW.cnn.threshold } };
+for (const k of Object.keys(MODELS_RAW.cnn)) if (k !== 'threshold') models.cnn[k] = f32(MODELS_RAW.cnn[k]);
+
+// Image catalogue: label -> {pixels, palm, session}
+const items = [];
+SAMPLES.forEach((s) => {
+  items.push({ label: s.palm + ' · session 1', px: u8(s.session1), palm: s.palm, session: 1 });
+  s.session2.forEach((b, i) => items.push({ label: s.palm + ' · session 2 · ' + (i + 1), px: u8(b), palm: s.palm, session: 2 }));
+});
+const state = { a: null, b: null };
+const $ = (id) => document.getElementById(id);
+
+function draw(canvas, px) {
+  const ctx = canvas.getContext('2d'), im = ctx.createImageData(96, 96);
+  for (let i = 0; i < 9216; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = px[i]; im.data[i * 4 + 3] = 255; }
+  ctx.putImageData(im, 0, 0);
+}
+
+function fromFile(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const side = Math.min(img.width, img.height), c = document.createElement('canvas');
+      c.width = c.height = 96; const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 96, 96);
+      const d = ctx.getImageData(0, 0, 96, 96).data, px = new Uint8Array(9216);
+      for (let i = 0; i < 9216; i++) px[i] = Math.round(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+      URL.revokeObjectURL(url); resolve(px);
+    };
+    img.onerror = () => reject(new Error('Зураг уншигдсангүй'));
+    img.src = url;
+  });
+}
+
+function setSlot(slot, entry) {
+  state[slot] = Object.assign({ feats: PalmEngine.features(entry.px, models) }, entry);
+  draw($(slot === 'a' ? 'ca' : 'cb'), entry.px);
+  update();
+}
+
+const verdict = (s, t) => (s >= t ? '<span class="pill ok">ИЖИЛ</span>' : '<span class="pill bad">ӨӨР</span>');
+
+function update() {
+  if (!state.a || !state.b) return;
+  const t0 = performance.now(), r = PalmEngine.compare(state.a.feats, state.b.feats, models);
+  const rows = [['HOG + Logistic Regression', r.hog, models.hog.threshold], ['Siamese CNN', r.cnn, models.cnn.threshold]];
+  $('res').innerHTML = rows.map(([n, s, t]) => `<tr><td>${n}</td><td class="num">${s.toFixed(4)}</td><td class="num">${t.toFixed(4)}</td><td>${verdict(s, t)}</td></tr>`).join('');
+  const known = state.a.palm && state.b.palm;
+  $('truth').textContent = known ? 'Бодит байдал: ' + (state.a.palm === state.b.palm ? 'ижил алга (A, B хоёр ' + state.a.palm + ')' : 'өөр алга (' + state.a.palm + ' ба ' + state.b.palm + ')') : 'Өөрийн зураг оруулсан тул бодит байдал мэдэгдэхгүй.';
+  $('time').textContent = 'Харьцуулалт ' + (performance.now() - t0).toFixed(1) + ' мс (зургийн шинж гаргасны дараа).';
+  identify();
+}
+
+const gallery = [];
+function identify() {
+  const b = state.b; if (!b) return;
+  const scored = gallery.map((g) => ({ palm: g.palm, ...PalmEngine.compare(g.feats, b.feats, models) }));
+  for (const [key, el, thr] of [['hog', 'rh', models.hog.threshold], ['cnn', 'rc', models.cnn.threshold]]) {
+    const top = [...scored].sort((x, y) => y[key] - x[key]).slice(0, 3);
+    $(el).innerHTML = top.map((t, i) => `<li class="${b.palm && t.palm === b.palm ? 'hit' : ''}">${t.palm} · ${t[key].toFixed(3)}${i === 0 && t[key] < thr ? ' (босгоос доош, "танигдсангүй")' : ''}${b.palm && t.palm === b.palm ? ' ✔ зөв' : ''}</li>`).join('');
+  }
+}
+
+function fill(select, selected) {
+  select.innerHTML = items.map((it, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${it.label}</option>`).join('');
+}
+function init() {
+  items.filter((i) => i.session === 1).forEach((it) => gallery.push({ palm: it.palm, feats: PalmEngine.features(it.px, models) }));
+  fill($('sa'), 0); fill($('sb'), 1);
+  $('sa').onchange = () => setSlot('a', items[$('sa').value]);
+  $('sb').onchange = () => setSlot('b', items[$('sb').value]);
+  for (const [fid, slot] of [['fa', 'a'], ['fb', 'b']]) $(fid).onchange = async (e) => {
+    if (!e.target.files[0]) return;
+    try { setSlot(slot, { px: await fromFile(e.target.files[0]), label: 'upload' }); } catch (err) { alert(err.message); }
+  };
+  setSlot('a', items[0]); setSlot('b', items[1]);
+}
+init();
+</script>
+</body>
+</html>

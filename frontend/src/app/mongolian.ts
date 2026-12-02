@@ -2,7 +2,7 @@ export const mongolian: Record<string, string> = {
   "Pay with your palm or face.": "Алга эсвэл нүүрээрээ төлөөрэй.",
   "B1Pay is designed for camera-based checkout. Try the POS with a demo wallet and confirm the amount before paying.": "B1Pay нь алганы хээ, нүүрийг камераар таньж төлбөр хийх зориулалттай. Туршилтын хэтэвчээр POS дээр дүнгээ оруулаад төлбөрөө баталгаажуулж үзээрэй.",
   "Class attendance in one place.": "Ангийнхаа ирцийг нэг дор бүртгэ.",
-  "B1ID is designed for palm or face check-in. Try the instructor view to open a class, mark attendance and review the roster.": "B1ID нь алга эсвэл нүүрээр хичээлийн ирц бүртгэх зориулалттай. Багшийн дэлгэц дээр ирц нээж, суралцагчдаа тэмдэглээд дүнг нь хараарай.",
+  "B1ID is designed for palm or face check-in. Open a class as an instructor, then check in as a student with your palm, face or a demo button.": "B1ID нь алга эсвэл нүүрээр хичээлийн ирц бүртгэх зориулалттай. Багшийн хэсэгт ирц нээгээд, оюутны хэсгээс алга, нүүр эсвэл демо товчоор ирцээ бүртгүүлж үзээрэй.",
   "Demo wallet": "Туршилтын хэтэвч",
   "Wallet balance": "Хэтэвчний үлдэгдэл",
   "Campus café": "Кампусын кафе",

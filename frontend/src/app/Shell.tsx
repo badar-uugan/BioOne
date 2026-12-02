@@ -51,7 +51,7 @@ function Navigation() {
       links: activeProducts.map((product) => ({
         label: product.name,
         href: product.path,
-        active: currentLink === product.path,
+        active: currentLink === product.path || currentLink.startsWith(product.path + '/'),
       })),
     },
   ]
@@ -149,7 +149,7 @@ export function Shell() {
 
   useEffect(() => {
     const path = pathname.toLowerCase().replace(/\/$/, '') || '/'
-    const product = products.find((item) => item.path === path)
+    const product = products.find((item) => path === item.path || path.startsWith(item.path + '/'))
     document.title = `${t(titles[path] ?? product?.name ?? 'Page not found')} | BioOne`
   }, [pathname, t])
 

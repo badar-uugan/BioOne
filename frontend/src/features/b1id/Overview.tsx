@@ -1,43 +1,41 @@
-import { useState } from 'react'
-import { BookOpen, Check, ClipboardList } from 'lucide-react'
-import { useLanguage } from '../../app/language'
+import { ArrowRight, BookOpen, ClipboardList, GraduationCap } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useB1idLanguage as useLanguage } from './i18n'
+import { courses } from './data/mock'
+import { openSessionFor, useSessions } from './data/store'
+import './b1id.css'
 
-const roster = ['S-101', 'S-102', 'S-103']
+const entries = [
+  { to: '/b1id/teacher', icon: ClipboardList, title: 'Instructor view', text: 'Open check-in, review the roster and correct attendance by hand.' },
+  { to: '/b1id/student', icon: GraduationCap, title: 'Student view', text: 'Check in with your palm, face or a demo button and see your attendance.' },
+]
 
 export function Overview() {
   const { t } = useLanguage()
-  const [session, setSession] = useState<'ready' | 'open' | 'closed'>('ready')
-  const [present, setPresent] = useState<string[]>([])
-  const open = session === 'open'
+  const sessions = useSessions()
+  const live = courses.filter(course => openSessionFor(sessions, course.id))
   return (
     <section className="service-panel attendance-panel" aria-labelledby="class-title">
-      <div className="panel-bar"><span><BookOpen size={18} /> B1ID</span><span>{t('Demo classroom')}</span></div>
+      <div className="panel-bar"><span><BookOpen size={18} aria-hidden="true" /> B1ID</span><span>{t('Demo classroom')}</span></div>
       <div className="panel-body">
-        <div className="class-header">
-          <div><p className="course-code">CS–101</p><h2 id="class-title">{t('Intro to computing')}</h2></div>
-          <ClipboardList size={27} />
-        </div>
+        <h2 id="class-title">{t('Try both sides of class attendance.')}</h2>
         <div className="session-status" aria-live="polite">
-          <span>{t(open ? 'Check-in open' : session === 'closed' ? 'Session closed' : 'Ready for class')}</span>
-          <strong>{present.length} / {roster.length} {t('checked in')}</strong>
+          <span>{t(live.length ? 'Check-in open' : 'Ready for class')}</span>
+          <strong>{live.length ? live.map(course => course.code).join(', ') : `${courses.length} ${t('demo classes')}`}</strong>
         </div>
-        <ul className="class-roster">
-          {roster.map(id => <li key={id}>
-            <span>{id}</span>
-            {present.includes(id) ? <span className="attended"><Check size={16} />{t('Checked in')}</span>
-              : open ? <button type="button" aria-label={t('Mark present') + ' · ' + id} onClick={() => setPresent(previous => previous.includes(id) ? previous : [...previous, id])}>{t('Mark present')}</button>
-              : <span className="roster-note">{t(session === 'closed' ? 'Unmarked' : 'Waiting')}</span>}
-          </li>)}
+        <ul className="b1id-entries">
+          {entries.map(({ to, icon: Icon, title, text }) => (
+            <li key={to}>
+              <Link to={to}>
+                <Icon size={22} aria-hidden="true" />
+                <span><strong>{t(title)}</strong><small>{t(text)}</small></span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
         </ul>
-        <button type="button" className="panel-action" onClick={() => {
-          if (open) setSession('closed')
-          else {
-            setPresent([])
-            setSession('open')
-          }
-        }}>{t(open ? 'Close check-in' : session === 'closed' ? 'Start new session' : 'Open check-in')}</button>
       </div>
-      <p className="panel-foot">{t('Practice manual attendance with three fictional students.')}</p>
+      <p className="panel-foot">{t('Fictional classes and students. The camera stays on your device.')}</p>
     </section>
   )
 }

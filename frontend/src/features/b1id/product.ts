@@ -8,7 +8,7 @@ export const product = {
   summary: 'Class attendance for students and instructors.',
   tagline: 'Class attendance in one place.',
   description:
-    'B1ID is designed for palm or face check-in. Try the instructor view to open a class, mark attendance and review the roster.',
+    'B1ID is designed for palm or face check-in. Open a class as an instructor, then check in as a student with your palm, face or a demo button.',
   icon: ClipboardCheck,
   status: 'Concept prototype',
   capabilities: [

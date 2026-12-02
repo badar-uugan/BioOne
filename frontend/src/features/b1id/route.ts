@@ -5,8 +5,16 @@ import { product } from './product'
 
 export const route = {
   path: product.path,
-  Component: Layout,
-  children: [{ index: true, Component: Overview }],
+  children: [
+    { Component: Layout, children: [{ index: true, Component: Overview }] },
+    {
+      lazy: async () => ({ Component: (await import('./Workspace')).Workspace }),
+      children: [
+        { path: 'teacher', lazy: async () => ({ Component: (await import('./Teacher')).Teacher }) },
+        { path: 'student', lazy: async () => ({ Component: (await import('./Student')).Student }) },
+      ],
+    },
+  ],
 } satisfies RouteObject
 
 export { product }

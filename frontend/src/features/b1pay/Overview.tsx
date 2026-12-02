@@ -1,69 +1,36 @@
-import { useState } from 'react'
-import { ArrowRight, Check, Receipt, Wallet } from 'lucide-react'
-import { useLanguage } from '../../app/language'
+import { ArrowRight, ScanLine, Wallet } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { usePayClient } from './data/client'
+import { useB1payLanguage } from './i18n'
+import { ModeBadge } from './ModeBadge'
+import './b1pay.css'
 
-const startingBalance = 50000
-const money = (value: number) => `${value.toLocaleString('en-US')} ₮`
+const entries = [
+  { to: '/b1pay/pos', icon: ScanLine, title: 'Checkout terminal', text: 'Enter an amount, scan a palm or face and confirm the payment.' },
+  { to: '/b1pay/wallet', icon: Wallet, title: 'My wallet', text: 'See the balance, payment history, top up and set a PIN.' },
+]
 
 export function Overview() {
-  const { t } = useLanguage()
-  const [balance, setBalance] = useState(startingBalance)
-  const [amount, setAmount] = useState('8500')
-  const [step, setStep] = useState<'amount' | 'review' | 'receipt'>('amount')
-  const [error, setError] = useState('')
-  const value = Number(amount)
-
-  function reset() {
-    setStep('amount')
-    setError('')
-    setBalance(startingBalance)
-    setAmount('8500')
-  }
-
+  const { t } = useB1payLanguage()
+  const client = usePayClient()
   return (
-    <section className="service-panel pay-panel" aria-labelledby="terminal-title">
-      <div className="panel-bar"><span><Wallet size={18} /> B1Pay POS</span><span>{t('Demo wallet')}</span></div>
+    <section className="service-panel pay-panel" aria-labelledby="pay-title">
+      <div className="panel-bar"><span><Wallet size={18} aria-hidden="true" /> B1Pay</span><ModeBadge mode={client?.mode} /></div>
       <div className="panel-body">
-        <div className="wallet-strip"><span>{t('Wallet balance')}</span><strong>{money(balance)}</strong></div>
-        <div className="panel-title"><h2 id="terminal-title">{t('Campus café')}</h2><Receipt size={24} /></div>
-        <form onSubmit={event => {
-          event.preventDefault()
-          if (step === 'receipt') return
-          if (!/^\d+$/.test(amount) || !Number.isSafeInteger(value) || value < 1) {
-            setError('Enter a positive whole amount.')
-            return
-          }
-          if (value > balance) {
-            setError('Insufficient demo balance.')
-            return
-          }
-          setError('')
-          if (step === 'amount') setStep('review')
-          else {
-            setBalance(balance - value)
-            setStep('receipt')
-          }
-        }}>
-          {step === 'amount' ? (
-            <label className="amount-label">{t('Payment amount')}
-              <span className="amount-field"><input inputMode="numeric" value={amount} onChange={event => {
-                setAmount(event.target.value)
-                setError('')
-              }} aria-invalid={Boolean(error)} aria-describedby={error ? 'amount-error' : undefined} /><span>₮</span></span>
-            </label>
-          ) : (
-            <div className="receipt-total" role="status">
-              <span>{step === 'review' ? t('Amount to confirm') : <><Check size={17} />{t('Demo payment complete')}</>}</span>
-              <strong>{money(value)}</strong>
-            </div>
-          )}
-          {error && <p className="amount-error" id="amount-error" role="alert">{t(error)}</p>}
-          {step !== 'receipt' && <button className="panel-action" type="submit">{t(step === 'amount' ? 'Review payment' : 'Confirm demo payment')} <ArrowRight size={16} /></button>}
-          {step === 'review' && <button type="button" className="panel-link" onClick={() => setStep('amount')}>{t('Edit amount')}</button>}
-        </form>
-        {step === 'receipt' && <button className="panel-action" onClick={reset}>{t('Restart demo')} <ArrowRight size={16} /></button>}
+        <h2 id="pay-title">{t('Try both sides of a biometric checkout.')}</h2>
+        <ul className="b1pay-entries">
+          {entries.map(({ to, icon: Icon, title, text }) => (
+            <li key={to}>
+              <Link to={to}>
+                <Icon size={22} aria-hidden="true" />
+                <span><strong>{t(title)}</strong><small>{t(text)}</small></span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
-      <p className="panel-foot">{t('Try a payment with fictional money. The camera stays off.')}</p>
+      <p className="panel-foot">{t('Fictional customers and money. Recognition is simulated.')}</p>
     </section>
   )
 }

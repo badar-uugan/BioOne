@@ -1,7 +1,7 @@
 """Generate the Mongolian voice lines for the B1ID classroom terminal (/demo-checkin).
 
 Browsers ship no Mongolian text-to-speech voice, so the terminal plays pre-made MP3 files from
-frontend/public/b1id/voice/<line>.mp3. Same approach as generate_b1pay_voices.py: Microsoft's
+frontend/public/voice/{common,b1id}/<line>.mp3. Same approach as generate_b1pay_voices.py: Microsoft's
 neural Mongolian voices through the `edge-tts` package (needs internet, no API key).
 
     pip install edge-tts
@@ -26,17 +26,18 @@ LINES = {
     "closed": "Энэ хичээлийн ирц хаагдсан байна.",
 }
 
-OUT = Path(__file__).resolve().parent.parent / "public" / "b1id" / "voice"
+VOICE = Path(__file__).resolve().parent.parent / "public" / "voice"
+COMMON = {"place_palm", "look_camera", "not_recognized"}  # shared by every terminal, see public/voice/README.md
 
 
 async def main(voice: str, rate: str) -> None:
     import edge_tts  # imported here so --help works without the package
 
-    OUT.mkdir(parents=True, exist_ok=True)
     for name, text in LINES.items():
-        target = OUT / f"{name}.mp3"
+        target = VOICE / ("common" if name in COMMON else "b1id") / f"{name}.mp3"
+        target.parent.mkdir(parents=True, exist_ok=True)
         await edge_tts.Communicate(text, voice, rate=rate).save(str(target))
-        print(f"wrote {target.relative_to(OUT.parent.parent.parent)}  ({text})")
+        print(f"wrote {target.relative_to(VOICE.parent.parent)}  ({text})")
 
 
 if __name__ == "__main__":

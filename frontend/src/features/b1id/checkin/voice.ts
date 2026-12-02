@@ -1,7 +1,7 @@
 // Sound for the B1ID classroom terminal: short Web Audio tones plus a spoken line.
 // Same approach as the B1Pay POS (features/b1pay/pos/voice.ts): Mongolian lines are pre-generated
-// MP3 files in public/b1id/voice/<line>.mp3 (frontend/scripts/generate_b1id_voices.py; keep LINES in
-// sync). Browsers ship no Mongolian voice, so a missing file falls back to a browser voice if one
+// MP3 files in public/voice/{common|b1id}/<line>.mp3 (see public/voice/README.md;
+// frontend/scripts/generate_b1id_voices.py can make them, keep LINES in sync). Browsers ship no Mongolian voice, so a missing file falls back to a browser voice if one
 // exists, and otherwise only the tones play.
 
 export const VOICE_LINES = {
@@ -16,6 +16,10 @@ export const VOICE_LINES = {
 } as const
 
 export type VoiceLine = keyof typeof VOICE_LINES
+
+/** Lines shared by every BioOne terminal live in public/voice/common/, the rest in public/voice/b1id/. */
+const COMMON: ReadonlySet<VoiceLine> = new Set(['place_palm', 'look_camera', 'not_recognized'])
+const voiceUrl = (line: VoiceLine) => `${import.meta.env.BASE_URL}voice/${COMMON.has(line) ? 'common' : 'b1id'}/${line}.mp3`
 type Lang = 'mn' | 'en'
 
 const missing = new Set<VoiceLine>()
@@ -35,7 +39,7 @@ export function say(line: VoiceLine, language: Lang) {
   const text = VOICE_LINES[line][language]
   current?.pause()
   if (language === 'en' || missing.has(line)) return browserVoice(text, language)
-  const audio = new Audio(`${import.meta.env.BASE_URL}b1id/voice/${line}.mp3`)
+  const audio = new Audio(voiceUrl(line))
   current = audio
   audio.addEventListener('error', () => { missing.add(line); if (current === audio) browserVoice(text, 'mn') }, { once: true })
   void audio.play().catch(() => { /* autoplay blocked or file missing: the error handler covers the fallback */ })

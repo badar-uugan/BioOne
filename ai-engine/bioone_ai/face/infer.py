@@ -22,6 +22,13 @@ MODEL_NAME = "face-arcface-mbf"
 # LFW is web photos, not webcam frames: recalibrate on webcam captures before trusting these.
 VERIFY_THRESHOLD = 0.212
 IDENTIFY_THRESHOLD = 0.312
+# Webcam captures (dim light, blur) score impostors far higher than LFW did, and a wrong match here
+# debits somebody else's wallet. The POS/classroom path therefore uses stricter, webcam-oriented
+# values than the LFW-calibrated ones above. GUESS: recalibrate on real webcam captures.
+WEBCAM_IDENTIFY_THRESHOLD = 0.42
+WEBCAM_IDENTIFY_MARGIN = 0.10   # best score must beat the runner-up by this much
+PROBE_CONSISTENCY = 0.45        # every probe frame must resemble the others (same person, not a blur)
+ENROLL_CONSISTENCY = 0.40
 
 
 class FaceModelUnavailable(RuntimeError):
@@ -52,7 +59,7 @@ def quality(crop: np.ndarray) -> tuple[bool, dict]:
     brightness = float(gray.mean())
     contrast = float(gray.std())
     sharpness = float(np.var(np.diff(gray, axis=0)) + np.var(np.diff(gray, axis=1)))
-    ok = 40 <= brightness <= 220 and contrast >= 20 and sharpness >= 20
+    ok = 65 <= brightness <= 205 and contrast >= 32 and sharpness >= 45
     return ok, {"brightness": brightness, "contrast": contrast, "sharpness": sharpness}
 
 

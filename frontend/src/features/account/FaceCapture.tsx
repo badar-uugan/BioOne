@@ -4,7 +4,7 @@ import { useLanguage } from '../../app/language'
 import { cropFace, faceGeometry, faceQuality, FACE_SIZE } from './faceAlign'
 import { toBase64 } from './palmRoi'
 
-type Hint = 'loading' | 'no_face' | 'many' | 'too_far' | 'turned' | 'tilted' | 'move' | 'poor' | 'hold'
+type Hint = 'loading' | 'dark' | 'bright' | 'blurry' | 'no_face' | 'many' | 'too_far' | 'turned' | 'tilted' | 'move' | 'poor' | 'hold'
 type Status = 'loading' | 'denied' | 'unavailable' | 'running'
 
 const FRAME_GAP_MS = 350
@@ -12,6 +12,7 @@ const STEADY_PX = 0.03 // allowed face movement between samples, as a fraction o
 const MIN_EYE_DISTANCE = 0.11 // eye distance as a share of frame width; smaller means too far away
 const MAX_YAW = 0.28 // nose offset from the eye midline / eye distance
 const MAX_ROLL = 18 // degrees
+const WARMUP_MS = 1200 // the camera's auto-exposure needs a moment; good frames only count after this steady hold
 
 // Opens the camera, finds one face with MediaPipe, aligns it to the ArcFace template and collects `needed` steady crops.
 // Frames never leave the browser: only the 112x112 aligned RGB crops are passed on (to /api/biometric/face/*).
@@ -34,6 +35,7 @@ export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDo
     const scratch = document.createElement('canvas')
     const samples: string[] = []
     let last = { x: 0, y: 0, at: 0 }
+    let steadySince = 0
 
     let closed = false
     const finish = () => {
@@ -44,7 +46,7 @@ export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDo
       stream?.getTracks().forEach(track => track.stop()) // the camera stops as soon as capture ends
       landmarker?.close()
     }
-    const restart = (next: Hint) => { samples.length = 0; setCount(0); setHint(next) }
+    const restart = (next: Hint) => { samples.length = 0; steadySince = 0; setCount(0); setHint(next) }
 
     async function start() {
       try {
@@ -101,7 +103,10 @@ export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDo
       if (!first && moved > STEADY_PX) return restart('move')
 
       const rgb = cropFace(element, geometry, scratch)
-      if (faceQuality(rgb) !== 'ok') return setHint('poor')
+      const quality = faceQuality(rgb)
+      if (quality !== 'ok') { samples.length = 0; steadySince = 0; setCount(0); return setHint(quality === 'dark' ? 'dark' : quality === 'bright' ? 'bright' : quality === 'blurry' ? 'blurry' : 'poor') }
+      if (!steadySince) steadySince = now
+      if (now - steadySince < WARMUP_MS) return setHint('hold')
       const shown = preview.current?.getContext('2d')
       if (shown) {
         const image = shown.createImageData(FACE_SIZE, FACE_SIZE)
@@ -125,6 +130,9 @@ export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDo
     turned: 'Face the camera straight on.',
     tilted: 'Keep your head level.',
     move: 'Hold still.',
+    dark: 'Too dark. Face a window or a lamp.',
+    bright: 'Too bright. Avoid strong light behind or on your face.',
+    blurry: 'Image is blurry. Hold still and clean the lens.',
     poor: 'Improve the lighting and hold still. Remove sunglasses or a mask.',
     hold: 'Hold still…',
   }

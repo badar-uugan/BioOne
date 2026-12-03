@@ -80,14 +80,14 @@ export function faceQuality(rgb: Uint8Array): 'ok' | 'dark' | 'bright' | 'flat' 
   const mean = sum / n
   let variance = 0
   for (const v of gray) variance += (v - mean) ** 2
-  if (mean < 45) return 'dark'
-  if (mean > 215) return 'bright'
-  if (Math.sqrt(variance / n) < 25) return 'flat'
+  if (mean < 65) return 'dark'
+  if (mean > 205) return 'bright'
+  if (Math.sqrt(variance / n) < 32) return 'flat'
   const spread = (diffs: number[]) => { const m = diffs.reduce((s, v) => s + v, 0) / diffs.length; return diffs.reduce((s, v) => s + (v - m) ** 2, 0) / diffs.length }
   const vertical: number[] = [], horizontal: number[] = []
   for (let y = 0; y < FACE_SIZE; y++) for (let x = 0; x < FACE_SIZE; x++) {
     if (y + 1 < FACE_SIZE) vertical.push(gray[(y + 1) * FACE_SIZE + x] - gray[y * FACE_SIZE + x])
     if (x + 1 < FACE_SIZE) horizontal.push(gray[y * FACE_SIZE + x + 1] - gray[y * FACE_SIZE + x])
   }
-  return spread(vertical) + spread(horizontal) < 30 ? 'blurry' : 'ok'
+  return spread(vertical) + spread(horizontal) < 45 ? 'blurry' : 'ok'
 }

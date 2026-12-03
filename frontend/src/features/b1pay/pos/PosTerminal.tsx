@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { CameraOff, Check, Delete, Hand, Receipt, RotateCcw, ScanFace, SlidersHorizontal, Timer, X } from 'lucide-react'
+import { CameraOff, Check, Delete, Hand, Receipt, RotateCcw, ScanFace, Timer, X } from 'lucide-react'
 import { usePayClient } from '../data/client'
 import { attachRealMatch, countAttempt } from '../data/demo'
 import { PalmCapture } from '../../account/PalmCapture'
 import { FaceCapture } from '../../account/FaceCapture'
-import { identifyPalm, palmBackendAvailable } from './realPalm'
+import { identifyPalm } from './realPalm'
 import { identifyFace } from './realFace'
 import { ApiError, MERCHANT, type Customer, type HistoryRow, type Intent, type Modality, type PayClient } from '../data/types'
 import { money, useFormat } from '../format'
@@ -54,15 +54,13 @@ function Terminal({ client }: { client: PayClient }) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [history, setHistory] = useState<HistoryRow[]>([])
   const [offline, setOffline] = useState(false)
-  const [palmBackend, setPalmBackend] = useState(false) // BioOne backend reachable: real 1:N palm search
-  const [useRealPalm, setUseRealPalm] = useState(true)
   const [realGallery, setRealGallery] = useState(0)
   // auto: the camera finds a palm (left/right) or a face by itself; manual: the old palm/face buttons
   // (used when MediaPipe cannot load, e.g. model files missing or camera refused).
   const [detect, setDetect] = useState<'auto' | 'manual'>('auto')
   const [detected, setDetected] = useState<Detected | null>(null)
   // Real recognition (palm or face) needs the BioOne backend; the toggle below can force the simulation.
-  const isReal = (m: Modality) => palmBackend && useRealPalm && (m === 'palm' || m === 'face')
+  const isReal = (m: Modality) => m === 'palm' || m === 'face' // always real 1:N: nobody picks who is paying
   const real = isReal(modality)
   const idemKey = useRef<{ token: string; key: string } | null>(null) // retries reuse it; a new scan gets a new one
   const live = useRef({ subject, modality, language, real: false }) // read by timers without restarting them
@@ -74,11 +72,6 @@ function Terminal({ client }: { client: PayClient }) {
       () => setOffline(true),
     ), [client])
   useEffect(() => { void refresh() }, [refresh])
-  useEffect(() => {
-    let alive = true
-    if (client.mode === 'demo') void palmBackendAvailable().then(ok => { if (alive) setPalmBackend(ok) })
-    return () => { alive = false }
-  }, [client.mode])
 
   const intent = 'intent' in phase ? phase.intent : null
   const step = stepOf[phase.name]
@@ -295,7 +288,7 @@ function Terminal({ client }: { client: PayClient }) {
                       <Detector key={phase.attempt} onDetect={what => found(phase.intent, what)} onUnavailable={detectorUnavailable} />
                     ) : real && !phase.busy && !phase.reason ? (
                       <div className="pos-palmcap">{modality === 'face'
-                        ? <FaceCapture key={phase.attempt} needed={2} onDone={samples => void realScan(phase.intent, samples, phase.attempt)} onCancel={reset} />
+                        ? <FaceCapture key={phase.attempt} needed={3} onDone={samples => void realScan(phase.intent, samples, phase.attempt)} onCancel={reset} />
                         : <PalmCapture key={phase.attempt} needed={2} onDone={samples => void realScan(phase.intent, samples, phase.attempt)} onCancel={reset} />}</div>
                     ) : (
                     <div className={`pos-viewfinder is-${modality}`} data-busy={phase.busy} data-miss={Boolean(phase.reason)}>
@@ -416,25 +409,6 @@ function Terminal({ client }: { client: PayClient }) {
       </div>
 
       <div className="pos-side">
-        <section className="b1pay-card pos-operator" aria-labelledby="pos-operator-title">
-          <h2 id="pos-operator-title"><SlidersHorizontal size={18} aria-hidden="true" />{t('Operator · simulation')}</h2>
-          {palmBackend && (
-            <div className="pos-recog" role="radiogroup" aria-label={t('Recognition')}>
-              <button type="button" role="radio" aria-checked={useRealPalm} onClick={() => setUseRealPalm(true)}>{t('Real palm or face (BioOne backend)')}</button>
-              <button type="button" role="radio" aria-checked={!useRealPalm} onClick={() => setUseRealPalm(false)}>{t('Simulated')}</button>
-            </div>
-          )}
-          {real
-            ? <p className="b1pay-muted">{t('Palm: MediaPipe crops the palm in the browser and the backend searches every B1Pay palm template (HOG+LR, 1:N). Face is still simulated. Balance and history live in this browser (demo money).')}</p>
-            : <p className="b1pay-muted">{t('The AI engine is not connected yet, so the team picks who stands in front of the camera. The balance check, debit and history are real on the demo ledger.')}</p>}
-          {!real && <label className="pos-subject">{t('Who is paying? (simulation only)')}
-            <select value={subject ?? ''} onChange={e => setSubject(e.target.value)}>
-              {customers.map(c => <option key={c.id} value={c.id}>{c.display_name} · {money(c.balance)}</option>)}
-              <option value="">{t('Unknown person')}</option>
-            </select>
-          </label>}
-        </section>
-
         <section className="b1pay-card pos-history" aria-labelledby="pos-history-title">
           <h2 id="pos-history-title"><Receipt size={20} aria-hidden="true" />{t('Recent payments at this terminal')}</h2>
           <ul>

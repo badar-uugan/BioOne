@@ -280,7 +280,7 @@ export function Register() {
       {faceSaved
         ? <SavedCard icon={<ScanFace size={22} aria-hidden="true" />} text="Face template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>
-          : <FaceCapture key={faceAttempt} needed={4} onDone={samples => void enrollFace(samples)} onCancel={() => setFaceAttempt(a => a + 1)} />}
+          : <FaceCapture key={faceAttempt} needed={5} onDone={samples => void enrollFace(samples)} onCancel={() => setFaceAttempt(a => a + 1)} />}
       {errorBox}
     </>
     footer = <>

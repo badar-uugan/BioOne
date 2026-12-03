@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from bioone_ai.face import infer
 
-from .api import (IDENTIFY_MARGIN, EnrollBody, IdentifyBody, VerifyBody, client_ip, event, mask_name)
+from .api import (EnrollBody, IdentifyBody, VerifyBody, client_ip, event, mask_name)
 from .config import settings
 from .db import engine
 from .security import current_user_id, rate_limit
@@ -45,12 +45,13 @@ def enroll_face(body: EnrollBody, request: Request):
     rate_limit("face-enroll:" + user_id, 10)
     crops = [decode_crop(s) for s in body.samples]
     good = [c for c in crops if infer.quality(c)[0]]
-    if len(good) < 3:
+    # Enrollment is the reference for every later payment: a single dark or blurry frame rejects it.
+    if len(good) < 3 or len(good) < len(crops):
         raise HTTPException(422, "poor_quality")
     model = load_model()
     embeddings = infer.embed(np.stack(good), model)
     similarity = embeddings @ embeddings.T
-    if float(similarity.min()) < infer.VERIFY_THRESHOLD:
+    if float(similarity.min()) < infer.ENROLL_CONSISTENCY:
         raise HTTPException(422, "inconsistent_samples")
     template = embeddings.mean(axis=0)
     template /= np.linalg.norm(template)
@@ -105,11 +106,14 @@ def identify_face(body: IdentifyBody, request: Request):
         raise HTTPException(401, "terminal_key_required")
     rate_limit("face-identify:" + client_ip(request), 30)
     crops = [decode_crop(s) for s in body.samples]
-    good = [c for c in crops if infer.quality(c)[0]]
-    if not good:
+    # Every frame must be usable: one bad frame in dim light is a reason to retry, never to guess.
+    if not all(infer.quality(c)[0] for c in crops):
         raise HTTPException(422, "poor_quality")
     model = load_model()
-    probe = infer.embed(np.stack(good), model).mean(axis=0)
+    frames = infer.embed(np.stack(crops), model)
+    if len(frames) > 1 and float((frames @ frames.T).min()) < infer.PROBE_CONSISTENCY:
+        raise HTTPException(422, "poor_quality")
+    probe = frames.mean(axis=0)
     probe /= np.linalg.norm(probe)
     with engine.connect() as conn:
         rows = conn.execute(text(
@@ -126,9 +130,14 @@ def identify_face(body: IdentifyBody, request: Request):
                     key=lambda pair: pair[0], reverse=True)
     best = scored[0] if scored else None
     runner_up = scored[1][0] if len(scored) > 1 else -1.0
-    matched = bool(best and best[0] >= infer.IDENTIFY_THRESHOLD and best[0] - runner_up >= IDENTIFY_MARGIN)
+    # Each individual frame must also pick the same best user, not just their average.
+    frames_agree = bool(best) and all(
+        float(np.dot(f, np.asarray(best[1].embedding, dtype=np.float32))) >= infer.WEBCAM_IDENTIFY_THRESHOLD - 0.05
+        for f in frames)
+    matched = bool(best and frames_agree and best[0] >= infer.WEBCAM_IDENTIFY_THRESHOLD
+                   and best[0] - runner_up >= infer.WEBCAM_IDENTIFY_MARGIN)
     result = {"matched": matched, "gallery_size": len(scored), "runner_up": round(runner_up, 4) if len(scored) > 1 else None,
-              "threshold": infer.IDENTIFY_THRESHOLD, "margin": IDENTIFY_MARGIN, "decision_model": "arcface-mbf",
+              "threshold": infer.WEBCAM_IDENTIFY_THRESHOLD, "margin": infer.WEBCAM_IDENTIFY_MARGIN, "decision_model": "arcface-mbf",
               "model_version": model.version, "demo": True, "note": NOTE}
     with engine.begin() as conn:
         if matched:

@@ -2,6 +2,7 @@
 
 The same function, cell size, block size and normalisation are used for enrollment, evaluation and inference.
 """
+import cv2
 import numpy as np
 
 IMAGE_SIZE = 96
@@ -24,7 +25,16 @@ def hog(image: np.ndarray) -> np.ndarray:
     return (blocks / np.maximum(np.linalg.norm(blocks, axis=1, keepdims=True), 1e-6)).ravel()
 
 
+def normalize_lighting(image: np.ndarray) -> np.ndarray:
+    """Smooth sensor noise, then subtract a heavily blurred copy and rescale: removes slow lighting gradients
+    (side shading) and overall brightness/contrast while keeping palm lines. research/results/palm/lighting_test.json."""
+    f = cv2.GaussianBlur(image, (0, 0), 1.2).astype(np.float32)
+    d = f - cv2.GaussianBlur(f, (0, 0), 8)
+    d = d / max(float(d.std()), 1e-6)
+    return np.clip(d * 40 + 128, 0, 255).astype(np.uint8)
+
+
 def hog_unit(image: np.ndarray) -> np.ndarray:
-    """HOG followed by L2 normalisation: the feature vector the cosine engine stores and compares."""
-    vector = hog(image)
+    """Lighting normalisation, HOG, then L2 normalisation: the feature vector the cosine engine stores and compares."""
+    vector = hog(normalize_lighting(image))
     return (vector / max(float(np.linalg.norm(vector)), 1e-12)).astype(np.float32)

@@ -1,0 +1,153 @@
+{
+  "palms": 500,
+  "probes": 1250,
+  "note": "simulated lighting; not webcam",
+  "rank1": {
+    "raw (current)": {
+      "none": 0.9456,
+      "gain 0.6 (darker)": 0.9448,
+      "gain 1.5 (brighter)": 0.9336,
+      "gamma 0.6": 0.9448,
+      "gamma 1.8": 0.9456,
+      "side shading": 0.8696,
+      "dim + noise": 0.0024
+    },
+    "mean/std": {
+      "none": 0.9456,
+      "gain 0.6 (darker)": 0.9456,
+      "gain 1.5 (brighter)": 0.9336,
+      "gamma 0.6": 0.9456,
+      "gamma 1.8": 0.9472,
+      "side shading": 0.8696,
+      "dim + noise": 0.0024
+    },
+    "histogram equalize": {
+      "none": 0.9416,
+      "gain 0.6 (darker)": 0.9384,
+      "gain 1.5 (brighter)": 0.924,
+      "gamma 0.6": 0.9376,
+      "gamma 1.8": 0.9432,
+      "side shading": 0.8376,
+      "dim + noise": 0.0024
+    },
+    "CLAHE": {
+      "none": 0.9456,
+      "gain 0.6 (darker)": 0.944,
+      "gain 1.5 (brighter)": 0.9296,
+      "gamma 0.6": 0.9424,
+      "gamma 1.8": 0.9448,
+      "side shading": 0.9296,
+      "dim + noise": 0.0016
+    },
+    "blur-subtract": {
+      "none": 0.94,
+      "gain 0.6 (darker)": 0.94,
+      "gain 1.5 (brighter)": 0.9208,
+      "gamma 0.6": 0.9392,
+      "gamma 1.8": 0.9448,
+      "side shading": 0.9392,
+      "dim + noise": 0.0032
+    },
+    "smooth": {
+      "none": 0.9608,
+      "gain 0.6 (darker)": 0.9544,
+      "gain 1.5 (brighter)": 0.952,
+      "gamma 0.6": 0.9592,
+      "gamma 1.8": 0.9568,
+      "side shading": 0.7248,
+      "dim + noise": 0.4632
+    },
+    "smooth+blur-subtract": {
+      "none": 0.9664,
+      "gain 0.6 (darker)": 0.9584,
+      "gain 1.5 (brighter)": 0.9512,
+      "gamma 0.6": 0.9624,
+      "gamma 1.8": 0.9656,
+      "side shading": 0.956,
+      "dim + noise": 0.2288
+    },
+    "smooth+CLAHE": {
+      "none": 0.956,
+      "gain 0.6 (darker)": 0.96,
+      "gain 1.5 (brighter)": 0.944,
+      "gamma 0.6": 0.9584,
+      "gamma 1.8": 0.956,
+      "side shading": 0.9304,
+      "dim + noise": 0.3536
+    }
+  },
+  "mean_genuine_cosine": {
+    "raw (current)": {
+      "none": 0.8579068183898926,
+      "gain 0.6 (darker)": 0.8556692600250244,
+      "gain 1.5 (brighter)": 0.8189361095428467,
+      "gamma 0.6": 0.8576472401618958,
+      "gamma 1.8": 0.8571012616157532,
+      "side shading": 0.7884773015975952,
+      "dim + noise": 0.7826325297355652
+    },
+    "mean/std": {
+      "none": 0.8580561280250549,
+      "gain 0.6 (darker)": 0.8561517596244812,
+      "gain 1.5 (brighter)": 0.8189581036567688,
+      "gamma 0.6": 0.857742965221405,
+      "gamma 1.8": 0.8571658134460449,
+      "side shading": 0.7888522744178772,
+      "dim + noise": 0.7829530239105225
+    },
+    "histogram equalize": {
+      "none": 0.846656858921051,
+      "gain 0.6 (darker)": 0.8435634970664978,
+      "gain 1.5 (brighter)": 0.8005744218826294,
+      "gamma 0.6": 0.8460748195648193,
+      "gamma 1.8": 0.8461066484451294,
+      "side shading": 0.7776797413825989,
+      "dim + noise": 0.7719769477844238
+    },
+    "CLAHE": {
+      "none": 0.8598562479019165,
+      "gain 0.6 (darker)": 0.8593332171440125,
+      "gain 1.5 (brighter)": 0.8201041221618652,
+      "gamma 0.6": 0.8600104451179504,
+      "gamma 1.8": 0.8598371148109436,
+      "side shading": 0.836007833480835,
+      "dim + noise": 0.788296103477478
+    },
+    "blur-subtract": {
+      "none": 0.866955578327179,
+      "gain 0.6 (darker)": 0.8663855195045471,
+      "gain 1.5 (brighter)": 0.8312246203422546,
+      "gamma 0.6": 0.8672003746032715,
+      "gamma 1.8": 0.8662834167480469,
+      "side shading": 0.8616974353790283,
+      "dim + noise": 0.7975641489028931
+    },
+    "smooth": {
+      "none": 0.7862670421600342,
+      "gain 0.6 (darker)": 0.7818164229393005,
+      "gain 1.5 (brighter)": 0.7515561580657959,
+      "gamma 0.6": 0.7869259715080261,
+      "gamma 1.8": 0.7846282124519348,
+      "side shading": 0.6430636644363403,
+      "dim + noise": 0.7148212194442749
+    },
+    "smooth+blur-subtract": {
+      "none": 0.8092740178108215,
+      "gain 0.6 (darker)": 0.8039677143096924,
+      "gain 1.5 (brighter)": 0.7765956521034241,
+      "gamma 0.6": 0.8092530965805054,
+      "gamma 1.8": 0.8075347542762756,
+      "side shading": 0.7985726594924927,
+      "dim + noise": 0.7309541702270508
+    },
+    "smooth+CLAHE": {
+      "none": 0.7934142351150513,
+      "gain 0.6 (darker)": 0.7938370108604431,
+      "gain 1.5 (brighter)": 0.7546631693840027,
+      "gamma 0.6": 0.7955055236816406,
+      "gamma 1.8": 0.7930374145507812,
+      "side shading": 0.7414183020591736,
+      "dim + noise": 0.7217526435852051
+    }
+  }
+}

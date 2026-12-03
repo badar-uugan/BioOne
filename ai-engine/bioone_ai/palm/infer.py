@@ -1,6 +1,6 @@
 """Palm inference for the backend: HOG + cosine similarity on 96x96 grayscale ROIs. numpy only.
 
-Pipeline: ROI (cropped in the browser) -> quality gate -> HOG -> L2 normalisation -> cosine -> threshold.
+Pipeline: ROI (cropped in the browser) -> quality gate -> lighting normalisation -> HOG -> L2 normalisation -> cosine -> threshold.
 Enrollment stores the L2-normalised mean of several HOG vectors. No model is trained when someone enrolls.
 Raw ROIs are processed in memory and are not stored by this module.
 
@@ -12,14 +12,14 @@ import numpy as np
 
 from .hog import IMAGE_SIZE, hog_unit
 
-MODEL_NAME = "palm-hog-cosine"
-MODEL_VERSION = "hog96-v1"  # bump when HOG settings, ROI size or preprocessing change: templates become incompatible
+MODEL_NAME = "palm-hog-cosine-v2"  # new name: v1 templates (no lighting normalisation) are not comparable and must be ignored
+MODEL_VERSION = "hog96-v2"  # bump when HOG settings, ROI size or preprocessing change: templates become incompatible
 FEATURE_DIM = 4356
 
-VERIFY_THRESHOLD = 0.798    # 1:1 pairwise, FAR 0.1% on the calibration split
-IDENTIFY_THRESHOLD = 0.824  # 1:N, FPIR 0.1% on the calibration split (gallery of 500 palms)
+VERIFY_THRESHOLD = 0.716    # 1:1 pairwise, FAR 0.1% on the calibration split
+IDENTIFY_THRESHOLD = 0.753  # 1:N, FPIR 0.1% on the calibration split (gallery of 500 palms)
 IDENTIFY_MARGIN = 0.02      # GUESS: best must beat the runner-up by this much; not calibrated
-ENROLL_CONSISTENCY = 0.70   # GUESS: lowest cosine allowed between an enrollment sample and the mean template (samples are taken at varied hand positions; not calibrated on webcam)
+ENROLL_CONSISTENCY = 0.70   # GUESS for webcam: lowest cosine between an enrollment sample and the mean template. Tongji: a different palm's mean reaches 0.71 at p99, own-mean minimum is 0.78 at p1
 
 # Capture-quality gates (GUESS for webcam; Tongji statistics in report.json -> image_quality).
 MIN_STD = 8.0

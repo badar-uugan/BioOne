@@ -22,7 +22,7 @@ from sklearn.preprocessing import StandardScaler  # noqa: E402
 
 from ..common.biometrics import eer, far_at, frr_at, latency_stats, sweep, threshold_at_far, wilson  # noqa: E402
 from .data import IMAGE_SIZE  # noqa: E402
-from .models import hog  # noqa: E402
+from .hog import hog, normalize_lighting  # noqa: E402
 from .protocol import (OUT, SEED, check_no_leakage, load_vectors, make_split, person_of,  # noqa: E402
                        validate, write_split)
 
@@ -228,7 +228,7 @@ def timings(data, pair_model, repeats=200):
     hog_ms = []
     for image in images:
         start = perf_counter()
-        hog(image)
+        hog(normalize_lighting(image))
         hog_ms.append((perf_counter() - start) * 1000)
     dim = data.vectors.shape[1]
     probe = normalise(rng.standard_normal(dim).astype(np.float32))

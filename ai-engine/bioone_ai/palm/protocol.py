@@ -22,11 +22,11 @@ from PIL import Image
 
 from ..paths import DATASETS, RESULTS
 from .data import IMAGE_SIZE, IMAGES_PER_PALM, SESSIONS
-from .models import hog
+from .hog import hog, normalize_lighting
 
 PALM_DIR = DATASETS / "palm"
 MANIFEST = PALM_DIR / "manifest.csv"
-HOG_CACHE = PALM_DIR / f"hog_v1_{IMAGE_SIZE}.npz"
+HOG_CACHE = PALM_DIR / f"hog_v2_{IMAGE_SIZE}.npz"  # v2 = with lighting normalisation
 OUT = RESULTS / "palm"
 SEED = 42
 FINAL_PERSONS = 50
@@ -95,7 +95,7 @@ def load_vectors(manifest: Path = MANIFEST, rebuild: bool = False) -> PalmVector
     for row in rows:
         with Image.open(manifest.parent / row["image_path"]) as original:
             image = np.asarray(original.convert("L").resize((IMAGE_SIZE, IMAGE_SIZE), Image.Resampling.BILINEAR))
-        vector = hog(image)
+        vector = hog(normalize_lighting(image))
         vectors.append(vector / np.linalg.norm(vector))  # L2 normalisation: the cosine engine needs unit vectors
     vectors = np.stack(vectors).astype(np.float32)
     np.savez(HOG_CACHE, vectors=vectors)

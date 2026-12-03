@@ -14,7 +14,7 @@ import './register.css'
 
 type Service = 'b1pay' | 'b1id'
 type Step = 'services' | 'details' | 'consent' | 'palm' | 'face' | 'done'
-type VerifyResult = { matched: boolean; scores: { hog: number; cnn: number }; thresholds: { hog: number; cnn: number } }
+type VerifyResult = { matched: boolean; score: number; threshold: number }
 const steps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
 const stepLabels: Record<Step, string> = { services: 'Services', details: 'Details', consent: 'Consent', palm: 'Palm', face: 'Face', done: 'Done' }
 
@@ -313,8 +313,8 @@ export function Register() {
       {verify
         ? <div className={`verify ${verify.matched ? 'ok' : 'bad'}`}>
             <strong>{verify.matched ? t('Palm recognized') : t('Palm not recognized')}</strong>
-            <small>HOG+LR {verify.scores.hog.toFixed(3)} (≥ {verify.thresholds.hog.toFixed(3)}) · CNN {verify.scores.cnn.toFixed(3)}</small>
-            <small>{t('Experimental: the model was trained on Tongji ROI images, not webcam captures, so webcam results can be unreliable.')}</small>
+            <small>HOG + cosine {verify.score.toFixed(3)} (≥ {verify.threshold.toFixed(3)})</small>
+            <small>{t('Experimental: thresholds were calibrated on Tongji ROI images, not webcam captures, so webcam results can be unreliable.')}</small>
           </div>
         : <details className="done-verify" open={verifyOpen} onToggle={e => setVerifyOpen(e.currentTarget.open)}>
             <summary>{t('Check your palm')}</summary>

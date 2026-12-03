@@ -148,23 +148,31 @@ export function PalmCapture({ needed, stages = 1, onDone, onCancel }: { needed: 
     closer: 'Move your hand closer to the camera until the palm fills more of the frame.',
     farther: 'Move your hand farther from the camera, keeping the palm in view.',
   }
-  const stepTitles = ['Palm flat, in the middle', 'Move closer', 'Move farther']
+  const stepTitles = ['Centre', 'Closer', 'Farther']
   if (status === 'denied') return <div className="capture-error" role="alert"><p>{t('Camera access was blocked. Allow the camera in your browser to enroll your palm.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
   if (status === 'unavailable') return <div className="capture-error" role="alert"><p>{t('Hand detection could not be loaded.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
   return <div className="capture">
     <div className="capture-stage">
       <video ref={video} playsInline muted aria-label={t('Camera preview')} />
       <canvas ref={overlay} aria-hidden="true" />
+      {(hint === 'no_hand' || hint === 'loading') && status === 'running' && <div className="capture-guide" aria-hidden="true"><span>{t('Place your palm here')}</span></div>}
+      {stages > 1 && <div className="capture-badge" aria-hidden="true">{stage + 1} / {stages}</div>}
     </div>
     <div className="capture-side">
       <canvas ref={preview} width={ROI_SIZE} height={ROI_SIZE} aria-label={t('Cropped palm area')} />
-      {stages > 1 && <>
-        <p className="capture-step"><strong>{t('Step {n} of {total}').replace('{n}', String(stage + 1)).replace('{total}', String(stages))}</strong> · {t(stepTitles[Math.min(stage, stepTitles.length - 1)])}</p>
-        <ol className="capture-dots" aria-hidden="true">{Array.from({ length: stages }, (_, i) => <li key={i} className={i < stage ? 'done' : i === stage ? 'now' : ''} />)}</ol>
-      </>}
+      {stages > 1 && (
+        <ol className="capture-steps" aria-label={t('Palm positions')}>
+          {stepTitles.slice(0, stages).map((title, i) => (
+            <li key={title} className={i < stage ? 'done' : i === stage ? 'now' : ''} aria-current={i === stage ? 'step' : undefined}>
+              <span className="capture-steps-n" aria-hidden="true">{i < stage ? '✓' : i + 1}</span>
+              <span>{t(title)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       <p aria-live="polite" className="capture-hint">{t(hints[status === 'loading' ? 'loading' : hint])}</p>
       <progress max={needed} value={count} aria-label={t('Samples collected')} />
-      <button type="button" className="btn" onClick={onCancel}>{t('Cancel')}</button>
+      <button type="button" className="btn btn-quiet" onClick={onCancel}>{t('Start over')}</button>
     </div>
   </div>
 }

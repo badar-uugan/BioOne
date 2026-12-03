@@ -141,8 +141,19 @@
 .done-verify summary { cursor: pointer; font-weight: 600; color: var(--rg-blue); }
 .done-verify[open] summary { margin-bottom: .8rem; }
 
-.capture-step { margin: 0; font-size: 0.95rem; }
-.capture-dots { display: flex; gap: 8px; list-style: none; margin: 4px 0; padding: 0; }
-.capture-dots li { width: 34px; height: 6px; border-radius: 3px; background: #d7dde8; }
-.capture-dots li.now { background: #1d4ed8; }
-.capture-dots li.done { background: #16a34a; }
+
+/* Guided palm capture */
+.registration .capture-stage { aspect-ratio: 4 / 3; }
+.capture-guide { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.capture-guide span { display: grid; place-items: end center; width: 46%; aspect-ratio: 1; padding-bottom: .6rem; border: 2px dashed #ffffffaa; border-radius: 22px; color: #fff; font-size: .8rem; font-weight: 600; text-shadow: 0 1px 4px #0008; }
+.capture-badge { position: absolute; top: 12px; left: 12px; padding: .2rem .6rem; border-radius: 999px; background: #ffffffe6; color: #0b1730; font-size: .8rem; font-weight: 700; }
+.capture-steps { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.capture-steps li { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border-radius: 10px; background: #fff; border: 1px solid var(--rg-line); color: #5b6579; font-size: .9rem; }
+.capture-steps-n { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #e7ecf5; font-size: .75rem; font-weight: 700; }
+.capture-steps li.now { border-color: var(--rg-blue); color: #0b1730; font-weight: 600; box-shadow: 0 0 0 3px #1d4ed81f; }
+.capture-steps li.now .capture-steps-n { background: var(--rg-blue); color: #fff; }
+.capture-steps li.done { color: #0a5e40; }
+.capture-steps li.done .capture-steps-n { background: #0a7a52; color: #fff; }
+.capture-hint { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.btn-quiet { background: transparent; border-color: transparent; color: #5b6579; text-decoration: underline; padding-inline: 0; }
+@media (prefers-reduced-motion: no-preference) { .capture-steps li { transition: border-color .2s, box-shadow .2s, color .2s; } }

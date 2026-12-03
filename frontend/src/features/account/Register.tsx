@@ -273,7 +273,7 @@ export function Register() {
     </>
   } else if (step === 'palm') {
     body = <>
-      <Heading title="Register your palm" text="Step 1 of 2. Hold your open palm facing the camera until the bar fills." />
+      <Heading title="Register your palm" text="Step 1 of 2. Show your open palm in three positions: centre, closer, farther. It takes about 20 seconds." />
       {palmSaved
         ? <SavedCard icon={<Hand size={22} aria-hidden="true" />} text="Palm template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>

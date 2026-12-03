@@ -22,14 +22,16 @@ COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
 
-# Weights are git-ignored. Provide them one of two ways:
-#   1) set the CHECKPOINTS_URL build variable to a .tar.gz of ai-engine/checkpoints containing face/face_detection_yunet_2023mar.onnx and face/face_recognition_sface_2021dec.onnx (the palm engine needs no weights), or
-#   2) mount a Railway volume at /app/ai-engine/checkpoints and upload the files there.
+# Face weights (YuNet + SFace, OpenCV Zoo, Apache-2.0) are git-ignored, so fetch them at build time and verify the hash.
+# The palm engine needs no weights. CHECKPOINTS_URL (optional .tar.gz) or a volume at /app/ai-engine/checkpoints still works.
 ARG CHECKPOINTS_URL=""
-RUN mkdir -p /app/ai-engine/checkpoints \
-    && if [ -n "$CHECKPOINTS_URL" ]; then \
-         curl -fsSL "$CHECKPOINTS_URL" | tar -xz -C /app/ai-engine/checkpoints; \
-       fi
+RUN mkdir -p /app/ai-engine/checkpoints/face \
+    && cd /app/ai-engine/checkpoints/face \
+    && curl -fsSL -o face_detection_yunet_2023mar.onnx https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx \
+    && curl -fsSL -o face_recognition_sface_2021dec.onnx https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx \
+    && echo "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4  face_detection_yunet_2023mar.onnx" | sha256sum -c - \
+    && echo "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79  face_recognition_sface_2021dec.onnx" | sha256sum -c - \
+    && if [ -n "$CHECKPOINTS_URL" ]; then curl -fsSL "$CHECKPOINTS_URL" | tar -xz -C /app/ai-engine/checkpoints; fi
 
 WORKDIR /app/backend
 ENV COOKIE_SECURE=true

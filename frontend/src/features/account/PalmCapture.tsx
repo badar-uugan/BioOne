@@ -3,15 +3,16 @@ import type { HandLandmarker } from '@mediapipe/tasks-vision'
 import { useLanguage } from '../../app/language'
 import { cropRoi, palmGeometry, roiQuality, toBase64, ROI_SIZE } from './palmRoi'
 
-type Hint = 'loading' | 'no_hand' | 'too_far' | 'tilted' | 'move' | 'poor' | 'hold'
+type Hint = 'loading' | 'no_hand' | 'too_far' | 'tilted' | 'move' | 'poor' | 'hold' | 'vary'
 type Status = 'loading' | 'denied' | 'unavailable' | 'running'
 
 const FRAME_GAP_MS = 350
+const PAUSE_MS = 2200 // time to reposition between stages
 const STEADY_PX = 0.03 // allowed palm-centre movement between samples, as a fraction of frame width
 
 // Opens the camera, finds one hand with MediaPipe and collects `needed` steady palm ROIs.
 // Frames never leave the browser: only the 96x96 grayscale crops are passed on.
-export function PalmCapture({ needed, onDone, onCancel }: { needed: number; onDone: (samples: string[]) => void; onCancel: () => void }) {
+export function PalmCapture({ needed, stages = 1, onDone, onCancel }: { needed: number; stages?: number; onDone: (samples: string[]) => void; onCancel: () => void }) {
   const { t } = useLanguage()
   const video = useRef<HTMLVideoElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
@@ -30,6 +31,9 @@ export function PalmCapture({ needed, onDone, onCancel }: { needed: number; onDo
     const scratch = document.createElement('canvas')
     const samples: string[] = []
     let last = { x: 0, y: 0, at: 0 }
+    let stageStart = 0 // samples before this index belong to finished stages
+    let pauseUntil = 0
+    const perStage = Math.ceil(needed / stages)
 
     let closed = false
     const finish = () => {
@@ -77,7 +81,7 @@ export function PalmCapture({ needed, onDone, onCancel }: { needed: number; onDo
       context.clearRect(0, 0, width, height)
       const result = landmarker.detectForVideo(element, performance.now())
       const points = result.landmarks[0]
-      if (!points) { samples.length = 0; setCount(0); setHint('no_hand'); return }
+      if (!points) { samples.length = stageStart; setCount(stageStart); setHint('no_hand'); return }
       const geometry = palmGeometry(points, width, height)
       if (!geometry) { setHint('no_hand'); return }
 
@@ -91,14 +95,15 @@ export function PalmCapture({ needed, onDone, onCancel }: { needed: number; onDo
       context.strokeRect(-geometry.side / 2, -geometry.side / 2, geometry.side, geometry.side)
       context.restore()
 
-      if (geometry.width / width < 0.1) { samples.length = 0; setCount(0); setHint('too_far'); return }
-      if (geometry.ratio < 0.8 || geometry.ratio > 2.2) { samples.length = 0; setCount(0); setHint('tilted'); return }
+      if (geometry.width / width < 0.1) { samples.length = stageStart; setCount(stageStart); setHint('too_far'); return }
+      if (geometry.ratio < 0.8 || geometry.ratio > 2.2) { samples.length = stageStart; setCount(stageStart); setHint('tilted'); return }
       const now = performance.now()
+      if (now < pauseUntil) { setHint('vary'); return }
       if (now - last.at < FRAME_GAP_MS) return
       const moved = Math.hypot(geometry.center.x - last.x, geometry.center.y - last.y) / width
       const first = last.at === 0
       last = { x: geometry.center.x, y: geometry.center.y, at: now }
-      if (!first && moved > STEADY_PX) { samples.length = 0; setCount(0); setHint('move'); return }
+      if (!first && moved > STEADY_PX) { samples.length = stageStart; setCount(stageStart); setHint('move'); return }
 
       const gray = cropRoi(element, geometry, scratch)
       if (roiQuality(gray) !== 'ok') { setHint('poor'); return }
@@ -110,12 +115,13 @@ export function PalmCapture({ needed, onDone, onCancel }: { needed: number; onDo
       }
       samples.push(toBase64(gray))
       setCount(samples.length); setHint('hold')
-      if (samples.length >= needed) { finish(); done.current(samples) }
+      if (samples.length >= needed) { finish(); done.current(samples); return }
+      if (samples.length % perStage === 0) { stageStart = samples.length; pauseUntil = now + PAUSE_MS; last = { x: 0, y: 0, at: 0 } }
     }
 
     start()
     return finish
-  }, [needed])
+  }, [needed, stages])
 
   const hints: Record<Hint, string> = {
     loading: 'Starting the camera…',
@@ -125,6 +131,7 @@ export function PalmCapture({ needed, onDone, onCancel }: { needed: number; onDo
     move: 'Hold still.',
     poor: 'Improve the lighting and hold your palm still.',
     hold: 'Hold still…',
+    vary: 'Good. Now move your hand slightly closer or farther, or tilt it a little.',
   }
   if (status === 'denied') return <div className="capture-error" role="alert"><p>{t('Camera access was blocked. Allow the camera in your browser to enroll your palm.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
   if (status === 'unavailable') return <div className="capture-error" role="alert"><p>{t('Hand detection could not be loaded.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>

@@ -8,6 +8,8 @@ import { api } from './api'
 import { FaceCapture } from './FaceCapture'
 import { PalmCapture } from './PalmCapture'
 import { saveServiceProfile } from './serviceProfiles'
+import { PasswordInput } from '../../shared/PasswordInput'
+import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
 import './register.css'
 
 type Service = 'b1pay' | 'b1id'
@@ -36,7 +38,7 @@ const programs = ['Computer science', 'Software engineering', 'Applied mathemati
 
 const emptyForm = {
   fullName: '', phone: '', email: '', username: '', password: '', confirm: '',
-  studentId: '', program: programs[0],
+  university: '', studentId: '', program: programs[0],
 }
 type Form = typeof emptyForm
 type Errors = Partial<Record<keyof Form, string>>
@@ -49,7 +51,10 @@ function validate(form: Form, services: Service[]): Errors {
   if (!/^[A-Za-z0-9_.]{3,32}$/.test(form.username)) e.username = '3–32 letters, digits, _ or .'
   if (form.password.length < 8) e.password = 'Use at least 8 characters.'
   if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
-  if (services.includes('b1id') && !/^[A-Za-z0-9-]{4,20}$/.test(form.studentId.trim())) e.studentId = 'Enter your student ID (4–20 letters or digits).'
+  if (services.includes('b1id')) {
+    if (!findUniversity(form.university)) e.university = 'Choose your university.'
+    else if (!isValidStudentId(form.university, form.studentId)) e.studentId = findUniversity(form.university)!.rule
+  }
   return e
 }
 
@@ -104,7 +109,7 @@ export function Register() {
     }
     setUserId(response.data.user_id)
     await saveServiceProfile(response.data.user_id, {
-      b1id: services.includes('b1id') ? { studentId: form.studentId.trim().toUpperCase(), program: form.program } : undefined,
+      b1id: services.includes('b1id') ? { university: form.university, studentId: normalizeStudentId(form.studentId), program: form.program } : undefined,
     })
     go('palm')
   }
@@ -144,7 +149,9 @@ export function Register() {
     return (
       <label className={`register-field${message ? ' has-error' : ''}`}>
         {t(label)}
-        <input value={form[key]} onChange={set(key)} aria-invalid={Boolean(message)} {...props} />
+        {props.type === 'password'
+          ? <PasswordInput value={form[key]} onChange={set(key)} aria-invalid={Boolean(message)} {...{ ...props, type: undefined }} />
+          : <input value={form[key]} onChange={set(key)} aria-invalid={Boolean(message)} {...props} />}
         {message ? <small className="field-error">{t(message)}</small> : hint && <small>{t(hint)}</small>}
       </label>
     )
@@ -203,8 +210,20 @@ export function Register() {
         {services.includes('b1id') && (
           <motion.div key="b1id" className="form-section form-b1id" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <h3>B1ID <span>{t('Student')}</span></h3>
+            <label className={`register-field${touched && errors.university ? ' has-error' : ''}`}>
+              {t('University')}
+              <select value={form.university} aria-invalid={Boolean(touched && errors.university)}
+                onChange={e => setForm(f => ({ ...f, university: e.target.value }))}>
+                <option value="" disabled>{t('Choose your university')}</option>
+                {universities.map(u => <option key={u.id} value={u.id}>{u.short} · {u.name}</option>)}
+              </select>
+              {touched && errors.university && <small className="field-error">{t(errors.university)}</small>}
+            </label>
             <div className="form-row">
-              {field('studentId', 'Student ID', { autoComplete: 'off', placeholder: '22B1NUM0001' })}
+              {field('studentId', 'Student ID', {
+                autoComplete: 'off', autoCapitalize: 'characters', disabled: !form.university,
+                placeholder: findUniversity(form.university)?.example ?? '',
+              }, findUniversity(form.university)?.rule ?? 'Choose your university first.')}
               <label className="register-field">
                 {t('Program')}
                 <select value={form.program} onChange={set('program')}>
@@ -258,7 +277,7 @@ export function Register() {
       {palmSaved
         ? <SavedCard icon={<Hand size={22} aria-hidden="true" />} text="Palm template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>
-          : <PalmCapture key={palmAttempt} needed={4} onDone={samples => void enrollPalm(samples)} onCancel={() => setPalmAttempt(a => a + 1)} />}
+          : <PalmCapture key={palmAttempt} needed={9} stages={3} onDone={samples => void enrollPalm(samples)} onCancel={() => setPalmAttempt(a => a + 1)} />}
       {errorBox}
     </>
     footer = <>

@@ -3,7 +3,7 @@
 // keyed by the user_id that /api/auth/register returned. Move to the database when the
 // backend adds b1pay/b1id profile tables.
 export type ServiceProfile = {
-  b1id?: { studentId: string; program: string }
+  b1id?: { university?: string; studentId: string; program: string }
 }
 
 const key = 'bioone.serviceProfiles.v1'
@@ -12,7 +12,7 @@ export function readServiceProfiles(): Record<string, ServiceProfile> {
   try { return JSON.parse(localStorage.getItem(key) ?? '{}') } catch { return {} }
 }
 
-export async function saveServiceProfile(userId: string, input: { b1id?: { studentId: string; program: string } }) {
+export async function saveServiceProfile(userId: string, input: { b1id?: { university?: string; studentId: string; program: string } }) {
   const profile: ServiceProfile = {}
   if (input.b1id) profile.b1id = input.b1id
   try { localStorage.setItem(key, JSON.stringify({ ...readServiceProfiles(), [userId]: profile })) } catch { /* storage unavailable */ }

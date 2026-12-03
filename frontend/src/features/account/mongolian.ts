@@ -1,5 +1,13 @@
 // Mongolian strings for the registration flow. Merged into the main catalogue by LanguageProvider.
 export const accountMongolian: Record<string, string> = {
+  // University-specific student IDs (universities.ts)
+  'University': 'Их сургууль',
+  'Choose your university': 'Их сургуулиа сонгоно уу',
+  'Choose your university.': 'Их сургуулиа сонгоно уу.',
+  'Choose your university first.': 'Эхлээд их сургуулиа сонгоно уу.',
+  'Entry year + B1NUM + 4 digits, e.g. 24B1NUM2065.': 'Элссэн он + B1NUM + 4 оронтой тоо. Жишээ нь: 24B1NUM2065.',
+  'Exactly 7 digits, e.g. 2412345.': 'Яг 7 оронтой тоо. Жишээ нь: 2412345.',
+  'Student code from your MUST card (format not confirmed yet).': 'ШУТИС-ийн оюутны үнэмлэх дээрх код (формат хараахан батлагдаагүй).',
   'Demo mode · contact verification (OTP) and face enrollment are not enabled yet': 'Туршилтын горим · холбоо барих баталгаажуулалт (OTP) болон нүүр бүртгэл хараахан идэвхжээгүй',
   'Your details': 'Таны мэдээлэл',
   'Full name': 'Бүтэн нэр',

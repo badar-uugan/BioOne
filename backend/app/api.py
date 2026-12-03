@@ -60,7 +60,7 @@ class RegisterBody(BaseModel):
 
 
 class EnrollBody(BaseModel):
-    samples: list[str] = Field(min_length=3, max_length=6)
+    samples: list[str] = Field(min_length=3, max_length=12)
 
 
 class VerifyBody(BaseModel):
@@ -153,10 +153,10 @@ def enroll_palm(body: EnrollBody, request: Request):
     if len(good) < 3:
         raise HTTPException(422, "poor_quality")
     vectors = infer.embed(np.stack(good))
-    similarity = vectors @ vectors.T
-    if float(similarity.min()) < infer.ENROLL_CONSISTENCY:
-        raise HTTPException(422, "inconsistent_samples")
     enrolled = infer.template(vectors)
+    # Samples are taken at several hand positions, so compare each with the mean template instead of with each other.
+    if float((vectors @ enrolled).min()) < infer.ENROLL_CONSISTENCY:
+        raise HTTPException(422, "inconsistent_samples")
     with engine.begin() as conn:
         services = [r[0] for r in conn.execute(text(
             "select service_id from core.biometric_consents "
@@ -169,7 +169,7 @@ def enroll_palm(body: EnrollBody, request: Request):
             "insert into core.biometric_templates (user_id, modality, model_name, model_version, embedding, quality) "
             "values (:u, 'palm', :n, :v, cast(:e as real[]), :q)"),
             {"u": user_id, "n": infer.MODEL_NAME, "v": infer.MODEL_VERSION, "e": enrolled.astype(float).tolist(),
-             "q": float(similarity.min())})
+             "q": float((vectors @ enrolled).min())})
         for service in services:
             conn.execute(text("insert into core.user_services (user_id, service_id) values (:u, :s) "
                               "on conflict do nothing"), {"u": user_id, "s": service})

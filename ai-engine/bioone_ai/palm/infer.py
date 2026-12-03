@@ -19,7 +19,7 @@ FEATURE_DIM = 4356
 VERIFY_THRESHOLD = 0.798    # 1:1 pairwise, FAR 0.1% on the calibration split
 IDENTIFY_THRESHOLD = 0.824  # 1:N, FPIR 0.1% on the calibration split (gallery of 500 palms)
 IDENTIFY_MARGIN = 0.02      # GUESS: best must beat the runner-up by this much; not calibrated
-ENROLL_CONSISTENCY = 0.68   # lowest cosine allowed between two enrollment samples (Tongji: 5th percentile 0.72, impostor mean 0.66)
+ENROLL_CONSISTENCY = 0.70   # GUESS: lowest cosine allowed between an enrollment sample and the mean template (samples are taken at varied hand positions; not calibrated on webcam)
 
 # Capture-quality gates (GUESS for webcam; Tongji statistics in report.json -> image_quality).
 MIN_STD = 8.0

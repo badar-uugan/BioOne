@@ -8,6 +8,7 @@ State machine (payment_sessions.status):
     created | palm_identified | verified -> cancelled | expired | failed
 Authorization to debit: palm_ok AND face_ok AND customer confirmed AND session open AND sufficient balance.
 """
+import json
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -128,6 +129,10 @@ def palm_step(session_id: UUID, body: PalmBody, request: Request, terminal_id: s
             conn.execute(text(
                 "update b1pay.payment_sessions set user_id = null, palm_ok = false, face_ok = false, "
                 "palm_attempts = palm_attempts + 1, status = 'created' where id = :i"), {"i": str(session_id)})
+            conn.execute(text("insert into core.security_events (event, outcome, detail) values "
+                              "('pay_palm_identify', 'failure', cast(:d as jsonb))"),
+                         {"d": json.dumps({"best": best[0] if best else None, "runner_up": found["runner_up"],
+                                           "threshold": found["threshold"], "gallery": found["gallery_size"]})})
         row = load(conn, session_id)
     out = {"matched": found["matched"], "gallery_size": found["gallery_size"], "threshold": found["threshold"],
            "score": round(best[0], 4) if best else None, "session": view(row)}

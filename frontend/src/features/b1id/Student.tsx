@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import { registrationLink } from '../account/registration'
 import type { B1idSession } from './data/auth'
 import { findTeacher, isToday } from './data/mock'
-import { coursesOfStudent, findStudent, openSessionFor, sessionsFor, statusOf, studentRate, useLinked, useSessions } from './data/store'
+import { coursesOfStudent, findStudent, openSessionFor, sessionsFor, statusOf, studentRate, useExcuses, useLinked, useSessions } from './data/store'
 import { useFormat } from './format'
 import { useB1idLanguage as useLanguage } from './i18n'
 import { MethodTag, Schedule, StatusPill } from './ui'
+import { StudentExcuse } from './StudentExcuse'
+import { findUniversity } from '../account/universities'
 
 /** Student dashboard: information only. Check-in happens at the classroom terminal, not on the phone. */
 export function Student({ session }: { session: B1idSession }) {
@@ -14,9 +16,10 @@ export function Student({ session }: { session: B1idSession }) {
   const format = useFormat()
   const sessions = useSessions()
   const linked = useLinked()
+  useExcuses() // approved excuses change statuses
   const studentId = session.studentId ?? ''
   const student = findStudent(studentId, linked)
-  const joinedAt = linked.find(item => item.id === studentId)?.joinedAt ?? 0
+  const joinedAt = linked.find(item => item.id === studentId)?.joinedAt ?? 0 // GUESS: teacher-added classes count from the start for the student view
   const myCourses = coursesOfStudent(studentId, linked)
 
   const history = myCourses
@@ -33,7 +36,7 @@ export function Student({ session }: { session: B1idSession }) {
         <section className="service-panel attendance-panel" aria-labelledby="today-title">
           <div className="panel-bar">
             <span><GraduationCap size={18} aria-hidden="true" /> {t('My classes')}</span>
-            <span>{student?.program ? t(student.program) : studentId}</span>
+            <span>{findUniversity(student?.university ?? 'num')?.short} · {studentId}</span>
           </div>
           <div className="panel-body">
             <h2 id="today-title" className="sr-only">{t('My classes')}</h2>
@@ -76,6 +79,8 @@ export function Student({ session }: { session: B1idSession }) {
           {session.mode === 'demo' && <p className="b1id-muted b1id-small">{t('Demo account: enrollment status is fictional.')}</p>}
         </section>
       </div>
+
+      {myCourses.length > 0 && <StudentExcuse studentId={studentId} courses={myCourses} />}
 
       <section className="b1id-card" aria-labelledby="mine-title">
         <h2 id="mine-title"><CalendarDays size={18} aria-hidden="true" />{t('My attendance')}</h2>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ClipboardList, GraduationCap, LogIn } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { registrationLink } from '../account/registration'
+import { PasswordInput } from '../../shared/PasswordInput'
 import { DEMO_PASSWORD, demoAccounts, signIn, useB1idSession } from './data/auth'
 import { useB1idLanguage as useLanguage } from './i18n'
 import '../../shared/product-pages.css'
@@ -44,7 +45,7 @@ export function Login() {
                 onChange={event => { setLogin(event.target.value); setError('') }} />
             </label>
             <label className="b1id-field">{t('Password')}
-              <input type="password" autoComplete="current-password" required value={password}
+              <PasswordInput autoComplete="current-password" required value={password}
                 onChange={event => { setPassword(event.target.value); setError('') }} />
             </label>
             {error && <p className="b1id-error" role="alert">{t(errorText[error] ?? errorText.network)}</p>}

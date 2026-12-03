@@ -93,7 +93,7 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
   const roster = rosterOf(course, linked)
   const realIds = useMemo(() => linked.filter(s => s.courseIds.includes(course.id)).map(s => s.userId), [linked, course.id])
   const { counts, attended, total } = summarize(session, roster)
-  const outsider = students.find(s => !roster.includes(s.id))?.id ?? 'S-999' // for the "not on this roster" screen
+  const outsider = students.find(s => !roster.includes(s.id))?.id ?? '25B1NUM9071' // for the "not on this roster" screen
   const { attach, state: cameraState, start, stop } = useCamera()
 
   const [phase, setPhase] = useState<Phase>({ name: 'scan', attempt: 1, busy: false })

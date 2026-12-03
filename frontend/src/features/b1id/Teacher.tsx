@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BarChart3, ClipboardList, Download, History, Lock, LockOpen, ScanLine, Search } from 'lucide-react'
+import { BarChart3, ClipboardList, Download, History, Lock, LockOpen, ScanLine, Search, UserMinus, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useB1idLanguage as useLanguage } from './i18n'
 import { LATE_AFTER_MINUTES, coursesOfTeacher, findTeacher, isToday, type Course, type DisplayStatus, type Session, type Status } from './data/mock'
 import {
-  closeSession, findStudent, openSession, openSessionFor, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
-  summarize, useLinked, useSessions,
+  closeSession, findStudent, joinedAt, openSession, openSessionFor, removeFromRoster, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
+  summarize, useExcuses, useLinked, useRosterEdits, useSessions,
 } from './data/store'
+import { AddStudent, AtRisk, AttendanceMatrix, ExcuseInbox } from './TeacherTools'
 import { statusLabels, useFormat } from './format'
 import { Avatar, EnrolledBadges, MethodTag, Schedule, StatusPill } from './ui'
 
@@ -22,6 +23,9 @@ export function Teacher({ teacherId }: { teacherId: string }) {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<DisplayStatus | 'all'>('all')
+  const [editing, setEditing] = useState(false)
+  useExcuses() // re-render when excuse decisions change statuses
+  useRosterEdits()
 
   const myCourses = coursesOfTeacher(teacherId)
   const teacher = findTeacher(teacherId)
@@ -87,10 +91,16 @@ export function Teacher({ teacherId }: { teacherId: string }) {
                 <p className="course-code">{t(course.room)} · {total} {t('students')}</p>
                 <h2 id="session-title">{t(course.title)}</h2>
               </div>
+              <div className="b1id-header-actions">
+              <button type="button" className="b1id-btn is-outline" aria-pressed={editing} onClick={() => setEditing(value => !value)}>
+                <Users size={16} aria-hidden="true" />{t(editing ? 'Finish editing' : 'Manage roster')}
+              </button>
               {open && session === open
                 ? <button type="button" className="b1id-btn is-outline" onClick={() => closeSession(open.id)}><Lock size={16} aria-hidden="true" />{t('Close check-in')}</button>
                 : <button type="button" className="b1id-btn" onClick={() => go({ session: openSession(course.id).id })}><LockOpen size={16} aria-hidden="true" />{t(open ? 'Back to open session' : 'Open check-in')}</button>}
+              </div>
             </div>
+            {editing && <AddStudent course={course} onDone={() => setEditing(false)} />}
 
             <div className="session-status" aria-live="polite">
               <span>{statusText}</span>
@@ -144,6 +154,12 @@ export function Teacher({ teacherId }: { teacherId: string }) {
                       </span>
                       <span className="b1id-row-end">
                         <StatusPill status={statusOf(session, student.id)} />
+                        {editing && (
+                          <button type="button" className="b1id-icon-btn" aria-label={`${t('Remove from class')} · ${student.name}`} title={t('Remove from class')}
+                            onClick={() => removeFromRoster(course.id, student.id)}>
+                            <UserMinus size={16} aria-hidden="true" />
+                          </button>
+                        )}
                         {session && (
                           <select aria-label={`${t('Change attendance')} · ${student.name}`}
                             value={record?.status ?? (session.closedAt ? 'absent' : '')}
@@ -163,6 +179,11 @@ export function Teacher({ teacherId }: { teacherId: string }) {
           </div>
           <p className="panel-foot">{t('Fictional students. Palm and face badges show who has enrolled a biometric template.')}</p>
         </section>
+
+        <div className="b1id-two">
+          <AtRisk course={course} sessions={sessions} />
+          <ExcuseInbox courseIds={myCourses.map(item => item.id)} />
+        </div>
 
         <section className="b1id-card" aria-labelledby="history-title">
           <h2 id="history-title"><History size={18} aria-hidden="true" />{t('Session history')}</h2>
@@ -201,10 +222,11 @@ function Report({ course, session, sessions }: { course: Course; session: Sessio
   const { t } = useLanguage()
   const format = useFormat()
   const linked = useLinked()
+  const [view, setView] = useState<'rates' | 'grid'>('rates')
   const rows = rosterOf(course, linked)
     .map(id => {
       const student = findStudent(id, linked)!
-      const joined = linked.find(item => item.id === id)?.joinedAt ?? 0
+      const joined = joinedAt(course.id, id)
       return { student, rate: studentRate(sessions, course.id, id, joined) }
     })
     .sort((a, b) => (a.rate?.rate ?? 101) - (b.rate?.rate ?? 101))
@@ -233,6 +255,11 @@ function Report({ course, session, sessions }: { course: Course; session: Sessio
           <Download size={15} aria-hidden="true" />{t('Export session CSV')}
         </button>
       </div>
+      <div className="b1id-chips" role="radiogroup" aria-label={t('Report view')}>
+        <button type="button" role="radio" aria-checked={view === 'rates'} aria-pressed={view === 'rates'} onClick={() => setView('rates')}>{t('Rate per student')}</button>
+        <button type="button" role="radio" aria-checked={view === 'grid'} aria-pressed={view === 'grid'} onClick={() => setView('grid')}>{t('All sessions grid')}</button>
+      </div>
+      {view === 'grid' ? <AttendanceMatrix course={course} sessions={sessions} /> : <>
       <p className="b1id-muted">{t('Lowest attendance first, across closed sessions of this class.')}</p>
       <ul className="b1id-rates">
         {rows.map(({ student, rate }) => (
@@ -243,6 +270,7 @@ function Report({ course, session, sessions }: { course: Course; session: Sessio
           </li>
         ))}
       </ul>
+      </>}
     </section>
   )
 }

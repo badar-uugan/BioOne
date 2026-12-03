@@ -22,7 +22,7 @@ export type Session = {
 }
 
 /** `userId` is set for students that are real BioOne backend accounts (they can be found by real palm 1:N). */
-export type Student = { id: string; name: string; program: string; enrolled: Modality[]; userId?: string }
+export type Student = { id: string; name: string; program: string; enrolled: Modality[]; userId?: string; university?: string }
 
 export type Teacher = { id: string; name: string; department: string }
 
@@ -47,18 +47,18 @@ export const teachers: Teacher[] = [
 
 // GUESS: which demo students have palm / face templates. Only drives the roster badges.
 export const students: Student[] = [
-  { id: 'S-101', name: 'Б. Номин', program: 'Computer science', enrolled: ['palm', 'face'] },
-  { id: 'S-102', name: 'Т. Тэмүүлэн', program: 'Computer science', enrolled: ['palm'] },
-  { id: 'S-103', name: 'Э. Ану', program: 'Software engineering', enrolled: ['face'] },
-  { id: 'S-104', name: 'Г. Билгүүн', program: 'Computer science', enrolled: ['palm', 'face'] },
-  { id: 'S-105', name: 'Д. Мишээл', program: 'Applied mathematics', enrolled: ['palm'] },
-  { id: 'S-106', name: 'О. Хулан', program: 'Software engineering', enrolled: [] },
-  { id: 'S-107', name: 'Ж. Төгөлдөр', program: 'Computer science', enrolled: ['palm', 'face'] },
-  { id: 'S-108', name: 'С. Марал', program: 'Applied mathematics', enrolled: ['face'] },
-  { id: 'S-109', name: 'Н. Анхбаяр', program: 'Software engineering', enrolled: ['palm'] },
-  { id: 'S-110', name: 'Ц. Сарнай', program: 'Computer science', enrolled: ['palm', 'face'] },
-  { id: 'S-111', name: 'Б. Энхжин', program: 'Applied mathematics', enrolled: [] },
-  { id: 'S-112', name: 'М. Ганзориг', program: 'Computer science', enrolled: ['palm'] },
+  { id: '23B1NUM1047', name: 'Б. Номин', program: 'Computer science', enrolled: ['palm', 'face'] },
+  { id: '23B1NUM1162', name: 'Т. Тэмүүлэн', program: 'Computer science', enrolled: ['palm'] },
+  { id: '22B1NUM0893', name: 'Э. Ану', program: 'Software engineering', enrolled: ['face'] },
+  { id: '23B1NUM1205', name: 'Г. Билгүүн', program: 'Computer science', enrolled: ['palm', 'face'] },
+  { id: '24B1NUM2118', name: 'Д. Мишээл', program: 'Applied mathematics', enrolled: ['palm'] },
+  { id: '22B1NUM0951', name: 'О. Хулан', program: 'Software engineering', enrolled: [] },
+  { id: '23B1NUM1288', name: 'Ж. Төгөлдөр', program: 'Computer science', enrolled: ['palm', 'face'] },
+  { id: '24B1NUM2140', name: 'С. Марал', program: 'Applied mathematics', enrolled: ['face'] },
+  { id: '22B1NUM0977', name: 'Н. Анхбаяр', program: 'Software engineering', enrolled: ['palm'] },
+  { id: '23B1NUM1316', name: 'Ц. Сарнай', program: 'Computer science', enrolled: ['palm', 'face'] },
+  { id: '24B1NUM2193', name: 'Б. Энхжин', program: 'Applied mathematics', enrolled: [] },
+  { id: '23B1NUM1342', name: 'М. Ганзориг', program: 'Computer science', enrolled: ['palm'] },
 ]
 
 export const courses: Course[] = [
@@ -80,7 +80,7 @@ export const courses: Course[] = [
     days: ['Tue', 'Thu'],
     time: '11:20',
     teacherId: 'T-02',
-    studentIds: ['S-101', 'S-103', 'S-105', 'S-106', 'S-108', 'S-109', 'S-111', 'S-112', 'S-104'],
+    studentIds: ['23B1NUM1047', '22B1NUM0893', '24B1NUM2118', '22B1NUM0951', '24B1NUM2140', '22B1NUM0977', '24B1NUM2193', '23B1NUM1342', '23B1NUM1205'],
   },
   {
     id: 'AI-310',
@@ -90,7 +90,7 @@ export const courses: Course[] = [
     days: ['Fri'],
     time: '14:00',
     teacherId: 'T-01',
-    studentIds: ['S-101', 'S-102', 'S-104', 'S-107', 'S-110', 'S-112', 'S-103', 'S-109'],
+    studentIds: ['23B1NUM1047', '23B1NUM1162', '23B1NUM1205', '23B1NUM1288', '23B1NUM1316', '23B1NUM1342', '22B1NUM0893', '22B1NUM0977'],
   },
 ]
 

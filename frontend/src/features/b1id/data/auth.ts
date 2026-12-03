@@ -15,7 +15,7 @@ export type B1idSession = {
   name: string
   email: string
   teacherId?: string // demo teacher id (T-01 …) whose classes are shown
-  studentId?: string // roster id (S-101 … or a linked real account)
+  studentId?: string // roster id (e.g. 23B1NUM1047 … or a linked real account)
   userId?: string // backend user id, real accounts only
   enrolled: Modality[]
   b1idActive: boolean // the account joined B1ID (backend user_services), or a demo account
@@ -27,15 +27,15 @@ type DemoAccount = { email: string; role: Role; name: string; teacherId?: string
 export const demoAccounts: DemoAccount[] = [
   { email: 'oyunchimeg.teacher@example.com', role: 'teacher', name: 'Д. Оюунчимэг', teacherId: 'T-01', enrolled: [] },
   { email: 'ganbat.teacher@example.com', role: 'teacher', name: 'Б. Ганбат', teacherId: 'T-02', enrolled: [] },
-  { email: 'nomin.student@example.com', role: 'student', name: 'Б. Номин', studentId: 'S-101', enrolled: ['palm', 'face'] },
-  { email: 'temuulen.student@example.com', role: 'student', name: 'Т. Тэмүүлэн', studentId: 'S-102', enrolled: ['palm'] },
-  { email: 'khulan.student@example.com', role: 'student', name: 'О. Хулан', studentId: 'S-106', enrolled: [] },
+  { email: 'nomin.student@example.com', role: 'student', name: 'Б. Номин', studentId: '23B1NUM1047', enrolled: ['palm', 'face'] },
+  { email: 'temuulen.student@example.com', role: 'student', name: 'Т. Тэмүүлэн', studentId: '23B1NUM1162', enrolled: ['palm'] },
+  { email: 'khulan.student@example.com', role: 'student', name: 'О. Хулан', studentId: '22B1NUM0951', enrolled: [] },
 ]
 
 const teacherLogins = String(import.meta.env.VITE_B1ID_TEACHERS ?? '')
   .split(',').map(value => value.trim().toLowerCase()).filter(Boolean)
 
-const sessionKey = 'bioone.b1id.session.v1'
+const sessionKey = 'bioone.b1id.session.v2'
 const listeners = new Set<() => void>()
 
 function loadSession(): B1idSession | null {
@@ -68,7 +68,7 @@ function fromApi(me: ApiAccount): B1idSession {
   const base = { mode: 'api' as const, name: me.full_name, email: me.email, userId: me.id, enrolled, b1idActive: me.services.includes('b1id') }
   if (teacher) return { ...base, role: 'teacher', teacherId: 'T-01' }
   const profile = readServiceProfiles()[me.id]?.b1id // student id / program typed at /register (browser only)
-  const studentId = linkAccount({ userId: me.id, name: me.full_name, studentId: profile?.studentId, program: profile?.program, enrolled })
+  const studentId = linkAccount({ userId: me.id, name: me.full_name, studentId: profile?.studentId, program: profile?.program, university: profile?.university, enrolled })
   return { ...base, role: 'student', studentId }
 }
 

@@ -2,6 +2,8 @@ export const mongolian: Record<string, string> = {
   "Pay with your palm or face.": "Алга эсвэл нүүрээрээ төлөөрэй.",
   "B1Pay is designed for camera-based checkout. Try the POS with a demo wallet and confirm the amount before paying.": "B1Pay нь алганы хээ, нүүрийг камераар таньж төлбөр хийх зориулалттай. Туршилтын хэтэвчээр POS дээр дүнгээ оруулаад төлбөрөө баталгаажуулж үзээрэй.",
   "Class attendance in one place.": "Ангийнхаа ирцийг нэг дор бүртгэ.",
+  "Show password": "Нууц үг харах",
+  "Hide password": "Нууц үг нуух",
   // B1ID v2 product page (features/b1id/product.ts)
   "Attendance that takes two seconds.": "Хоёр секундэд бүртгэгдэх ирц.",
   "B1ID records class attendance with a palm or face scan at the classroom terminal. Teachers open check-in and see the roster fill in live; students see their own attendance history.": "B1ID нь ангийн терминалд алга эсвэл нүүр уншуулж хичээлийн ирц бүртгэнэ. Багш ирцээ нээгээд жагсаалт шууд бүрдэхийг харна; оюутан өөрийн ирцийн түүхийг харна.",

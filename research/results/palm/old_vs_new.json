@@ -1,0 +1,48 @@
+{
+  "split": {
+    "train_palms": 360,
+    "validation_palms": 120,
+    "test_palms": 120
+  },
+  "protocol": "thresholds at FAR 0.1% on validation palms; metrics on unseen test palms",
+  "genuine_pairs_test": 12000,
+  "impostor_pairs_test": 150000,
+  "methods": {
+    "HOG + cosine (new, no training)": {
+      "threshold_from_validation": 0.7572415471076965,
+      "far": 0.0008133333333333333,
+      "frr": 0.17291666666666666,
+      "eer": 0.05434500000000002,
+      "rank1": 0.9416666666666667
+    },
+    "HOG + pairwise LR (old)": {
+      "threshold_from_validation": 0.921124815940857,
+      "far": 0.0015533333333333334,
+      "frr": 0.1555,
+      "eer": 0.04538500000000001,
+      "rank1": 0.9458333333333333,
+      "rank1_note": "every 5th probe; mean raw-HOG template as the enrolled vector"
+    },
+    "Siamese CNN (old)": {
+      "threshold_from_validation": 0.976176917552948,
+      "far": 0.0010866666666666668,
+      "frr": 0.737,
+      "eer": 0.09933833333333332,
+      "rank1": 0.6433333333333333
+    }
+  },
+  "latency_ms": {
+    "HOG feature": {
+      "n": 200,
+      "mean_ms": 0.3212391598208342,
+      "median_ms": 0.3181455031153746,
+      "p95_ms": 0.35094194863631856
+    },
+    "CNN embedding": {
+      "n": 200,
+      "mean_ms": 0.37887973492615856,
+      "median_ms": 0.36410400207387283,
+      "p95_ms": 0.46920979984861333
+    }
+  }
+}

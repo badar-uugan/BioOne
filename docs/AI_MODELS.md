@@ -23,6 +23,18 @@ Protocol: session 1 = gallery, session 2 = probes. 300 persons (600 palms) are s
 | 600-class LR (closed set, C=0.1) | accuracy 96.6%, macro-F1 0.96, trains in 0.7 s | | | |
 | Open-set LR (retrains per enrollment) | FPIR 0.2%, FNIR 18.2% | | | 92% |
 
+### Comparison with the previous palm models (`python -m bioone_ai.palm.compare_old`)
+
+The old checkpoints (HOG + pairwise LR, Siamese CNN) were trained on 360 palms of the old split (seed 42). This comparison uses only that split's 120 unseen `test` palms and sets every threshold at FAR 0.1% on its 120 `validation` palms. HOG + cosine needs no training. Genuine pairs 12,000 (session 1 vs 2), impostor pairs 150,000. This is a different split from the 100-palm table above, so the two tables are not directly comparable. Results: `research/results/palm/old_vs_new.json`.
+
+| Method | FAR at threshold | FRR | EER | Rank-1 |
+| --- | --- | --- | --- | --- |
+| HOG + cosine (current) | 0.081% | 17.3% | 5.4% | 94.2% |
+| HOG + pairwise LR (old) | 0.155% | 15.6% | 4.5% | 94.6% (every 5th probe) |
+| Siamese CNN (old) | 0.109% | 73.7% | 9.9% | 64.3% |
+
+The CNN generalised poorly to unseen palms. LR is about 1 point better on EER/rank-1 but misses the FAR target and must be retrained per enrollment. Embedding time: HOG about 0.32 ms, CNN about 0.40 ms (CPU of the evaluating machine). Tongji only, not webcam.
+
 Why cosine for B1Pay: nothing is retrained when a customer enrolls, thresholds are explicit, and adding or deleting a person is one vector. LR classifiers need retraining for every new user.
 
 Latency (this machine's CPU): HOG about 0.33 ms; cosine search over 600 palms about 0.03 ms. Quality gate pass rate on Tongji 99.87%.

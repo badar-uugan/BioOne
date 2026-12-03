@@ -140,3 +140,9 @@
 .done-verify { width: 100%; text-align: left; border: 1px solid var(--rg-line); border-radius: 14px; padding: .8rem 1rem; }
 .done-verify summary { cursor: pointer; font-weight: 600; color: var(--rg-blue); }
 .done-verify[open] summary { margin-bottom: .8rem; }
+
+.capture-step { margin: 0; font-size: 0.95rem; }
+.capture-dots { display: flex; gap: 8px; list-style: none; margin: 4px 0; padding: 0; }
+.capture-dots li { width: 34px; height: 6px; border-radius: 3px; background: #d7dde8; }
+.capture-dots li.now { background: #1d4ed8; }
+.capture-dots li.done { background: #16a34a; }

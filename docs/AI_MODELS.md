@@ -1,0 +1,52 @@
+# AI models, evaluation and limits
+
+All numbers below were produced by scripts in this repository (seed 42) and are stored in `research/results/`. Nothing here is estimated by hand. Anything marked GUESS is not calibrated.
+
+## Models
+
+| Modality | Pipeline | Training |
+| --- | --- | --- |
+| Palm | 96x96 grayscale ROI (cropped in the browser) -> quality gate -> HOG (4356-d) -> L2 normalisation -> cosine | none (hand-crafted features); enrollment stores the L2-normalised mean of the enrollment vectors |
+| Face | image (long side <= 640 px) -> YuNet box + 5 landmarks -> `alignCrop` -> SFace 128-d -> L2 -> cosine | pretrained OpenCV Zoo ONNX models, not retrained |
+
+Weights for YuNet/SFace live in `ai-engine/checkpoints/face/` (git-ignored; source github.com/opencv/opencv_zoo). The palm engine needs no weights. Missing face weights make the backend answer 503 (fail closed); it never simulates a match.
+
+## Palm evaluation (Tongji ROI, `python -m bioone_ai.palm.evaluate`)
+
+Protocol: session 1 = gallery, session 2 = probes. 300 persons (600 palms) are split by identity into 250 persons / 500 palms for calibration and 50 persons / 100 palms for the final test. Thresholds are chosen on the calibration split only (FAR/FPIR 0.1%), then applied to the final split. Assumption: palm ids 2k-1 and 2k belong to one person (not verifiable from the ROI archive).
+
+| Method (final 100 palms) | FAR | FRR | EER | Rank-1 |
+| --- | --- | --- | --- | --- |
+| HOG + cosine, mean template (**B1Pay engine**) | 0.056% | 12.7% | 4.3% | 93.1% |
+| HOG + cosine, max of 10 vectors | 0.051% | 7.4% | 3.2% | 96.8% |
+| HOG + pairwise LR | 0.106% (above the 0.1% target) | 10.0% | 3.8% | 94.8% |
+| 600-class LR (closed set, C=0.1) | accuracy 96.6%, macro-F1 0.96, trains in 0.7 s | | | |
+| Open-set LR (retrains per enrollment) | FPIR 0.2%, FNIR 18.2% | | | 92% |
+
+Why cosine for B1Pay: nothing is retrained when a customer enrolls, thresholds are explicit, and adding or deleting a person is one vector. LR classifiers need retraining for every new user.
+
+Latency (this machine's CPU): HOG about 0.33 ms; cosine search over 600 palms about 0.03 ms. Quality gate pass rate on Tongji 99.87%.
+
+## Face evaluation (LFW official 10-fold, `python -m bioone_ai.face.evaluate`)
+
+SFace on LFW: EER 5.5%; at FAR 0.1% (threshold calibrated on the other 9 folds each time) FRR 6.7%. YuNet at 640 px about 4.7 ms, SFace about 3.7 ms. The previous ArcFace model measured EER 0.32% on the same benchmark; the switch to YuNet + SFace follows the teacher's feedback and costs accuracy. LFW has only 3000 impostor pairs, so FAR 0.1% is supported by about 3 pairs: weak evidence.
+
+## Thresholds in use
+
+| Constant | Value | Source |
+| --- | --- | --- |
+| Palm verify | 0.798 | Tongji calibration, FAR 0.1% |
+| Palm identify | 0.824 | Tongji calibration, FPIR 0.1% |
+| Palm identify margin | 0.02 | GUESS |
+| Face verify | 0.342 | LFW, FAR 0.1% |
+| Face identify / margin | 0.45 / 0.08 | GUESS |
+| Enrollment consistency | palm 0.68, face 0.55 | palm from Tongji percentiles, face GUESS |
+
+Override per deployment with `PALM_VERIFY_THRESHOLD`, `PALM_IDENTIFY_THRESHOLD`, `FACE_VERIFY_THRESHOLD` (see `backend/.env.example`).
+
+## Known limitations
+
+- Both thresholds come from public datasets, not from the demo webcam. Palm ROIs from a dedicated Tongji device differ from a laptop camera; real webcam FAR/FRR is **unmeasured**. Collect a consented webcam set (`face.evaluate --webcam DIR`) before claiming accuracy.
+- No liveness detection. A printed photo or screen replay of a palm or face may be accepted. The payment flow reduces risk by requiring palm AND face AND an explicit customer confirmation, but this is not presentation-attack detection.
+- RGB palmprint/face are not production-grade payment authentication. This is a demonstration with fictional money.
+- Image-quality gates (blur, brightness, face size) are heuristic.

@@ -36,7 +36,7 @@ const programs = ['Computer science', 'Software engineering', 'Applied mathemati
 
 const emptyForm = {
   fullName: '', phone: '', email: '', username: '', password: '', confirm: '',
-  pin: '', pinConfirm: '', studentId: '', program: programs[0],
+  studentId: '', program: programs[0],
 }
 type Form = typeof emptyForm
 type Errors = Partial<Record<keyof Form, string>>
@@ -49,11 +49,6 @@ function validate(form: Form, services: Service[]): Errors {
   if (!/^[A-Za-z0-9_.]{3,32}$/.test(form.username)) e.username = '3–32 letters, digits, _ or .'
   if (form.password.length < 8) e.password = 'Use at least 8 characters.'
   if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
-  if (services.includes('b1pay')) {
-    if (!/^\d{4}$/.test(form.pin)) e.pin = 'PIN must be 4 digits.'
-    else if (/^(\d)\1{3}$/.test(form.pin) || '0123456789'.includes(form.pin)) e.pin = 'Avoid easy PINs like 1111 or 1234.'
-    if (form.pinConfirm !== form.pin) e.pinConfirm = 'PINs do not match.'
-  }
   if (services.includes('b1id') && !/^[A-Za-z0-9-]{4,20}$/.test(form.studentId.trim())) e.studentId = 'Enter your student ID (4–20 letters or digits).'
   return e
 }
@@ -109,7 +104,6 @@ export function Register() {
     }
     setUserId(response.data.user_id)
     await saveServiceProfile(response.data.user_id, {
-      b1pay: services.includes('b1pay') ? { pin: form.pin } : undefined,
       b1id: services.includes('b1id') ? { studentId: form.studentId.trim().toUpperCase(), program: form.program } : undefined,
     })
     go('palm')
@@ -175,7 +169,7 @@ export function Register() {
               <span className="service-tile-icon"><Icon aria-hidden="true" /></span>
               <strong>{name}</strong>
               <small>{t(summary)}</small>
-              <span className="service-tile-fields">{t(id === 'b1pay' ? 'Adds: wallet PIN, demo balance' : 'Adds: student ID, program')}</span>
+              <span className="service-tile-fields">{t(id === 'b1pay' ? 'Adds: demo wallet' : 'Adds: student ID, program')}</span>
               <span className="service-tile-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
             </label>
           )
@@ -203,10 +197,7 @@ export function Register() {
         {services.includes('b1pay') && (
           <motion.div key="b1pay" className="form-section form-b1pay" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <h3>B1Pay <span>{t('Wallet')}</span></h3>
-            <div className="form-row">
-              {field('pin', 'Wallet PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off' }, 'Asked at the POS for large payments.')}
-              {field('pinConfirm', 'Confirm PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off' })}
-            </div>
+            <p className="form-note">{t('A demo wallet with fictional money is created. Payments need your palm, your face and your confirmation at the POS.')}</p>
           </motion.div>
         )}
         {services.includes('b1id') && (

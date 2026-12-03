@@ -23,3 +23,7 @@ For a future verification request, the API will authorize the operation and pass
 One frontend keeps navigation and accessibility consistent across products while feature ownership permits independent development. Recognition belongs behind the API so clients cannot assert a successful match. Keeping persistence under backend ownership gives retention and deletion one enforcement point. The foundation uses static pages so reviewing the platform requires neither camera access nor service credentials.
 
 The frontend renders Mongolian by default. The language provider in `app/LanguageProvider.tsx` owns persistence and document language settings. Its shared React context translates display text and accessibility labels using the Mongolian catalog with English source messages. The header switches language in place across all routes. Only the selected language code is persisted in browser local storage.
+
+## Biometrics and payments
+
+Backend: FastAPI + Postgres (`backend/app/api.py`, `face.py`, `pay.py`). Shared engines live in `ai-engine/bioone_ai/` (palm: numpy HOG + cosine; face: OpenCV YuNet + SFace). See [AI_MODELS.md](AI_MODELS.md) for evaluation results and [PAYMENT_FLOW.md](PAYMENT_FLOW.md) for the payment session flow.

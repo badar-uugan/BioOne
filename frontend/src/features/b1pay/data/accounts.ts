@@ -10,19 +10,16 @@ export type Account = { id: string; name: string; email: string; services: Servi
 export type Session = { mode: 'api' | 'demo'; account: Account; token?: string }
 type StoredAccount = Account & { passwordHash: string; createdAt: number }
 
-const accountsKey = 'bioone.b1pay.accounts.demo.v1'
+const accountsKey = 'bioone.b1pay.accounts.demo.v2'
 const sessionKey = 'bioone.b1pay.session.v1'
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(fn => fn())
 
 export const DEMO_PASSWORD = 'demo-pass-123'
+// The fictional browser-only demo accounts were removed: the wallet and the payments live on the server now,
+// so every account must be a real BioOne account (registered at /register).
 async function seed(): Promise<StoredAccount[]> {
-  const passwordHash = await sha256(DEMO_PASSWORD)
-  return [
-    { id: 'demo-bat', name: 'Бат Эрдэнэ', email: 'bat.demo@example.com', services: ['b1pay'], passwordHash, createdAt: 0 },
-    { id: 'demo-saraa', name: 'Сараа Болд', email: 'saraa.demo@example.com', services: ['b1pay'], passwordHash, createdAt: 0 },
-    { id: 'demo-temuulen', name: 'Тэмүүлэн Ганбат', email: 'temuulen.demo@example.com', services: ['b1pay'], passwordHash, createdAt: 0 },
-  ]
+  return []
 }
 
 let accounts: StoredAccount[] = []

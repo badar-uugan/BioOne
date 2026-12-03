@@ -1,60 +1,97 @@
-"""Face enrollment, 1:1 verification and 1:N identification (ArcFace MobileFaceNet).
+"""Face enrollment, 1:1 verification and 1:N identification (YuNet detection + SFace embeddings).
 
-Samples are aligned 112x112 RGB crops (base64 of the raw 37632 bytes) produced in the browser.
-Raw images are never stored: only the averaged embedding template is.
+Samples are base64 JPEG frames, long side <= 640 px, straight from the camera. The server detects, quality-checks,
+aligns and embeds. Raw frames are decoded in memory and never stored: only the averaged embedding template is.
+Failure reasons are returned as the HTTP detail (no_face, multiple_faces, face_too_small, too_dark, too_bright,
+blurry) so the terminal can tell the customer how to retry.
 """
 import base64
+import json
+from uuid import UUID
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from bioone_ai.face import infer
 
-from .api import (EnrollBody, IdentifyBody, VerifyBody, client_ip, event, mask_name)
+from .api import Service, client_ip, eligible_gallery, event, mask_name, rank
 from .config import settings
 from .db import engine
 from .security import current_user_id, rate_limit
 
 router = APIRouter(prefix="/api/biometric/face")
-CROP_BYTES = infer.CROP_SIZE * infer.CROP_SIZE * 3
-NOTE = "Thresholds were calibrated on LFW web photos, not webcam captures."
+MAX_B64 = 900_000  # a 640 px JPEG is ~50-150 KB; this caps abuse, not normal use
+NOTE = "The 1:1 threshold was calibrated on LFW web photos, not webcam captures."
 
 
-def decode_crop(encoded: str) -> np.ndarray:
-    try:
-        raw = base64.b64decode(encoded, validate=True)
-    except ValueError:
-        raise HTTPException(422, "invalid_sample")
-    if len(raw) != CROP_BYTES:
-        raise HTTPException(422, "invalid_sample")
-    return np.frombuffer(raw, dtype=np.uint8).reshape(infer.CROP_SIZE, infer.CROP_SIZE, 3)
+class FaceEnrollBody(BaseModel):
+    samples: list[str] = Field(min_length=3, max_length=6)
+
+
+class FaceVerifyBody(BaseModel):
+    sample: str = Field(max_length=MAX_B64)
+
+
+class FaceIdentifyBody(BaseModel):
+    samples: list[str] = Field(min_length=1, max_length=3)
+    service: Service = "b1id"
+    candidates: list[UUID] | None = Field(default=None, max_length=500)
+
+
+def face_verify_threshold() -> float:
+    return settings.face_verify_threshold if settings.face_verify_threshold is not None else infer.VERIFY_THRESHOLD
 
 
 def load_model() -> infer.FaceModel:
     try:
         return infer.load_model()
     except infer.FaceModelUnavailable:
-        # Fail closed: never fake a recognition result.
-        raise HTTPException(503, "face_model_unavailable")
+        raise HTTPException(503, "face_model_unavailable")  # fail closed: never fake a recognition result
+
+
+def frame_vector(encoded: str, model: infer.FaceModel) -> np.ndarray:
+    """One frame -> L2-normalised embedding, or HTTP 422 with the reason the customer should retry."""
+    if len(encoded) > MAX_B64:
+        raise HTTPException(422, "invalid_sample")
+    try:
+        image = infer.decode(base64.b64decode(encoded, validate=True))
+    except ValueError:
+        raise HTTPException(422, "invalid_sample")
+    result = infer.assess(image, model)
+    if not result.ok:
+        raise HTTPException(422, result.reason)
+    return infer.embed(image, result.face, model)
+
+
+def verify_user_face(user_id: str, encoded: str) -> tuple[bool, float]:
+    """1:1: compare one frame only with this user's enrolled face. Raises 409 not_enrolled, 422 for a bad frame."""
+    model = load_model()
+    vector = frame_vector(encoded, model)
+    with engine.connect() as conn:
+        row = conn.execute(text(
+            "select embedding from core.biometric_templates "
+            "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m"),
+            {"u": user_id, "m": infer.MODEL_NAME}).first()
+    if row is None:
+        raise HTTPException(409, "not_enrolled")
+    similarity = infer.score(vector, np.asarray(row.embedding, dtype=np.float32))
+    return similarity >= face_verify_threshold(), similarity
 
 
 @router.post("/enroll")
-def enroll_face(body: EnrollBody, request: Request):
+def enroll_face(body: FaceEnrollBody, request: Request):
     user_id = current_user_id(request)
     rate_limit("face-enroll:" + user_id, 10)
-    crops = [decode_crop(s) for s in body.samples]
-    good = [c for c in crops if infer.quality(c)[0]]
-    # Enrollment is the reference for every later payment: a single dark or blurry frame rejects it.
-    if len(good) < 3 or len(good) < len(crops):
-        raise HTTPException(422, "poor_quality")
     model = load_model()
-    embeddings = infer.embed(np.stack(good), model)
-    similarity = embeddings @ embeddings.T
+    # Enrollment is the reference for every later payment: one unusable frame rejects the whole attempt.
+    vectors = np.stack([frame_vector(s, model) for s in body.samples])
+    similarity = vectors @ vectors.T
     if float(similarity.min()) < infer.ENROLL_CONSISTENCY:
         raise HTTPException(422, "inconsistent_samples")
-    template = embeddings.mean(axis=0)
-    template /= np.linalg.norm(template)
+    enrolled = vectors.mean(axis=0)
+    enrolled /= np.linalg.norm(enrolled)
     with engine.begin() as conn:
         services = [r[0] for r in conn.execute(text(
             "select service_id from core.biometric_consents "
@@ -66,78 +103,46 @@ def enroll_face(body: EnrollBody, request: Request):
         conn.execute(text(
             "insert into core.biometric_templates (user_id, modality, model_name, model_version, embedding, quality) "
             "values (:u, 'face', :n, :v, cast(:e as real[]), :q)"),
-            {"u": user_id, "n": infer.MODEL_NAME, "v": model.version, "e": template.astype(float).tolist(),
+            {"u": user_id, "n": infer.MODEL_NAME, "v": model.version, "e": enrolled.astype(float).tolist(),
              "q": float(similarity.min())})
         for service in services:
             conn.execute(text("insert into core.user_services (user_id, service_id) values (:u, :s) "
                               "on conflict do nothing"), {"u": user_id, "s": service})
-        event(conn, user_id, "face_enroll", "success", {"samples": len(good), "model_version": model.version})
-    return {"enrolled": True, "services": sorted(services), "samples_used": len(good),
-            "model_version": model.version}
+        event(conn, user_id, "face_enroll", "success", {"samples": len(vectors), "model_version": model.version})
+    return {"enrolled": True, "services": sorted(services), "samples_used": len(vectors), "model_version": model.version}
 
 
 @router.post("/verify")
-def verify_face(body: VerifyBody, request: Request):
+def verify_face(body: FaceVerifyBody, request: Request):
     user_id = current_user_id(request)
     rate_limit("face-verify:" + user_id, 10)
-    crop = decode_crop(body.sample)
-    if not infer.quality(crop)[0]:
-        raise HTTPException(422, "poor_quality")
-    model = load_model()
-    with engine.connect() as conn:
-        row = conn.execute(text(
-            "select embedding from core.biometric_templates "
-            "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m"),
-            {"u": user_id, "m": infer.MODEL_NAME}).first()
-    if row is None:
-        raise HTTPException(409, "not_enrolled")
-    similarity = infer.score(infer.embed(crop[None], model)[0], np.asarray(row.embedding, dtype=np.float32))
-    matched = similarity >= infer.VERIFY_THRESHOLD
+    matched, similarity = verify_user_face(user_id, body.sample)
     with engine.begin() as conn:
         event(conn, user_id, "face_verify", "success" if matched else "failure", {"score": similarity})
-    return {"matched": bool(matched), "score": round(similarity, 4), "threshold": infer.VERIFY_THRESHOLD,
-            "decision_model": "arcface-mbf", "model_version": model.version, "demo": True, "note": NOTE}
+    return {"matched": bool(matched), "score": round(similarity, 4), "threshold": face_verify_threshold(),
+            "decision_model": infer.MODEL_NAME, "demo": True, "note": NOTE}
 
 
 @router.post("/identify")
-def identify_face(body: IdentifyBody, request: Request):
-    """1:N search over users who joined `service` and consented to face for it. Same terminal-key rule as palm."""
+def identify_face(body: FaceIdentifyBody, request: Request):
+    """1:N search over users who joined `service` and consented to face for it (B1ID classroom terminal)."""
     if settings.terminal_key and request.headers.get("x-terminal-key") != settings.terminal_key:
         raise HTTPException(401, "terminal_key_required")
     rate_limit("face-identify:" + client_ip(request), 30)
-    crops = [decode_crop(s) for s in body.samples]
-    # Every frame must be usable: one bad frame in dim light is a reason to retry, never to guess.
-    if not all(infer.quality(c)[0] for c in crops):
-        raise HTTPException(422, "poor_quality")
     model = load_model()
-    frames = infer.embed(np.stack(crops), model)
-    if len(frames) > 1 and float((frames @ frames.T).min()) < infer.PROBE_CONSISTENCY:
-        raise HTTPException(422, "poor_quality")
+    frames = np.stack([frame_vector(s, model) for s in body.samples])
+    if len(frames) > 1 and float((frames @ frames.T).min()) < infer.ENROLL_CONSISTENCY:
+        raise HTTPException(422, "inconsistent_samples")
     probe = frames.mean(axis=0)
     probe /= np.linalg.norm(probe)
     with engine.connect() as conn:
-        rows = conn.execute(text(
-            "select t.user_id, u.full_name, t.embedding from core.biometric_templates t "
-            "join core.users u on u.id = t.user_id and u.status <> 'suspended' "
-            "join core.user_services s on s.user_id = t.user_id and s.service_id = :svc and s.status = 'active' "
-            "where t.modality = 'face' and t.state = 'active' and t.model_name = :m "
-            "and exists (select 1 from core.biometric_consents c where c.user_id = t.user_id "
-            "and c.service_id = :svc and c.modality = 'face' and c.status = 'granted')"
-            + (" and t.user_id = any(cast(:ids as uuid[]))" if body.candidates is not None else "")),
-            {"svc": body.service, "m": infer.MODEL_NAME,
-             **({"ids": [str(c) for c in body.candidates]} if body.candidates is not None else {})}).all()
-    scored = sorted(((infer.score(probe, np.asarray(r.embedding, dtype=np.float32)), r) for r in rows),
-                    key=lambda pair: pair[0], reverse=True)
+        rows = eligible_gallery(conn, "face", infer.MODEL_NAME, body.service, body.candidates)
+    scored = rank(probe, rows)
     best = scored[0] if scored else None
     runner_up = scored[1][0] if len(scored) > 1 else -1.0
-    # Each individual frame must also pick the same best user, not just their average.
-    frames_agree = bool(best) and all(
-        float(np.dot(f, np.asarray(best[1].embedding, dtype=np.float32))) >= infer.WEBCAM_IDENTIFY_THRESHOLD - 0.05
-        for f in frames)
-    matched = bool(best and frames_agree and best[0] >= infer.WEBCAM_IDENTIFY_THRESHOLD
-                   and best[0] - runner_up >= infer.WEBCAM_IDENTIFY_MARGIN)
+    matched = bool(best and best[0] >= infer.IDENTIFY_THRESHOLD and best[0] - runner_up >= infer.IDENTIFY_MARGIN)
     result = {"matched": matched, "gallery_size": len(scored), "runner_up": round(runner_up, 4) if len(scored) > 1 else None,
-              "threshold": infer.WEBCAM_IDENTIFY_THRESHOLD, "margin": infer.WEBCAM_IDENTIFY_MARGIN, "decision_model": "arcface-mbf",
+              "threshold": infer.IDENTIFY_THRESHOLD, "margin": infer.IDENTIFY_MARGIN, "decision_model": infer.MODEL_NAME,
               "model_version": model.version, "demo": True, "note": NOTE}
     with engine.begin() as conn:
         if matched:
@@ -146,5 +151,5 @@ def identify_face(body: IdentifyBody, request: Request):
             return {**result, "user_id": user_id, "display_name": mask_name(best[1].full_name), "score": round(best[0], 4)}
         conn.execute(text("insert into core.security_events (event, outcome, detail) values "
                           "('face_identify', 'failure', cast(:d as jsonb))"),
-                     {"d": __import__("json").dumps({"best": best[0] if best else None, "gallery": len(scored)})})
+                     {"d": json.dumps({"best": best[0] if best else None, "gallery": len(scored)})})
     return {**result, "reason": "no_match", "score": round(best[0], 4) if best else None}

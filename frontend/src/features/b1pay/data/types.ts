@@ -1,32 +1,35 @@
 export type Modality = 'palm' | 'face'
-export type Mode = 'api' | 'demo'
 
-export type Intent = { intent_id: string; merchant: string; amount: number; expires_at: number }
-export type IdentifyResult =
-  | { matched: true; customer: string; score: number; identify_token: string; pin_required: boolean; simulated: boolean }
-  | { matched: false; reason: string; simulated: boolean }
+/** Server-side payment session (backend/app/pay.py). The browser only displays it: it never decides who paid. */
+export type PaySession = {
+  session_id: string
+  status: 'created' | 'palm_identified' | 'verified' | 'processing' | 'paid' | 'failed' | 'cancelled' | 'expired'
+  amount: number
+  currency: string
+  merchant: string
+  terminal_id: string
+  palm_ok: boolean
+  face_ok: boolean
+  customer: string | null // masked name, only after the palm step identified someone
+  expires_at: number // epoch seconds
+  failure_reason: string | null
+}
+
+export type StepResult =
+  | { matched: true; score: number; gallery_size?: number; session: PaySession }
+  | { matched: false; reason: string; score: number | null; gallery_size?: number; session: PaySession | null }
+
 export type PaymentResult =
-  | { status: 'paid'; transaction_id: string; amount: number; customer: string; balance_after: number; simulated: boolean }
+  | { status: 'paid'; transaction_id: string; amount: number; customer: string; balance_after: number; duplicate: boolean }
   | { status: 'failed'; reason: string }
-export type HistoryRow = { id: string; amount: number; modality: Modality | null; customer: string; created_at: number }
-export type Customer = { id: string; display_name: string; balance: number }
+
+export type HistoryRow = { id: string; amount: number; customer: string; created_at: number }
 
 export type WalletTx = {
   id: string; kind: 'payment' | 'topup'; amount: number; balance_after: number
-  terminal_id: string | null; modality: Modality | null; created_at: number
+  terminal_id: string | null; created_at: number
 }
-export type WalletView = { balance: number; pin_set: boolean; transactions: WalletTx[] }
-
-/** One interface, two implementations: the FastAPI backend, or the in-browser demo. */
-export interface PayClient {
-  mode: Mode
-  createIntent(amount: number): Promise<Intent>
-  identify(intentId: string, frame: Blob, modality: Modality, subject: string | null): Promise<IdentifyResult>
-  confirm(intentId: string, token: string, idempotencyKey: string, pin?: string): Promise<PaymentResult>
-  cancel(intentId: string): Promise<void>
-  terminalHistory(): Promise<HistoryRow[]>
-  customers(): Promise<Customer[]>
-}
+export type WalletView = { balance: number; currency: string; demo: boolean; transactions: WalletTx[] }
 
 export class ApiError extends Error {
   status: number
@@ -39,4 +42,3 @@ export class ApiError extends Error {
 }
 
 export const MERCHANT = 'Campus café'
-export const STEP_UP_THRESHOLD = 100_000 // ₮, GUESS: team has not agreed the limit

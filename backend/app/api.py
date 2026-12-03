@@ -1,4 +1,5 @@
 import base64
+import json
 import re
 from typing import Literal
 from uuid import UUID
@@ -9,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from bioone_ai.face import infer as face_infer
 from bioone_ai.palm import infer
 
 from .config import settings
@@ -19,7 +21,6 @@ from .security import (COOKIE, COOKIE_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, 
 
 router = APIRouter(prefix="/api")
 ROI_BYTES = 96 * 96
-MODEL_NAME_CNN, MODEL_NAME_HOG = "palm-siamese-cnn", "palm-hog-lr"
 Service = Literal["b1pay", "b1id"]
 
 
@@ -76,18 +77,10 @@ def decode_roi(encoded: str) -> np.ndarray:
     return np.frombuffer(raw, dtype=np.uint8).reshape(96, 96)
 
 
-def load_models():
-    try:
-        return infer.load_models()
-    except infer.PalmModelUnavailable:
-        # Fail closed: never fake a recognition result.
-        raise HTTPException(503, "palm_model_unavailable")
-
-
 def event(conn, user_id: str, name: str, outcome: str, detail: dict | None = None) -> None:
     conn.execute(text("insert into core.security_events (user_id, event, outcome, detail) "
                       "values (:u, :e, :o, cast(:d as jsonb))"),
-                 {"u": user_id, "e": name, "o": outcome, "d": __import__("json").dumps(detail or {})})
+                 {"u": user_id, "e": name, "o": outcome, "d": json.dumps(detail or {})})
 
 
 @router.post("/auth/register", status_code=201)
@@ -114,6 +107,8 @@ def register(body: RegisterBody, request: Request, response: Response):
                         "insert into core.biometric_consents (user_id, service_id, modality, consent_version, status) "
                         "values (:u, :s, 'face', :v, 'granted')"),
                         {"u": user_id, "s": service, "v": settings.consent_version})
+            if "b1pay" in services:
+                ensure_wallet(conn, user_id)
             event(conn, user_id, "register", "success", {"services": services})
     except IntegrityError:
         # One generic answer for email, phone or username clashes.
@@ -123,22 +118,45 @@ def register(body: RegisterBody, request: Request, response: Response):
     return {"user_id": user_id, "services": services, "contact_verified": False}
 
 
+def ensure_wallet(conn, user_id: str) -> None:
+    """Demo wallet with the configured fictional starting balance, created once when B1Pay is activated."""
+    created = conn.execute(text(
+        "insert into b1pay.wallets (user_id, balance) values (:u, :b) on conflict do nothing returning user_id"),
+        {"u": user_id, "b": settings.demo_starting_balance}).first()
+    if created and settings.demo_starting_balance:
+        conn.execute(text("insert into b1pay.transactions (user_id, kind, amount, balance_after, idempotency_key) "
+                          "values (:u, 'topup', :a, :a, 'welcome')"), {"u": user_id, "a": settings.demo_starting_balance})
+
+
+def palm_verify_threshold() -> float:
+    return settings.palm_verify_threshold if settings.palm_verify_threshold is not None else infer.VERIFY_THRESHOLD
+
+
+def palm_identify_threshold() -> float:
+    return settings.palm_identify_threshold if settings.palm_identify_threshold is not None else infer.IDENTIFY_THRESHOLD
+
+
+def usable_rois(samples: list[str]) -> tuple[list[np.ndarray], str | None]:
+    """Decode samples and keep those that pass the quality gate. Second value is the first failure reason, if any."""
+    rois = [decode_roi(s) for s in samples]
+    checked = [(r, infer.quality(r)) for r in rois]
+    good = [r for r, (ok, _) in checked if ok]
+    reason = next((why for _, (ok, why) in checked if not ok), None)
+    return good, reason
+
+
 @router.post("/biometric/palm/enroll")
 def enroll_palm(body: EnrollBody, request: Request):
     user_id = current_user_id(request)
     rate_limit("enroll:" + user_id, 10)
-    rois = [decode_roi(s) for s in body.samples]
-    good = [r for r in rois if infer.quality(r)[0]]
+    good, _ = usable_rois(body.samples)
     if len(good) < 3:
         raise HTTPException(422, "poor_quality")
-    models = load_models()
-    cnn, hogs = infer.embed(np.stack(good), models)
-    similarity = cnn @ cnn.T
-    if float(similarity.min()) < 0.5:
+    vectors = infer.embed(np.stack(good))
+    similarity = vectors @ vectors.T
+    if float(similarity.min()) < infer.ENROLL_CONSISTENCY:
         raise HTTPException(422, "inconsistent_samples")
-    cnn_template = cnn.mean(axis=0)
-    cnn_template /= np.linalg.norm(cnn_template)
-    hog_template = hogs.mean(axis=0)
+    enrolled = infer.template(vectors)
     with engine.begin() as conn:
         services = [r[0] for r in conn.execute(text(
             "select service_id from core.biometric_consents "
@@ -147,46 +165,43 @@ def enroll_palm(body: EnrollBody, request: Request):
             raise HTTPException(403, "palm_consent_required")
         conn.execute(text("update core.biometric_templates set state = 'revoked' "
                           "where user_id = :u and modality = 'palm' and state = 'active'"), {"u": user_id})
-        for name, vector in ((MODEL_NAME_CNN, cnn_template), (MODEL_NAME_HOG, hog_template)):
-            conn.execute(text(
-                "insert into core.biometric_templates (user_id, modality, model_name, model_version, embedding, quality) "
-                "values (:u, 'palm', :n, :v, cast(:e as real[]), :q)"),
-                {"u": user_id, "n": name, "v": models.version, "e": vector.astype(float).tolist(),
-                 "q": float(similarity.min())})
+        conn.execute(text(
+            "insert into core.biometric_templates (user_id, modality, model_name, model_version, embedding, quality) "
+            "values (:u, 'palm', :n, :v, cast(:e as real[]), :q)"),
+            {"u": user_id, "n": infer.MODEL_NAME, "v": infer.MODEL_VERSION, "e": enrolled.astype(float).tolist(),
+             "q": float(similarity.min())})
         for service in services:
             conn.execute(text("insert into core.user_services (user_id, service_id) values (:u, :s) "
                               "on conflict do nothing"), {"u": user_id, "s": service})
-        event(conn, user_id, "palm_enroll", "success", {"samples": len(good), "model_version": models.version})
+        if "b1pay" in services:
+            ensure_wallet(conn, user_id)
+        event(conn, user_id, "palm_enroll", "success", {"samples": len(good), "model_version": infer.MODEL_VERSION})
     return {"enrolled": True, "services": sorted(services), "samples_used": len(good),
-            "model_version": models.version}
+            "model_version": infer.MODEL_VERSION}
 
 
 @router.post("/biometric/palm/verify")
 def verify_palm(body: VerifyBody, request: Request):
+    """1:1 verification against the enrolled palm of the signed-in (enrollment-cookie) user."""
     user_id = current_user_id(request)
     rate_limit("verify:" + user_id, 10)
     roi = decode_roi(body.sample)
-    if not infer.quality(roi)[0]:
-        raise HTTPException(422, "poor_quality")
-    models = load_models()
+    ok, why = infer.quality(roi)
+    if not ok:
+        raise HTTPException(422, f"poor_quality")
     with engine.connect() as conn:
-        rows = conn.execute(text(
-            "select model_name, embedding from core.biometric_templates "
-            "where user_id = :u and modality = 'palm' and state = 'active'"), {"u": user_id}).all()
-    templates = {name: np.asarray(vector, dtype=np.float32) for name, vector in rows}
-    if MODEL_NAME_CNN not in templates or MODEL_NAME_HOG not in templates:
+        row = conn.execute(text(
+            "select embedding from core.biometric_templates "
+            "where user_id = :u and modality = 'palm' and state = 'active' and model_name = :m"),
+            {"u": user_id, "m": infer.MODEL_NAME}).first()
+    if row is None:
         raise HTTPException(409, "not_enrolled")
-    cnn, hogs = infer.embed(roi[None], models)
-    scores = {"hog": infer.hog_score(hogs[0], templates[MODEL_NAME_HOG], models),
-              "cnn": infer.cnn_score(cnn[0], templates[MODEL_NAME_CNN])}
-    # HOG + logistic regression is the decision model: it was clearly the better of the two on Tongji.
-    matched = scores["hog"] >= models.hog_threshold
+    similarity = infer.score(infer.embed(roi[None])[0], np.asarray(row.embedding, dtype=np.float32))
+    matched = similarity >= palm_verify_threshold()
     with engine.begin() as conn:
-        event(conn, user_id, "palm_verify", "success" if matched else "failure", {"scores": scores})
-    return {"matched": bool(matched), "scores": scores,
-            "thresholds": {"hog": models.hog_threshold, "cnn": models.cnn_threshold},
-            "decision_model": "hog-lr", "model_version": models.version,
-            "demo": True,
+        event(conn, user_id, "palm_verify", "success" if matched else "failure", {"score": similarity})
+    return {"matched": bool(matched), "score": round(similarity, 4), "threshold": palm_verify_threshold(),
+            "decision_model": infer.MODEL_NAME, "model_version": infer.MODEL_VERSION, "demo": True,
             "note": "Thresholds were calibrated on Tongji ROI images, not webcam captures."}
 
 
@@ -212,9 +227,11 @@ def account_summary(conn, user_id: str) -> dict:
         "select service_id from core.user_services where user_id = :u and status = 'active' order by service_id"),
         {"u": user_id})]
     palm = conn.execute(text("select exists (select 1 from core.biometric_templates "
-                             "where user_id = :u and modality = 'palm' and state = 'active')"), {"u": user_id}).scalar_one()
+                             "where user_id = :u and modality = 'palm' and state = 'active' and model_name = :m)"),
+                        {"u": user_id, "m": infer.MODEL_NAME}).scalar_one()
     face = conn.execute(text("select exists (select 1 from core.biometric_templates "
-                             "where user_id = :u and modality = 'face' and state = 'active')"), {"u": user_id}).scalar_one()
+                             "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m)"),
+                        {"u": user_id, "m": face_infer.MODEL_NAME}).scalar_one()
     return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username,
             "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face)}
 
@@ -277,10 +294,7 @@ def logout(request: Request, response: Response):
     return {"ok": True}
 
 
-# --- 1:N palm identification for the B1Pay demo POS ---------------------------------------
-
-IDENTIFY_MARGIN = 0.05  # GUESS: best score must beat the runner-up by this much, to avoid look-alike matches
-
+# --- 1:N palm identification for the B1Pay POS and the B1ID classroom terminal -------------------
 
 class IdentifyBody(BaseModel):
     samples: list[str] = Field(min_length=1, max_length=3)
@@ -297,50 +311,69 @@ def mask_name(full_name: str) -> str:
     return f"{full_name.strip()[:3]}***"
 
 
+def eligible_gallery(conn, modality: str, model_name: str, service: str, candidates=None) -> list:
+    """Active templates of users who joined `service`, are not suspended and consented to `modality` for it."""
+    return conn.execute(text(
+        "select t.user_id, u.full_name, t.embedding from core.biometric_templates t "
+        "join core.users u on u.id = t.user_id and u.status <> 'suspended' "
+        "join core.user_services s on s.user_id = t.user_id and s.service_id = :svc and s.status = 'active' "
+        "where t.modality = :mod and t.state = 'active' and t.model_name = :m "
+        "and exists (select 1 from core.biometric_consents c where c.user_id = t.user_id "
+        "and c.service_id = :svc and c.modality = :mod and c.status = 'granted')"
+        + (" and t.user_id = any(cast(:ids as uuid[]))" if candidates is not None else "")),
+        {"svc": service, "mod": modality, "m": model_name,
+         **({"ids": [str(c) for c in candidates]} if candidates is not None else {})}).all()
+
+
+def rank(probe: np.ndarray, rows: list) -> list[tuple[float, object]]:
+    """Vectorised cosine search: one matrix-vector product over the whole eligible gallery, best first."""
+    if not rows:
+        return []
+    gallery = np.asarray([r.embedding for r in rows], dtype=np.float32)
+    scores = gallery @ probe
+    order = np.argsort(-scores)
+    return [(float(scores[i]), rows[i]) for i in order]
+
+
+def palm_search(samples: list[str], service: str, candidates=None) -> dict:
+    """Quality gate, then 1:N identification. Returns a result dict; raises HTTPException only for bad input."""
+    good, reason = usable_rois(samples)
+    if not good:
+        raise HTTPException(422, "poor_quality")
+    probe = infer.template(infer.embed(np.stack(good)))
+    with engine.connect() as conn:
+        rows = eligible_gallery(conn, "palm", infer.MODEL_NAME, service, candidates)
+    scored = rank(probe, rows)
+    best = scored[0] if scored else None
+    runner_up = scored[1][0] if len(scored) > 1 else 0.0
+    threshold = palm_identify_threshold()
+    matched = bool(best and best[0] >= threshold and best[0] - runner_up >= infer.IDENTIFY_MARGIN)
+    return {"matched": matched, "best": best, "gallery_size": len(scored), "runner_up": runner_up,
+            "threshold": threshold, "margin": infer.IDENTIFY_MARGIN}
+
+
 @router.post("/biometric/palm/identify")
 def identify_palm(body: IdentifyBody, request: Request):
     """Searches every active palm template of users who joined `service` and consented to palm for it.
 
-    No login: the POS terminal calls this. Set TERMINAL_KEY to require an X-Terminal-Key header.
-    Returns a masked name and the user id; the demo POS uses the id to debit the demo wallet.
+    No login: a terminal calls this. Set TERMINAL_KEY to require an X-Terminal-Key header.
+    B1Pay payments do NOT use this endpoint: they go through /api/payments/*, which keeps the result on the server.
     """
     if settings.terminal_key and request.headers.get("x-terminal-key") != settings.terminal_key:
         raise HTTPException(401, "terminal_key_required")
     rate_limit("identify:" + client_ip(request), 30)
-    rois = [decode_roi(s) for s in body.samples]
-    good = [r for r in rois if infer.quality(r)[0]]
-    if not good:
-        raise HTTPException(422, "poor_quality")
-    models = load_models()
-    _, hogs = infer.embed(np.stack(good), models)
-    probe = hogs.mean(axis=0)
-    with engine.connect() as conn:
-        rows = conn.execute(text(
-            "select t.user_id, u.full_name, t.embedding from core.biometric_templates t "
-            "join core.users u on u.id = t.user_id and u.status <> 'suspended' "
-            "join core.user_services s on s.user_id = t.user_id and s.service_id = :svc and s.status = 'active' "
-            "where t.modality = 'palm' and t.state = 'active' and t.model_name = :m "
-            "and exists (select 1 from core.biometric_consents c where c.user_id = t.user_id "
-            "and c.service_id = :svc and c.modality = 'palm' and c.status = 'granted')"
-            + (" and t.user_id = any(cast(:ids as uuid[]))" if body.candidates is not None else "")),
-            {"svc": body.service, "m": MODEL_NAME_HOG,
-             **({"ids": [str(c) for c in body.candidates]} if body.candidates is not None else {})}).all()
-    scored = sorted(((infer.hog_score(probe, np.asarray(r.embedding, dtype=np.float32), models), r) for r in rows),
-                    key=lambda pair: pair[0], reverse=True)
-    best = scored[0] if scored else None
-    runner_up = scored[1][0] if len(scored) > 1 else 0.0
-    matched = bool(best and best[0] >= models.hog_threshold and best[0] - runner_up >= IDENTIFY_MARGIN)
-    result = {"matched": matched, "gallery_size": len(scored), "runner_up": round(runner_up, 4),
-              "threshold": models.hog_threshold, "margin": IDENTIFY_MARGIN, "decision_model": "hog-lr",
-              "model_version": models.version, "demo": True,
+    found = palm_search(body.samples, body.service, body.candidates)
+    best = found["best"]
+    result = {"matched": found["matched"], "gallery_size": found["gallery_size"],
+              "runner_up": round(found["runner_up"], 4), "threshold": found["threshold"], "margin": found["margin"],
+              "decision_model": infer.MODEL_NAME, "model_version": infer.MODEL_VERSION, "demo": True,
               "note": "Thresholds were calibrated on Tongji ROI images, not webcam captures."}
     with engine.begin() as conn:
-        if matched:
+        if found["matched"]:
             user_id = str(best[1].user_id)
-            event(conn, user_id, "palm_identify", "success", {"score": best[0], "gallery": len(scored)})
+            event(conn, user_id, "palm_identify", "success", {"score": best[0], "gallery": found["gallery_size"]})
             return {**result, "user_id": user_id, "display_name": mask_name(best[1].full_name), "score": round(best[0], 4)}
         conn.execute(text("insert into core.security_events (event, outcome, detail) values "
                           "('palm_identify', 'failure', cast(:d as jsonb))"),
-                     {"d": __import__("json").dumps({"best": best[0] if best else None, "gallery": len(scored)})})
+                     {"d": json.dumps({"best": best[0] if best else None, "gallery": found["gallery_size"]})})
     return {**result, "reason": "no_match", "score": round(best[0], 4) if best else None}
-

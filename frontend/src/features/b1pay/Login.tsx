@@ -5,7 +5,7 @@ import { DEMO_PASSWORD, signIn, useDemoAccounts, useSession } from './data/accou
 import { registrationLink } from '../account/registration'
 import { useB1payLanguage } from './i18n'
 import { ModeBadge } from './ModeBadge'
-import { usePayClient } from './data/client'
+import { useBackendMode } from './data/mode'
 import '../../shared/product-pages.css'
 import './b1pay.css'
 
@@ -15,7 +15,7 @@ export function Login() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const accounts = useDemoAccounts().filter(a => a.services.includes('b1pay')).slice(0, 3)
-  const client = usePayClient()
+  const mode = useBackendMode()
   const [email, setEmail] = useState(params.get('email') ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -30,7 +30,7 @@ export function Login() {
         <section className="b1pay-card b1pay-login" aria-labelledby="login-title">
           <div className="b1pay-login-head">
             <h1 id="login-title">{t('Sign in to B1Pay')}</h1>
-            <ModeBadge mode={client?.mode} />
+            <ModeBadge mode={mode} />
           </div>
           <p className="b1pay-muted">{t('Use your BioOne email and password. Biometrics are for paying at the counter, not for signing in.')}</p>
           <form onSubmit={async e => {

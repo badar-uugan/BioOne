@@ -1,0 +1,16 @@
+{
+  "images": 12000,
+  "palm_identities": 600,
+  "persons_assumed": 300,
+  "sessions": {
+    "session1": 6000,
+    "session2": 6000
+  },
+  "images_per_palm_per_session": 10,
+  "palms_with_wrong_counts": {},
+  "exact_duplicate_groups": 0,
+  "duplicate_groups_across_palms": 0,
+  "problems": [],
+  "hand_side_known": false,
+  "note": "hand_side is unknown in the ROI archive; person = (palm_id - 1) // 2 + 1 is an assumption."
+}

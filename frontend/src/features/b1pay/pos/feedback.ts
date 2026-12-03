@@ -27,7 +27,6 @@ export const feedback = {
   prompt: (line: VoiceLine, language: Lang) => say(line, language),
   scan: () => tone([880], 0.08),
   matched: () => tone([660, 990], 0.09),
-  pin: (language: Lang) => { tone([740], 0.1); say('pin_required', language) },
   success: (language: Lang) => {
     tone([523, 659, 784, 1047])
     say('success', language)

@@ -6,9 +6,9 @@ import { useB1payLanguage } from './i18n'
 import './b1pay.css'
 
 const benefits = [
-  { icon: Zap, title: 'Pay in about two seconds', text: 'No card, phone or cash. Show your palm or face and confirm the amount.' },
-  { icon: Hand, title: 'Palm or face, your choice', text: 'Use whichever is easier at the counter. Both work with one account.' },
-  { icon: ShieldCheck, title: 'You stay in control', text: 'A match never pays by itself. You confirm every amount, and large payments need your PIN.' },
+  { icon: Zap, title: 'Pay without a card', text: 'No card, phone or cash. Show your palm, then your face, and confirm the amount.' },
+  { icon: Hand, title: 'Palm and face', text: 'Your palm finds your account and your face confirms it is you. Both are checked on the server.' },
+  { icon: ShieldCheck, title: 'You stay in control', text: 'A match never pays by itself. Palm and face must both pass and you confirm every amount.' },
   { icon: CreditCard, title: 'Every payment in your history', text: 'Sign in to see your balance and every transaction, like online banking.' },
 ]
 
@@ -33,9 +33,9 @@ export function Overview() {
                 <Link className="b1pay-outline" to={registrationLink('/b1pay')}>{t('Create an account')}</Link>
               </>}
         </div>
-        <Link className="b1pay-pos-link" to="/demo-pos"><ScanLine size={18} aria-hidden="true" /><span><strong>{t('Try the demo POS')}</strong><small>{t('Enter an amount, scan a palm and watch the payment land in the customer history.')}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="b1pay-pos-link" to="/demo-pos"><ScanLine size={18} aria-hidden="true" /><span><strong>{t('Try the demo POS')}</strong><small>{t('Enter an amount, show a palm and a face, and watch the payment land in the customer history.')}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
-      <p className="panel-foot">{t('Fictional customers and money. Recognition is simulated.')}</p>
+      <p className="panel-foot">{t('Demo wallet with fictional money. Recognition is real but has no liveness check: not for real payments.')}</p>
     </section>
   )
 }

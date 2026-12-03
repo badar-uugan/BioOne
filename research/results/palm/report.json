@@ -1,0 +1,318 @@
+{
+  "HOG + cosine (mean template)": {
+    "method": "HOG + cosine (mean template)",
+    "calibration": {
+      "genuine_pairs": 5000,
+      "impostor_pairs": 2495000,
+      "gallery_palms": 500,
+      "thresholds": {
+        "verify": 0.7982981204986572,
+        "identify": 0.823967456817627
+      },
+      "far": 0.001,
+      "far_ci95": [
+        0.0009615411896219964,
+        0.001039995448012013
+      ],
+      "frr": 0.0828,
+      "frr_ci95": [
+        0.0754778359842509,
+        0.09076275804254644
+      ],
+      "tar": 0.9172,
+      "eer": 0.03028116232464928,
+      "eer_threshold": 0.7682909965515137,
+      "rank1_accuracy": 0.9518,
+      "fnir": 0.1774,
+      "fpir": 0.001,
+      "unknown_probes": 5000
+    },
+    "final": {
+      "genuine_pairs": 1000,
+      "impostor_pairs": 99000,
+      "gallery_palms": 100,
+      "thresholds": {
+        "verify": 0.7982981204986572,
+        "identify": 0.823967456817627
+      },
+      "far": 0.0005555555555555556,
+      "far_ci95": [
+        0.0004268793278315167,
+        0.0007229912040610559
+      ],
+      "frr": 0.127,
+      "frr_ci95": [
+        0.10777968175436589,
+        0.14907518459108146
+      ],
+      "tar": 0.873,
+      "eer": 0.0432878787878788,
+      "eer_threshold": 0.7625976204872131,
+      "rank1_accuracy": 0.931,
+      "fnir": 0.237,
+      "fpir": 0.0,
+      "unknown_probes": 1000,
+      "eer_final_posthoc": 0.0432878787878788
+    }
+  },
+  "HOG + cosine (max of 10 vectors)": {
+    "method": "HOG + cosine (max of 10 vectors)",
+    "calibration": {
+      "genuine_pairs": 5000,
+      "impostor_pairs": 2495000,
+      "gallery_palms": 500,
+      "thresholds": {
+        "verify": 0.7659379839897156,
+        "identify": 0.7915418148040771
+      },
+      "far": 0.001,
+      "far_ci95": [
+        0.0009615411896219964,
+        0.001039995448012013
+      ],
+      "frr": 0.0348,
+      "frr_ci95": [
+        0.03006648880812209,
+        0.04024780731188299
+      ],
+      "tar": 0.9652000000000001,
+      "eer": 0.016362324649298612,
+      "eer_threshold": 0.745154857635498,
+      "rank1_accuracy": 0.9796,
+      "fnir": 0.0912,
+      "fpir": 0.001,
+      "unknown_probes": 5000
+    },
+    "final": {
+      "genuine_pairs": 1000,
+      "impostor_pairs": 99000,
+      "gallery_palms": 100,
+      "thresholds": {
+        "verify": 0.7659379839897156,
+        "identify": 0.7915418148040771
+      },
+      "far": 0.000505050505050505,
+      "far_ci95": [
+        0.00038314172505417695,
+        0.0006657226252762452
+      ],
+      "frr": 0.074,
+      "frr_ci95": [
+        0.05935475135620055,
+        0.09190576623940419
+      ],
+      "tar": 0.926,
+      "eer": 0.032020202020202046,
+      "eer_threshold": 0.7364786267280579,
+      "rank1_accuracy": 0.968,
+      "fnir": 0.132,
+      "fpir": 0.0,
+      "unknown_probes": 1000,
+      "eer_final_posthoc": 0.032020202020202046
+    }
+  },
+  "HOG + pairwise LR": {
+    "method": "HOG + pairwise LR",
+    "calibration": {
+      "genuine_pairs": 5000,
+      "impostor_pairs": 2495000,
+      "gallery_palms": 500,
+      "thresholds": {
+        "verify": 3.522453546524048,
+        "identify": 6.709621906280518
+      },
+      "far": 0.001,
+      "far_ci95": [
+        0.0009615411896219964,
+        0.001039995448012013
+      ],
+      "frr": 0.0636,
+      "frr_ci95": [
+        0.05716492302136061,
+        0.07070515184271985
+      ],
+      "tar": 0.9364,
+      "eer": 0.022294789579158314,
+      "eer_threshold": 0.8127975463867188,
+      "rank1_accuracy": 0.9588,
+      "fnir": 0.1742,
+      "fpir": 0.001,
+      "unknown_probes": 5000
+    },
+    "final": {
+      "genuine_pairs": 1000,
+      "impostor_pairs": 99000,
+      "gallery_palms": 100,
+      "thresholds": {
+        "verify": 3.522453546524048,
+        "identify": 6.709621906280518
+      },
+      "far": 0.0010606060606060607,
+      "far_ci95": [
+        0.0008762865992711761,
+        0.001283645748242903
+      ],
+      "frr": 0.1,
+      "frr_ci95": [
+        0.08290915646323203,
+        0.12015236240588041
+      ],
+      "tar": 0.9,
+      "eer": 0.03826767676767677,
+      "eer_threshold": 0.2772693634033203,
+      "rank1_accuracy": 0.948,
+      "fnir": 0.223,
+      "fpir": 0.0,
+      "unknown_probes": 1000,
+      "eer_final_posthoc": 0.03826767676767677
+    },
+    "C": 100.0,
+    "training_seconds": 0.15588108399970224
+  },
+  "LR 600-class closed-set": {
+    "train_palms": 600,
+    "train_images": 6000,
+    "test_images": 6000,
+    "C": 0.1,
+    "accuracy": 0.9658333333333333,
+    "precision_macro": 0.9684748579307403,
+    "recall_macro": 0.9658333333333333,
+    "f1_macro": 0.9599270160551008,
+    "training_seconds": 0.6630437079948024,
+    "predict_ms_per_image_batch": 0.00645657649996186,
+    "iterations": 5
+  },
+  "LR open-set (unknown rejection, needs retraining)": {
+    "calibration_known_palms": 250,
+    "calibration_unknown_palms": 250,
+    "final_known_palms": 50,
+    "final_unknown_palms": 50,
+    "C": 0.1,
+    "probability_threshold_far_0.1pct": 0.23957927525043488,
+    "retrain_seconds_when_new_users_join": 0.8205855830019573,
+    "initial_training_seconds": 1.284802750000381,
+    "final_rank1_accuracy": 0.92,
+    "final_fnir": 0.182,
+    "final_fpir": 0.002,
+    "final_unknown_probes": 500,
+    "note": "Threshold is on max softmax probability, calibrated on a different set of palms than the final test."
+  },
+  "image_quality": {
+    "images_checked": 3000,
+    "quality_gate_pass_rate": 0.9986666666666667,
+    "sharpness_laplacian_var": {
+      "p0": 5.695415019989014,
+      "p1": 8.99091893196106,
+      "p5": 11.897503185272218,
+      "p50": 24.15876007080078,
+      "p95": 48.113292121887184,
+      "p99": 63.36077514648434,
+      "p100": 94.69939422607422
+    },
+    "brightness_mean": {
+      "p0": 67.32313368055556,
+      "p1": 79.14023763020835,
+      "p5": 93.85163302951389,
+      "p50": 131.1259765625,
+      "p95": 173.9374077690972,
+      "p99": 190.82086480034724,
+      "p100": 221.18055555555554
+    },
+    "contrast_std": {
+      "p0": 6.123289784022579,
+      "p1": 9.068011134399987,
+      "p5": 10.584880680955443,
+      "p50": 17.28962107600062,
+      "p95": 26.325396321652065,
+      "p99": 29.927369650632148,
+      "p100": 39.159544626694526
+    },
+    "note": "Tongji ROIs come from a dedicated capture device; webcam ROIs will be blurrier and less uniform."
+  },
+  "latency": {
+    "hog_extraction": {
+      "n": 60,
+      "mean_ms": 0.3591437331730655,
+      "median_ms": 0.34897899968200363,
+      "p95_ms": 0.40668154979357496
+    },
+    "cosine_1toN_search_by_gallery_size": {
+      "50": {
+        "n": 200,
+        "mean_ms": 0.0030839154351269826,
+        "median_ms": 0.003125001967418939,
+        "p95_ms": 0.0032541527616558583
+      },
+      "100": {
+        "n": 200,
+        "mean_ms": 0.005012535184505396,
+        "median_ms": 0.004959001671522856,
+        "p95_ms": 0.005125002644490451
+      },
+      "300": {
+        "n": 200,
+        "mean_ms": 0.013534995341615286,
+        "median_ms": 0.012875003449153155,
+        "p95_ms": 0.015258299754350443
+      },
+      "600": {
+        "n": 200,
+        "mean_ms": 0.028017894946970046,
+        "median_ms": 0.027417001547291875,
+        "p95_ms": 0.02845799499482382
+      },
+      "1000": {
+        "n": 200,
+        "mean_ms": 0.14618575976783177,
+        "median_ms": 0.14118699982645921,
+        "p95_ms": 0.17073575072572564
+      },
+      "3000": {
+        "n": 200,
+        "mean_ms": 0.8576491801431985,
+        "median_ms": 0.8389585018448997,
+        "p95_ms": 0.9415086551598506
+      },
+      "6000": {
+        "n": 200,
+        "mean_ms": 1.7511700551040121,
+        "median_ms": 1.7090419969463255,
+        "p95_ms": 1.9375607513211435
+      }
+    },
+    "pairwise_lr_1toN_search_600": {
+      "n": 20,
+      "mean_ms": 0.7312165504117729,
+      "median_ms": 0.7265624954015948,
+      "p95_ms": 0.8148913497279864
+    },
+    "note": "Search timings use random unit vectors of the real HOG dimension: they measure compute, not accuracy. CPU of the machine that ran this script; excludes image upload, detection and database access."
+  },
+  "dataset": {
+    "images": 12000,
+    "palm_identities": 600,
+    "persons_assumed": 300,
+    "sessions": {
+      "session1": 6000,
+      "session2": 6000
+    },
+    "images_per_palm_per_session": 10,
+    "palms_with_wrong_counts": {},
+    "exact_duplicate_groups": 0,
+    "duplicate_groups_across_palms": 0,
+    "hand_side_known": false,
+    "note": "hand_side is unknown in the ROI archive; person = (palm_id - 1) // 2 + 1 is an assumption.",
+    "leakage_check": {
+      "calibration_palms": 500,
+      "final_palms": 100,
+      "gallery_images": 6000,
+      "probe_images": 6000,
+      "overlap": 0
+    },
+    "calibration_palms": 500,
+    "final_palms": 100,
+    "target_far": 0.001,
+    "seed": 42,
+    "roi_size": 96
+  }
+}

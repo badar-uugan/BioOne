@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowDownLeft, ArrowUpRight, Hand, KeyRound, ListOrdered, LogOut, Plus, ScanFace, ScanLine, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ListOrdered, LogOut, Plus, ScanFace, ScanLine, Wallet as WalletIcon } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { signOut, useSession, type Session } from './data/accounts'
 import { useWallet } from './data/wallet'
-import { STEP_UP_THRESHOLD, type WalletTx } from './data/types'
+import type { WalletTx } from './data/types'
 import { money, useFormat } from './format'
 import { useB1payLanguage } from './i18n'
 import { ModeBadge } from './ModeBadge'
@@ -37,7 +37,7 @@ const accountNumber = (id: string) => {
 function Bank({ session }: { session: Session }) {
   const { t } = useB1payLanguage()
   const format = useFormat()
-  const { view, error, topUp, setPin } = useWallet(session)
+  const { view, error, topUp } = useWallet(session)
   const txs = view?.transactions ?? []
   const spent = txs.filter(tx => tx.kind === 'payment').reduce((sum, tx) => sum - tx.amount, 0)
   const topped = txs.filter(tx => tx.kind === 'topup').reduce((sum, tx) => sum + tx.amount, 0)
@@ -74,7 +74,6 @@ function Bank({ session }: { session: Session }) {
                 <TopUp topUp={topUp} />
               </div>
             </section>
-            <PinCard key={session.account.id} hasPin={Boolean(view?.pin_set)} save={setPin} />
           </div>
 
           <section className="b1pay-card" aria-labelledby="tx-title">
@@ -92,46 +91,19 @@ function Bank({ session }: { session: Session }) {
 
 function TxRow({ tx, when }: { tx: WalletTx; when: string }) {
   const { t } = useB1payLanguage()
-  const Icon = tx.kind === 'topup' ? ArrowDownLeft : tx.modality === 'face' ? ScanFace : Hand
+  const Icon = tx.kind === 'topup' ? ArrowDownLeft : ScanFace
   return (
     <li>
       <span className={`b1pay-tx-icon is-${tx.kind}`} aria-hidden="true"><Icon size={16} /></span>
       <span>
         <strong>{tx.kind === 'topup' ? t('Top-up') : t('Campus café')}</strong>
-        <small>{when}{tx.kind === 'payment' && tx.modality ? ` · ${t(tx.modality === 'face' ? 'Face' : 'Palm')}` : ''}</small>
+        <small>{when}{tx.kind === 'payment' ? ` · ${t('Palm + face')}` : ''}</small>
       </span>
       <span className="b1pay-tx-amounts">
         <span className={`b1pay-amount is-${tx.kind}`}>{tx.amount > 0 ? '+' : '−'}{money(Math.abs(tx.amount))}</span>
         <small>{money(tx.balance_after)}</small>
       </span>
     </li>
-  )
-}
-
-function PinCard({ hasPin, save }: { hasPin: boolean; save: (pin: string) => Promise<boolean | undefined> }) {
-  const { t } = useB1payLanguage()
-  const [pin, setPinValue] = useState('')
-  const [note, setNote] = useState('')
-  return (
-    <section className="b1pay-card" aria-labelledby="pin-title">
-      <h2 id="pin-title"><KeyRound size={20} aria-hidden="true" />{t('Payment PIN')}</h2>
-      <p className="b1pay-muted">
-        <span className={`b1pay-pill ${hasPin ? 'is-ok' : 'is-warn'}`}>{t(hasPin ? 'PIN set' : 'No PIN yet')}</span>{' '}
-        {t('Payments above {limit} need this PIN at the terminal.').replace('{limit}', money(STEP_UP_THRESHOLD))}
-      </p>
-      <form className="b1pay-pin-form" onSubmit={async e => {
-        e.preventDefault()
-        const ok = await save(pin).catch(() => false)
-        setNote(ok ? 'PIN saved.' : 'Use 4 to 6 digits.')
-        if (ok) setPinValue('')
-      }}>
-        <label className="sr-only" htmlFor="new-pin">{t('New PIN (4–6 digits)')}</label>
-        <input id="new-pin" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6}
-          placeholder={t('New PIN (4–6 digits)')} value={pin} onChange={e => { setPinValue(e.target.value.replace(/\D/g, '')); setNote('') }} />
-        <button className="b1pay-btn" type="submit">{t('Save PIN')}</button>
-      </form>
-      {note && <p className="b1pay-muted" role="status">{t(note)}</p>}
-    </section>
   )
 }
 

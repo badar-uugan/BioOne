@@ -1,78 +1,66 @@
-"""Palm inference for the backend: embeddings from 96x96 grayscale ROIs and pair scoring.
+"""Palm inference for the backend: HOG + cosine similarity on 96x96 grayscale ROIs. numpy only.
 
-Only needs numpy, torch (CPU), joblib and scikit-learn. Checkpoints are written by bioone_ai.palm.run.
+Pipeline: ROI (cropped in the browser) -> quality gate -> HOG -> L2 normalisation -> cosine -> threshold.
+Enrollment stores the L2-normalised mean of several HOG vectors. No model is trained when someone enrolls.
 Raw ROIs are processed in memory and are not stored by this module.
+
+Thresholds come from `python -m bioone_ai.palm.evaluate` (research/results/palm/report.json, method
+"HOG + cosine (mean template)", calibration split of 500 palms, target FAR/FPIR 0.1%). They were calibrated on
+Tongji ROI images from a dedicated device, NOT on webcam frames: re-calibrate on webcam captures before trusting them.
 """
-import hashlib
-from dataclasses import dataclass
-from functools import lru_cache
-
-import joblib
 import numpy as np
-import torch
 
-from ..paths import CHECKPOINTS
-from .data import IMAGE_SIZE
-from .models import PalmEncoder, hog
+from .hog import IMAGE_SIZE, hog_unit
 
-HOG_FILE = CHECKPOINTS / "palm_hog.joblib"
-CNN_FILE = CHECKPOINTS / "palm_siamese.pt"
+MODEL_NAME = "palm-hog-cosine"
+MODEL_VERSION = "hog96-v1"  # bump when HOG settings, ROI size or preprocessing change: templates become incompatible
+FEATURE_DIM = 4356
 
+VERIFY_THRESHOLD = 0.798    # 1:1 pairwise, FAR 0.1% on the calibration split
+IDENTIFY_THRESHOLD = 0.824  # 1:N, FPIR 0.1% on the calibration split (gallery of 500 palms)
+IDENTIFY_MARGIN = 0.02      # GUESS: best must beat the runner-up by this much; not calibrated
+ENROLL_CONSISTENCY = 0.68   # lowest cosine allowed between two enrollment samples (Tongji: 5th percentile 0.72, impostor mean 0.66)
 
-class PalmModelUnavailable(RuntimeError):
-    """Checkpoints are missing; callers must fail closed instead of simulating a match."""
-
-
-@dataclass(frozen=True)
-class PalmModels:
-    logistic: object
-    hog_threshold: float
-    encoder: PalmEncoder
-    cnn_threshold: float
-    version: str  # short hash of both checkpoints
+# Capture-quality gates (GUESS for webcam; Tongji statistics in report.json -> image_quality).
+MIN_STD = 8.0
+MIN_BRIGHTNESS, MAX_BRIGHTNESS = 20.0, 235.0
+MIN_SHARPNESS = 5.0  # variance of the Laplacian on the 96x96 ROI
 
 
-@lru_cache(maxsize=1)
-def load_models() -> PalmModels:
-    if not (HOG_FILE.is_file() and CNN_FILE.is_file()):
-        raise PalmModelUnavailable("Palm checkpoints not found. Run: python -m bioone_ai.palm.run")
-    hog_checkpoint = joblib.load(HOG_FILE)
-    cnn_checkpoint = torch.load(CNN_FILE, map_location="cpu", weights_only=True)
-    if hog_checkpoint["roi_size"] != IMAGE_SIZE or cnn_checkpoint["roi_size"] != IMAGE_SIZE:
-        raise PalmModelUnavailable("Palm checkpoints use a different ROI size.")
-    encoder = PalmEncoder()
-    encoder.load_state_dict(cnn_checkpoint["state_dict"])
-    encoder.eval()
-    digest = hashlib.sha256(HOG_FILE.read_bytes() + CNN_FILE.read_bytes()).hexdigest()[:12]
-    return PalmModels(hog_checkpoint["model"], float(hog_checkpoint["threshold"]),
-                      encoder, float(cnn_checkpoint["threshold"]), digest)
-
-
-def embed(rois: np.ndarray, models: PalmModels | None = None) -> tuple[np.ndarray, np.ndarray]:
-    """rois: (n, 96, 96) uint8. Returns (cnn_embeddings (n, 64), hog_vectors (n, 4356))."""
-    models = models or load_models()
+def embed(rois: np.ndarray) -> np.ndarray:
+    """rois: (n, 96, 96) uint8 -> (n, 4356) float32, each row L2-normalised."""
     if rois.ndim != 3 or rois.shape[1:] != (IMAGE_SIZE, IMAGE_SIZE) or rois.dtype != np.uint8:
         raise ValueError("ROIs must be uint8 arrays of shape (n, 96, 96).")
-    with torch.inference_mode():
-        batch = torch.from_numpy(np.ascontiguousarray(rois)).unsqueeze(1).float() / 255
-        cnn = models.encoder(batch).numpy()
-    return cnn, np.stack([hog(roi) for roi in rois])
+    return np.stack([hog_unit(roi) for roi in rois])
 
 
-def cnn_score(a: np.ndarray, b: np.ndarray) -> float:
-    return float(np.dot(a, b))
+def template(vectors: np.ndarray) -> np.ndarray:
+    """Enrollment template: L2-normalised mean of the enrollment vectors."""
+    mean = vectors.mean(axis=0)
+    return (mean / max(float(np.linalg.norm(mean)), 1e-12)).astype(np.float32)
 
 
-def hog_score(a: np.ndarray, b: np.ndarray, models: PalmModels | None = None) -> float:
-    models = models or load_models()
-    return float(models.logistic.predict_proba(np.abs(a - b).reshape(1, -1))[0, 1])
+def score(probe: np.ndarray, enrolled: np.ndarray) -> float:
+    """Cosine similarity of two L2-normalised vectors, in [-1, 1] (HOG vectors are non-negative, so ~[0, 1])."""
+    return float(np.dot(probe, enrolled))
+
+
+def sharpness(roi: np.ndarray) -> float:
+    """Variance of the Laplacian: low means blurry."""
+    g = roi.astype(np.float32)
+    laplacian = 4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]
+    return float(laplacian.var())
 
 
 def quality(roi: np.ndarray) -> tuple[bool, str]:
-    """Cheap capture checks: not blank, not blown out or black, has some texture."""
+    """Capture checks on one ROI. Returns (ok, reason) with reason in ok/flat/too_dark/too_bright/blurry."""
     mean, std = float(roi.mean()), float(roi.std())
-    if std < 8:
+    if std < MIN_STD:
         return False, "flat"
-    if mean < 20 or mean > 235:
-        return False, "exposure"
+    if mean < MIN_BRIGHTNESS:
+        return False, "too_dark"
+    if mean > MAX_BRIGHTNESS:
+        return False, "too_bright"
+    if sharpness(roi) < MIN_SHARPNESS:
+        return False, "blurry"
     return True, "ok"

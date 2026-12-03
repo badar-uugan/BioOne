@@ -2,7 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { useLanguage } from '../../app/language'
 import { cropFace, faceGeometry, faceQuality, FACE_SIZE } from './faceAlign'
-import { toBase64 } from './palmRoi'
+
+const MAX_SIDE = 640 // same limit as the backend: smaller uploads, faster detection, aspect ratio kept
+
+/** Current video frame as base64 JPEG (no data: prefix), long side reduced to MAX_SIDE. */
+function frameJpeg(video: HTMLVideoElement, canvas: HTMLCanvasElement): string {
+  const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight))
+  canvas.width = Math.round(video.videoWidth * scale)
+  canvas.height = Math.round(video.videoHeight * scale)
+  canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]
+}
 
 type Hint = 'loading' | 'dark' | 'bright' | 'blurry' | 'no_face' | 'many' | 'too_far' | 'turned' | 'tilted' | 'move' | 'poor' | 'hold'
 type Status = 'loading' | 'denied' | 'unavailable' | 'running'
@@ -14,8 +24,9 @@ const MAX_YAW = 0.28 // nose offset from the eye midline / eye distance
 const MAX_ROLL = 18 // degrees
 const WARMUP_MS = 1200 // the camera's auto-exposure needs a moment; good frames only count after this steady hold
 
-// Opens the camera, finds one face with MediaPipe, aligns it to the ArcFace template and collects `needed` steady crops.
-// Frames never leave the browser: only the 112x112 aligned RGB crops are passed on (to /api/biometric/face/*).
+// Opens the camera, finds one face with MediaPipe (guidance only: one face, close enough, facing the camera, steady)
+// and collects `needed` steady frames. Each sample is a JPEG of the camera frame, long side <= 640 px. The server runs
+// YuNet detection, quality checks, alignment and SFace embedding; raw frames are never stored there.
 export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDone: (samples: string[]) => void; onCancel: () => void }) {
   const { t } = useLanguage()
   const video = useRef<HTMLVideoElement>(null)
@@ -33,6 +44,7 @@ export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDo
     let landmarker: FaceLandmarker | undefined
     let frame = 0
     const scratch = document.createElement('canvas')
+    const jpegCanvas = document.createElement('canvas')
     const samples: string[] = []
     let last = { x: 0, y: 0, at: 0 }
     let steadySince = 0
@@ -113,7 +125,7 @@ export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDo
         for (let i = 0; i < FACE_SIZE * FACE_SIZE; i++) image.data.set([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255], i * 4)
         shown.putImageData(image, 0, 0)
       }
-      samples.push(toBase64(rgb))
+      samples.push(frameJpeg(element, jpegCanvas))
       setCount(samples.length); setHint('hold')
       if (samples.length >= needed) { finish(); done.current(samples) }
     }

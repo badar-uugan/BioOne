@@ -11,7 +11,7 @@ export const VOICE_LINES = {
   success: { mn: 'Төлбөр амжилттай.', en: 'Payment successful.' },
   insufficient: { mn: 'Үлдэгдэл хүрэлцэхгүй байна.', en: 'Insufficient balance.' },
   not_recognized: { mn: 'Таныг таньж чадсангүй. Дахин оролдоно уу.', en: 'We could not recognise you. Please try again.' },
-  pin_required: { mn: 'ПИН кодоо оруулна уу.', en: 'Please enter your PIN.' },
+  confirm: { mn: 'Төлбөрөө баталгаажуулна уу.', en: 'Please confirm the payment.' },
   failed: { mn: 'Төлбөр амжилтгүй боллоо.', en: 'Payment failed.' },
   expired: { mn: 'Хугацаа дууслаа. Дахин эхлүүлнэ үү.', en: 'Time is up. Please start again.' },
 } as const
@@ -21,9 +21,8 @@ export type VoiceLine = keyof typeof VOICE_LINES
 /** Maps a payment/identify reason code to the line that should be spoken. */
 export function lineForReason(reason: string): VoiceLine {
   if (reason === 'insufficient_balance') return 'insufficient'
-  if (reason === 'no_match') return 'not_recognized'
-  if (reason === 'pin_required') return 'pin_required'
-  if (reason === 'intent_not_open' || reason === 'identification_expired') return 'expired'
+  if (['no_match', 'unknown_user', 'ambiguous_match', 'face_mismatch'].includes(reason)) return 'not_recognized'
+  if (['session_expired', 'intent_not_open'].includes(reason)) return 'expired'
   return 'failed'
 }
 

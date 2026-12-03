@@ -104,7 +104,7 @@ def test_full_flow_same_palm_matches_other_palm_does_not(client):
     with engine.connect() as conn:
         members = conn.execute(text("select count(*) from core.user_services where user_id=:u"), {"u": uid}).scalar_one()
         active = conn.execute(text("select count(*) from core.biometric_templates where user_id=:u and state='active'"), {"u": uid}).scalar_one()
-    assert members == 2 and active == 2
+    assert members == 2 and active == 1  # one HOG-cosine template per modality
     same = client.post("/api/biometric/palm/verify", json={"sample": roi("session2", 7, 3)}).json()
     other = client.post("/api/biometric/palm/verify", json={"sample": roi("session2", 301, 3)}).json()
     assert same["matched"] is True and other["matched"] is False
@@ -118,4 +118,4 @@ def test_reenroll_revokes_previous_template(client):
         assert client.post("/api/biometric/palm/enroll", json={"samples": [roi("session1", palm, k) for k in range(3)]}).status_code == 200
     with engine.connect() as conn:
         rows = conn.execute(text("select state, count(*) from core.biometric_templates where user_id=:u group by state"), {"u": uid}).all()
-    assert dict(rows) == {"active": 2, "revoked": 2}
+    assert dict(rows) == {"active": 1, "revoked": 1}

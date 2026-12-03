@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     consent_version: str = "demo-2026-12"
     # Optional shared secret for /api/biometric/palm/identify (the POS). Empty: open, demo only.
     terminal_key: str = ""
+    # Demo wallet. Fictional money only: never connect this to a bank or card.
+    demo_starting_balance: int = 50_000
+    payment_session_ttl_seconds: int = 120
+    max_biometric_attempts: int = 5  # per payment session and modality
+    # Biometric thresholds. Defaults are the calibrated values in ai-engine; override after webcam calibration.
+    palm_verify_threshold: float | None = None
+    palm_identify_threshold: float | None = None
+    face_verify_threshold: float | None = None
 
     @field_validator("database_url")
     @classmethod

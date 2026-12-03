@@ -1,26 +1,40 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Session } from './accounts'
-import { demoSetPin, demoTopUp, demoWalletView, ensureDemoWallet, useDemoPayState } from './demo'
+import { ApiError, type WalletView } from './types'
 
-/**
- * The signed-in customer's wallet. The BioOne backend has no wallet tables yet, so every wallet
- * (demo or real account) is demo money kept in this browser, keyed by the account id.
- * TODO(backend): move to b1pay.wallets / b1pay.transactions when the schema gets them.
- */
+/** The signed-in customer's demo wallet, read from the server ledger (/api/wallet). Fictional money. */
 export function useWallet(session: Session) {
-  const demoState = useDemoPayState() // re-render when a POS payment lands
+  const [view, setView] = useState<WalletView | null>(null)
+  const [error, setError] = useState(false)
   const userId = session.account.id
-  useEffect(() => { ensureDemoWallet(userId) }, [userId])
-  return {
-    view: demoWalletViewFor(userId, demoState),
-    error: false,
-    async topUp(amount: number) { demoTopUp(userId, amount) },
-    async setPin(pin: string) { return demoSetPin(userId, pin) },
-  }
-}
 
-// demoState is passed only so React re-computes the view when the store changes.
-function demoWalletViewFor(userId: string, _state: unknown) {
-  void _state
-  return demoWalletView(userId)
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch('/api/wallet', { credentials: 'same-origin' })
+      if (!res.ok) throw new ApiError(res.status, 'wallet')
+      setView(await res.json())
+      setError(false)
+    } catch {
+      setError(true)
+    }
+  }, [])
+
+  // A POS payment lands on the server, so poll gently instead of keeping a copy in the browser.
+  useEffect(() => {
+    const first = setTimeout(() => void load(), 0)
+    const timer = setInterval(() => void load(), 8000)
+    return () => { clearTimeout(first); clearInterval(timer) }
+  }, [load, userId])
+
+  return {
+    view,
+    error,
+    async topUp(amount: number) {
+      const res = await fetch('/api/wallet/topup', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount }),
+      })
+      if (!res.ok) throw new ApiError(res.status, 'topup')
+      await load()
+    },
+  }
 }

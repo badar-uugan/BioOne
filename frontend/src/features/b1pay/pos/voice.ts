@@ -15,7 +15,6 @@ export const VOICE_LINES = {
   failed: { mn: 'Төлбөр амжилтгүй боллоо.', en: 'Payment failed.' },
   pin_required: { mn: 'ПИН кодоо оруулна уу.', en: 'Please enter your PIN.' },
   too_far: { mn: 'Гараа ойртуулна уу.', en: 'Move your hand closer.' },
-  face_too_far: { mn: 'Нүүрээ камерт ойртуулна уу.', en: 'Move your face closer to the camera.' },
   too_close: { mn: 'Гараа арай холдуулна уу.', en: 'Move your hand back a little.' },
   cancelled: { mn: 'Төлбөр цуцлагдлаа.', en: 'Payment cancelled.' },
   camera_denied: { mn: 'Камерын зөвшөөрөл өгнө үү.', en: 'Please allow camera access.' },
@@ -33,7 +32,7 @@ export function lineForReason(reason: string): VoiceLine {
 }
 
 /** Lines shared by every BioOne terminal live in public/voice/common/, the rest in public/voice/b1pay/. */
-const COMMON: ReadonlySet<VoiceLine> = new Set(['present', 'place_palm', 'look_camera', 'not_recognized', 'too_far', 'face_too_far', 'too_close', 'camera_denied'])
+const COMMON: ReadonlySet<VoiceLine> = new Set(['present', 'place_palm', 'look_camera', 'not_recognized', 'too_far', 'too_close', 'camera_denied'])
 const voiceUrl = (line: VoiceLine) => `${import.meta.env.BASE_URL}voice/${COMMON.has(line) ? 'common' : 'b1pay'}/${line}.mp3`
 
 const missing = new Set<VoiceLine>()

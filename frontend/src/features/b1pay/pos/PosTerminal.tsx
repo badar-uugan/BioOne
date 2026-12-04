@@ -76,7 +76,7 @@ export function PosTerminal() {
   const onSignal = useCallback((signal: 'too_far' | 'denied' | 'ready') => {
     if (signal === 'ready') return
     const face = phaseRef.current.name === 'face'
-    feedback.prompt(signal === 'denied' ? 'camera_denied' : face ? 'face_too_far' : 'too_far', live.current.language)
+    feedback.prompt(signal === 'denied' ? 'camera_denied' : face ? 'look_camera' : 'too_far', live.current.language)
   }, [])
 
   function press(key: string) {

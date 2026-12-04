@@ -66,7 +66,7 @@ export function Register() {
   const voiceLang = language === 'mn' ? 'mn' : 'en'
   const captureVoice = (what: 'palm' | 'face') => (signal: 'too_far' | 'denied' | 'ready') => {
     if (signal === 'ready') say(what === 'palm' ? 'place_palm' : 'look_camera', voiceLang)
-    else if (signal === 'too_far') say(what === 'palm' ? 'too_far' : 'face_too_far', voiceLang)
+    else if (signal === 'too_far') say(what === 'palm' ? 'too_far' : 'look_camera', voiceLang)
     else if (what === 'face') say('camera_denied', voiceLang) // the palm step already asked for camera access
   }
   const [params] = useSearchParams()

@@ -60,11 +60,11 @@ function setSession(next: B1idSession | null) {
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 export const useB1idSession = () => useSyncExternalStore(subscribe, () => session)
 
-type ApiAccount = { id: string; full_name: string; email: string; username: string; services: string[]; palm_enrolled: boolean }
+type ApiAccount = { id: string; full_name: string; email: string; username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
 
 function fromApi(me: ApiAccount): B1idSession {
   const teacher = teacherLogins.includes(me.email.toLowerCase()) || teacherLogins.includes(me.username.toLowerCase())
-  const enrolled: Modality[] = me.palm_enrolled ? ['palm'] : [] // face has no backend template yet
+  const enrolled: Modality[] = [...(me.palm_enrolled ? ['palm' as const] : []), ...(me.face_enrolled ? ['face' as const] : [])]
   const base = { mode: 'api' as const, name: me.full_name, email: me.email, userId: me.id, enrolled, b1idActive: me.services.includes('b1id') }
   if (teacher) return { ...base, role: 'teacher', teacherId: 'T-01' }
   const profile = readServiceProfiles()[me.id]?.b1id // student id / program typed at /register (browser only)
@@ -106,10 +106,15 @@ export async function signOut() {
   if (current?.mode === 'api') await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
 }
 
-// A stored backend session may have expired or been revoked: check once per page load.
-if (session?.mode === 'api') {
-  void fetch('/api/auth/me', { credentials: 'same-origin' }).then(async response => {
+/** Re-reads the backend account (enrollment flags, services). Call after palm/face enrollment. */
+export async function refreshB1idSession() {
+  if (session?.mode !== 'api') return
+  try {
+    const response = await fetch('/api/auth/me', { credentials: 'same-origin' })
     if (response.status === 401) setSession(null)
     else if (response.ok) setSession(fromApi(await response.json()))
-  }).catch(() => { /* offline: keep the cached session */ })
+  } catch { /* offline: keep the cached session */ }
 }
+
+// A stored backend session may have expired or been revoked: check once per page load.
+void refreshB1idSession()

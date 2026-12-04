@@ -48,3 +48,5 @@ pgdata/
 # Generated demo embeds model weights and dataset samples
 ai-engine/demo/palm_demo.html
 ai-engine/demo/parity.json
+.vercel
+.env*

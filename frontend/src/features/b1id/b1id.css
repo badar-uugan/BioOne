@@ -580,3 +580,4 @@ p.b1id-ok { color: var(--b1id-present); font-size: .88rem; }
   .b1id-two, .b1id-add-row, .b1id-excuse { grid-template-columns: 1fr; }
 }
 .b1id-matrix td.b1id-na { color: #c9ced6; }
+.b1id-btn.is-small { min-height: 36px; padding: .4rem .85rem; font-size: .85rem; align-self: flex-start; }

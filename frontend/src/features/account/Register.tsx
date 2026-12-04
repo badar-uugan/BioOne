@@ -11,16 +11,22 @@ import { say } from '../b1pay/pos/voice'
 import { saveServiceProfile } from './serviceProfiles'
 import { PasswordInput } from '../../shared/PasswordInput'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
+import { refreshB1idSession } from '../b1id/data/auth'
 import './register.css'
 
 type Service = 'b1pay' | 'b1id'
-type Step = 'services' | 'details' | 'consent' | 'palm' | 'face' | 'done'
+type Step = 'services' | 'details' | 'consent' | 'reauth' | 'palm' | 'face' | 'done'
 type VerifyResult = { matched: boolean; score: number; threshold: number }
-const steps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
-const stepLabels: Record<Step, string> = { services: 'Services', details: 'Details', consent: 'Consent', palm: 'Palm', face: 'Face', done: 'Done' }
+type Me = { full_name: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
+const registerSteps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
+// /register?enroll=b1id: a signed-in user adds or replaces palm and face templates; no new account.
+const enrollSteps: Step[] = ['reauth', 'palm', 'face', 'done']
+const stepLabels: Record<Step, string> = { services: 'Services', details: 'Details', consent: 'Consent', reauth: 'Password', palm: 'Palm', face: 'Face', done: 'Done' }
 
 const errorText: Record<string, string> = {
-  account_unavailable: 'An account with these details already exists or cannot be created.',
+  account_unavailable: 'An account with this email, phone or username already exists. If it is yours, log in instead.',
+  bad_credentials: 'The password is not correct.',
+  login_required: 'Your sign-in has expired. Log in again.',
   invalid_input: 'Check the form: name, email, phone, username (3–32 letters, digits, _ or .) and a password of at least 8 characters.',
   palm_consent_required: 'Palm consent is required for each selected service.',
   poor_quality: 'The palm images were too dark, flat or blurry. Try again with better light.',
@@ -70,7 +76,12 @@ export function Register() {
     else if (what === 'face') say('camera_denied', voiceLang) // the palm step already asked for camera access
   }
   const [params] = useSearchParams()
-  const [step, setStep] = useState<Step>('services')
+  const enrollFor = params.get('enroll') === 'b1id' ? 'b1id' : null
+  const steps = enrollFor ? enrollSteps : registerSteps
+  const [step, setStep] = useState<Step>(enrollFor ? 'reauth' : 'services')
+  // Enrollment mode: who is signed in (undefined while checking, null when not signed in).
+  const [me, setMe] = useState<Me | null | undefined>(enrollFor ? undefined : null)
+  const [reauthPassword, setReauthPassword] = useState('')
   useEffect(() => { if (step === 'palm') say('camera_denied', voiceLang) }, [step]) // eslint-disable-line react-hooks/exhaustive-deps -- asks for the camera once, when the palm step opens
   const [direction, setDirection] = useState(1)
   const [services, setServices] = useState<Service[]>(() => {
@@ -89,6 +100,7 @@ export function Register() {
   const [verify, setVerify] = useState<VerifyResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
   const [palmAttempt, setPalmAttempt] = useState(0)
   const [verifyOpen, setVerifyOpen] = useState(false)
 
@@ -98,11 +110,32 @@ export function Register() {
   // Move focus to the new step so keyboard and screen-reader users land at its start.
   useEffect(() => { stepRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }) }, [step])
   const index = steps.indexOf(step)
-  const fail = (code: string) => setError(errorText[code] ?? 'Something went wrong. Try again.')
+  const fail = (code: string) => { setErrorCode(code); setError(errorText[code] ?? 'Something went wrong. Try again.') }
+  const loginPath = enrollFor === 'b1id' || services.includes('b1id') ? '/b1id/login' : '/b1pay/login'
+
+  // Errors sit at the top of the step; bring them into view once the step has animated in.
+  useEffect(() => {
+    if (!error) return
+    const timer = window.setTimeout(() => stepRef.current?.querySelector('.register-error')?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }), 360)
+    return () => window.clearTimeout(timer)
+  }, [error, step, reduce])
+
+  // Enrollment mode needs the cookie session from sign-in.
+  useEffect(() => {
+    if (!enrollFor) return
+    let live = true
+    void api<Me & { id: string }>('/api/auth/me').then(response => {
+      if (!live) return
+      if (!response.ok) return setMe(null)
+      setMe(response.data)
+      setUserId(response.data.id)
+    })
+    return () => { live = false }
+  }, [enrollFor])
 
   const go = (next: Step) => {
     setDirection(steps.indexOf(next) > index ? 1 : -1)
-    setError('')
+    setError(''); setErrorCode('')
     setStep(next)
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
   }
@@ -118,7 +151,8 @@ export function Register() {
     })
     setBusy(false)
     if (!response.ok) {
-      if (response.code === 'account_unavailable' || response.code === 'invalid_input') { setTouched(true); go('details') }
+      // account_unavailable stays on this step with a sign-in link; invalid_input goes back to the form.
+      if (response.code === 'invalid_input') { setTouched(true); go('details') }
       fail(response.code)
       return
     }
@@ -127,6 +161,21 @@ export function Register() {
       b1id: services.includes('b1id') ? { university: form.university, studentId: normalizeStudentId(form.studentId), program: form.program } : undefined,
     })
     go('palm')
+  }
+
+  // Enrollment mode: re-enter the password to get a short enrollment cookie (POST /api/auth/enroll-session).
+  async function confirmPassword() {
+    setBusy(true); setError(''); setErrorCode('')
+    const response = await api('/api/auth/enroll-session', { password: reauthPassword })
+    setBusy(false)
+    if (!response.ok) return fail(response.status === 422 ? 'bad_credentials' : response.code)
+    setReauthPassword('')
+    go('palm')
+  }
+
+  async function finishEnrollment() {
+    await refreshB1idSession() // dashboard shows the new palm/face status
+    go('done')
   }
 
   async function enrollPalm(samples: string[]) {
@@ -173,7 +222,12 @@ export function Register() {
     )
   }
   const back = (to: Step) => <button type="button" className="btn btn-secondary" onClick={() => go(to)}><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</button>
-  const errorBox = error && <p className="register-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> {t(error)}</p>
+  const errorBox = error && (
+    <p className="register-error" role="alert">
+      <TriangleAlert size={16} aria-hidden="true" /> {t(error)}
+      {(errorCode === 'account_unavailable' || errorCode === 'login_required') && <> <Link to={loginPath}>{t('Log in')}</Link></>}
+    </p>
+  )
 
   let body: ReactNode
   let footer: ReactNode = null
@@ -203,6 +257,7 @@ export function Register() {
   } else if (step === 'details') {
     body = <>
       <Heading title="Your details" text="Shared details are asked only once, even if you chose both services." />
+      {errorBox}
       <div className="form-section">
         <h3>{t('BioOne account')}</h3>
         {field('fullName', 'Full name', { autoComplete: 'name' })}
@@ -256,7 +311,6 @@ export function Register() {
           </motion.div>
         )}
       </AnimatePresence>
-      {errorBox}
     </>
     footer = <>
       {back('services')}
@@ -272,6 +326,7 @@ export function Register() {
   } else if (step === 'consent') {
     body = <>
       <Heading title="Biometric consent" text="Next you will register your palm and face with the camera. Only a mathematical template is stored, never the photos." />
+      {errorBox}
       <div className="consent-list">
         {services.map(s => (
           <label key={s} className={`consent-card${consent[s] ? ' is-on' : ''}`}>
@@ -290,7 +345,6 @@ export function Register() {
         <li><ShieldCheck size={16} aria-hidden="true" /> {t('Templates are used only by the services you allowed.')}</li>
         <li><ShieldCheck size={16} aria-hidden="true" /> {t('You can withdraw consent later.')}</li>
       </ul>
-      {errorBox}
     </>
     footer = <>
       {back('details')}
@@ -298,6 +352,36 @@ export function Register() {
         {t(busy ? 'Creating…' : 'Create account and continue')} <ArrowRight size={16} aria-hidden="true" />
       </button>
     </>
+  } else if (step === 'reauth') {
+    if (me === undefined) body = <p className="register-wait">{t('Checking…')}</p>
+    else if (me === null) {
+      body = <>
+        <Heading title="Log in first" text="Palm and face registration is for a signed-in BioOne account. Log in with your email or username and password, then come back here." />
+        <p className="register-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> {t('You are not signed in, or this is a demo account.')}</p>
+      </>
+      footer = <>
+        <span />
+        <Link className="btn btn-primary" to={loginPath}>{t('Log in')} <ArrowRight size={16} aria-hidden="true" /></Link>
+      </>
+    } else {
+      body = <>
+        <Heading title="Register palm and face" text="Confirm your password, then show your palm and your face to the camera. Your new templates replace the old ones." />
+        {errorBox}
+        <p className="form-note">{t('Signed in as')} <strong>{me.full_name}</strong> · {t('Palm')}: {t(me.palm_enrolled ? 'Enrolled' : 'Not enrolled')} · {t('Face')}: {t(me.face_enrolled ? 'Enrolled' : 'Not enrolled')}</p>
+        <form id="reauth-form" onSubmit={e => { e.preventDefault(); if (reauthPassword) void confirmPassword() }}>
+          <label className="register-field">
+            <span>{t('Password')}</span>
+            <PasswordInput name="reauth" value={reauthPassword} onChange={e => setReauthPassword(e.target.value)} autoComplete="current-password" autoFocus />
+          </label>
+        </form>
+      </>
+      footer = <>
+        <Link className="btn btn-secondary" to="/b1id/dashboard"><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</Link>
+        <button type="submit" form="reauth-form" className="btn btn-primary" disabled={busy || !reauthPassword}>
+          {t(busy ? 'Checking…' : 'Continue')} <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </>
+    }
   } else if (step === 'palm') {
     body = <>
       <Heading title="Register your palm" text="Step 1 of 2. Show your open palm in three positions: centre, closer, farther. It takes about 20 seconds." />
@@ -322,8 +406,22 @@ export function Register() {
     </>
     footer = <>
       {back('palm')}
-      <button type="button" className="btn btn-primary" disabled={!faceSaved} onClick={() => go('done')}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
+      <button type="button" className="btn btn-primary" disabled={!faceSaved} onClick={() => void (enrollFor ? finishEnrollment() : go('done'))}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
     </>
+  } else if (enrollFor) {
+    body = <div className="register-done" role="status">
+      <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
+        <CheckCircle2 size={48} aria-hidden="true" />
+      </motion.div>
+      <h1>{t('Palm and face registered')}</h1>
+      <ul className="done-summary">
+        <li><Hand size={15} aria-hidden="true" /> {t('Palm')}: {t('saved on the server')}</li>
+        <li><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('saved on the server')}</li>
+      </ul>
+      <div className="done-actions">
+        <Link className="btn btn-primary" to="/b1id/dashboard">{t('Back to B1ID')} <ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
+    </div>
   } else {
     const names = services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1ID')).join(', ')
     body = <div className="register-done" role="status">
@@ -360,7 +458,7 @@ export function Register() {
   return (
     <section className="registration container">
       <div className="registration-card">
-        {step !== 'done' && <Progress current={index} />}
+        {step !== 'done' && <Progress steps={steps} current={index} />}
         {step !== 'done' && <p className="register-count">{t('Step')} {index + 1} / {steps.length - 1} · {t(stepLabels[step])}</p>}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -382,7 +480,7 @@ export function Register() {
   )
 }
 
-function Progress({ current }: { current: number }) {
+function Progress({ steps, current }: { steps: Step[]; current: number }) {
   const { t } = useLanguage()
   return (
     <ol className="register-progress" aria-label={t('Registration steps')}>

@@ -29,6 +29,7 @@ export function Student({ session }: { session: B1idSession }) {
 
   const enrolled = session.enrolled
   const canCheckIn = session.b1idActive && enrolled.length > 0
+  const bothEnrolled = enrolled.includes('palm') && enrolled.includes('face')
 
   return (
     <div className="b1id-student">
@@ -75,7 +76,11 @@ export function Student({ session }: { session: B1idSession }) {
               ? t('You can check in at the classroom terminal. Only a template is stored, never your photo.')
               : t('Enroll a palm or face and give B1ID consent before you can check in at the terminal.')}
           </p>
-          {!canCheckIn && <Link className="b1id-btn" to={registrationLink('/b1id')}>{t('Enroll in BioOne')}</Link>}
+          {session.mode === 'api'
+            ? bothEnrolled
+              ? <Link className="b1id-btn is-outline is-small" to="/register?enroll=b1id">{t('Register again')}</Link>
+              : <Link className="b1id-btn" to="/register?enroll=b1id">{t('Register palm and face')}</Link>
+            : !canCheckIn && <Link className="b1id-btn" to={registrationLink('/b1id')}>{t('Enroll in BioOne')}</Link>}
           {session.mode === 'demo' && <p className="b1id-muted b1id-small">{t('Demo account: enrollment status is fictional.')}</p>}
         </section>
       </div>

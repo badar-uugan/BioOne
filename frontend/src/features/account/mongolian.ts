@@ -194,4 +194,18 @@ export const accountMongolian: Record<string, string> = {
   'Strong': 'Хүчтэй',
   'Step': 'Алхам',
   'Log in': 'Нэвтрэх',
+  // Palm/face enrollment for a signed-in account (/register?enroll=b1id)
+  'An account with this email, phone or username already exists. If it is yours, log in instead.': 'Энэ имэйл, утас эсвэл нэвтрэх нэртэй бүртгэл аль хэдийн байна. Таных бол нэвтэрнэ үү.',
+  'The password is not correct.': 'Нууц үг буруу байна.',
+  'Your sign-in has expired. Log in again.': 'Нэвтрэлтийн хугацаа дууссан. Дахин нэвтэрнэ үү.',
+  'Log in first': 'Эхлээд нэвтэрнэ үү',
+  'Palm and face registration is for a signed-in BioOne account. Log in with your email or username and password, then come back here.': 'Алга, нүүр бүртгэх нь нэвтэрсэн BioOne бүртгэлд зориулагдсан. Имэйл эсвэл нэвтрэх нэр, нууц үгээрээ нэвтэрч, дараа нь энд буцаж ирнэ үү.',
+  'You are not signed in, or this is a demo account.': 'Та нэвтрээгүй байна, эсвэл энэ нь туршилтын бүртгэл байна.',
+  'Register palm and face': 'Алга, нүүр бүртгүүлэх',
+  'Confirm your password, then show your palm and your face to the camera. Your new templates replace the old ones.': 'Нууц үгээ баталгаажуулаад, алга болон нүүрээ камерт харуулна уу. Шинэ загвар хуучныг орлоно.',
+  'Signed in as': 'Нэвтэрсэн:',
+  'Enrolled': 'Бүртгэсэн',
+  'Not enrolled': 'Бүртгээгүй',
+  'Palm and face registered': 'Алга, нүүр бүртгэгдлээ',
+  'Back to B1ID': 'B1ID руу буцах',
 }

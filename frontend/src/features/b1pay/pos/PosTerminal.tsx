@@ -59,12 +59,24 @@ export function PosTerminal() {
     setPhase({ name: 'failed', reason })
   }, [])
 
+  const phaseRef = useRef<Phase>(phase)
+  useEffect(() => { phaseRef.current = phase })
+
   const reset = useCallback(() => {
-    setPhase(prev => {
-      if ('session' in prev && prev.name !== 'paying') void pay.cancel(prev.session.session_id).catch(() => {})
-      return { name: 'amount' }
-    })
+    const prev = phaseRef.current
+    if ('session' in prev && prev.name !== 'paying') {
+      void pay.cancel(prev.session.session_id).catch(() => {})
+      feedback.prompt('cancelled', live.current.language)
+    }
+    phaseRef.current = { name: 'amount' }
+    setPhase({ name: 'amount' })
     idemKey.current = null
+  }, [])
+
+  const onSignal = useCallback((signal: 'too_far' | 'denied' | 'ready') => {
+    if (signal === 'ready') return
+    const face = phaseRef.current.name === 'face'
+    feedback.prompt(signal === 'denied' ? 'camera_denied' : face ? 'face_too_far' : 'too_far', live.current.language)
   }, [])
 
   function press(key: string) {
@@ -202,7 +214,7 @@ export function PosTerminal() {
                     )}
                     {!phase.busy && !phase.reason ? (
                       <div className="pos-palmcap">{phase.name === 'palm'
-                        ? <PalmCapture key={phase.attempt} needed={2} onDone={samples => void palmDone(phase.session, samples, phase.attempt)} onCancel={reset} />
+                        ? <PalmCapture key={phase.attempt} needed={2} onDone={samples => void palmDone(phase.session, samples, phase.attempt)} onCancel={reset} onSignal={onSignal} />
                         : <FaceCapture key={phase.attempt} needed={1} onDone={samples => void faceDone(phase.session, samples, phase.attempt)} onCancel={reset} />}</div>
                     ) : (
                       <div className={`pos-viewfinder is-${phase.name}`} data-busy={phase.busy} data-miss={Boolean(phase.reason)}>

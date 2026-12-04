@@ -188,4 +188,10 @@ export const accountMongolian: Record<string, string> = {
   'Open B1Pay': 'B1Pay нээх',
   'Demo: the face model is not connected to the server yet, so this step checks the camera image but does not save a face template.': 'Demo: нүүрний model серверт хараахан холбогдоогүй тул энэ алхам камерын зургийг шалгана, гэхдээ нүүрний template хадгалахгүй.',
   'Skip for now (demo)': 'Одоохондоо алгасах (demo)',
+  'Password strength': 'Нууц үгийн хүч',
+  'Weak': 'Сул',
+  'Fair': 'Дунд',
+  'Strong': 'Хүчтэй',
+  'Step': 'Алхам',
+  'Log in': 'Нэвтрэх',
 }

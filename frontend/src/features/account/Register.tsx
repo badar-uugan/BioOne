@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Hand, ScanFace, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { useLanguage } from '../../app/language'
 import { api } from './api'
 import { FaceCapture } from './FaceCapture'
 import { PalmCapture } from './PalmCapture'
+import { say } from '../b1pay/pos/voice'
 import { saveServiceProfile } from './serviceProfiles'
 import { PasswordInput } from '../../shared/PasswordInput'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
@@ -59,10 +60,18 @@ function validate(form: Form, services: Service[]): Errors {
 }
 
 export function Register() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const reduce = useReducedMotion()
+  // Voice guidance while enrolling: ask for the camera first, then guide the palm, then the face.
+  const voiceLang = language === 'mn' ? 'mn' : 'en'
+  const captureVoice = (what: 'palm' | 'face') => (signal: 'too_far' | 'denied' | 'ready') => {
+    if (signal === 'ready') say(what === 'palm' ? 'place_palm' : 'look_camera', voiceLang)
+    else if (signal === 'too_far') say(what === 'palm' ? 'too_far' : 'face_too_far', voiceLang)
+    else if (what === 'face') say('camera_denied', voiceLang) // the palm step already asked for camera access
+  }
   const [params] = useSearchParams()
   const [step, setStep] = useState<Step>('services')
+  useEffect(() => { if (step === 'palm') say('camera_denied', voiceLang) }, [step]) // eslint-disable-line react-hooks/exhaustive-deps -- asks for the camera once, when the palm step opens
   const [direction, setDirection] = useState(1)
   const [services, setServices] = useState<Service[]>(() => {
     const s = params.get('service')
@@ -70,6 +79,8 @@ export function Register() {
   })
   const [form, setForm] = useState<Form>(emptyForm)
   const [touched, setTouched] = useState(false)
+  const [blurred, setBlurred] = useState<Partial<Record<keyof Form, boolean>>>({})
+  const stepRef = useRef<HTMLDivElement>(null)
   const [consent, setConsent] = useState<Record<Service, boolean>>({ b1pay: false, b1id: false })
   const [userId, setUserId] = useState<string | null>(null)
   const [palmSaved, setPalmSaved] = useState(false)
@@ -82,6 +93,10 @@ export function Register() {
   const [verifyOpen, setVerifyOpen] = useState(false)
 
   const errors = useMemo(() => validate(form, services), [form, services])
+  const strength = passwordStrength(form.password)
+
+  // Move focus to the new step so keyboard and screen-reader users land at its start.
+  useEffect(() => { stepRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }) }, [step])
   const index = steps.indexOf(step)
   const fail = (code: string) => setError(errorText[code] ?? 'Something went wrong. Try again.')
 
@@ -144,15 +159,16 @@ export function Register() {
     setVerify(response.data)
   }
 
+  const markBlurred = (key: keyof Form) => setBlurred(b => (b[key] ? b : { ...b, [key]: true }))
   const field = (key: keyof Form, label: string, props: Record<string, unknown> = {}, hint?: string) => {
-    const message = touched ? errors[key] : undefined
+    const message = touched || blurred[key] ? errors[key] : undefined
     return (
       <label className={`register-field${message ? ' has-error' : ''}`}>
-        {t(label)}
+        <span>{t(label)}</span>
         {props.type === 'password'
-          ? <PasswordInput value={form[key]} onChange={set(key)} aria-invalid={Boolean(message)} {...{ ...props, type: undefined }} />
-          : <input value={form[key]} onChange={set(key)} aria-invalid={Boolean(message)} {...props} />}
-        {message ? <small className="field-error">{t(message)}</small> : hint && <small>{t(hint)}</small>}
+          ? <PasswordInput name={key} value={form[key]} onChange={set(key)} onBlur={() => markBlurred(key)} aria-invalid={Boolean(message)} {...{ ...props, type: undefined }} />
+          : <input name={key} value={form[key]} onChange={set(key)} onBlur={() => markBlurred(key)} aria-invalid={Boolean(message)} {...props} />}
+        {message ? <small className="field-error" role="alert">{t(message)}</small> : hint && <small>{t(hint)}</small>}
       </label>
     )
   }
@@ -191,14 +207,20 @@ export function Register() {
         <h3>{t('BioOne account')}</h3>
         {field('fullName', 'Full name', { autoComplete: 'name' })}
         <div className="form-row">
-          {field('phone', 'Phone', { type: 'tel', autoComplete: 'tel', placeholder: '+976 9911 2233' })}
-          {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
+          {field('phone', 'Phone', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '+976 9911 2233' })}
+          {field('email', 'Email', { type: 'email', inputMode: 'email', autoComplete: 'email', spellCheck: false })}
         </div>
-        {field('username', 'Username', { autoComplete: 'username' }, '3–32 letters, digits, _ or .')}
+        {field('username', 'Username', { autoComplete: 'username', autoCapitalize: 'none', spellCheck: false }, '3–32 letters, digits, _ or .')}
         <div className="form-row">
           {field('password', 'Password', { type: 'password', autoComplete: 'new-password' }, 'At least 8 characters.')}
           {field('confirm', 'Confirm password', { type: 'password', autoComplete: 'new-password' })}
         </div>
+        {form.password && (
+          <div className={`pw-meter level-${strength.level}`} role="status">
+            <span className="pw-meter-bar" aria-hidden="true"><i /><i /><i /></span>
+            <small>{t('Password strength')}: <strong>{t(strength.label)}</strong></small>
+          </div>
+        )}
       </div>
       <AnimatePresence initial={false}>
         {services.includes('b1pay') && (
@@ -212,7 +234,7 @@ export function Register() {
             <h3>B1ID <span>{t('Student')}</span></h3>
             <label className={`register-field${touched && errors.university ? ' has-error' : ''}`}>
               {t('University')}
-              <select value={form.university} aria-invalid={Boolean(touched && errors.university)}
+              <select name="university" value={form.university} aria-invalid={Boolean(touched && errors.university)}
                 onChange={e => setForm(f => ({ ...f, university: e.target.value }))}>
                 <option value="" disabled>{t('Choose your university')}</option>
                 {universities.map(u => <option key={u.id} value={u.id}>{u.short} · {u.name}</option>)}
@@ -238,7 +260,12 @@ export function Register() {
     </>
     footer = <>
       {back('services')}
-      <button type="button" className="btn btn-primary" onClick={() => { setTouched(true); if (!Object.keys(errors).length) go('consent') }}>
+      <button type="button" className="btn btn-primary" onClick={() => {
+          setTouched(true)
+          const first = Object.keys(errors)[0]
+          if (!first) return go('consent')
+          stepRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
+        }}>
         {t('Continue')} <ArrowRight size={16} aria-hidden="true" />
       </button>
     </>
@@ -277,7 +304,7 @@ export function Register() {
       {palmSaved
         ? <SavedCard icon={<Hand size={22} aria-hidden="true" />} text="Palm template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>
-          : <PalmCapture key={palmAttempt} needed={9} stages={3} onDone={samples => void enrollPalm(samples)} onCancel={() => setPalmAttempt(a => a + 1)} />}
+          : <PalmCapture key={palmAttempt} needed={9} stages={3} onDone={samples => void enrollPalm(samples)} onCancel={() => setPalmAttempt(a => a + 1)} onSignal={captureVoice('palm')} />}
       {errorBox}
     </>
     footer = <>
@@ -290,7 +317,7 @@ export function Register() {
       {faceSaved
         ? <SavedCard icon={<ScanFace size={22} aria-hidden="true" />} text="Face template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>
-          : <FaceCapture key={faceAttempt} needed={5} onDone={samples => void enrollFace(samples)} onCancel={() => setFaceAttempt(a => a + 1)} />}
+          : <FaceCapture key={faceAttempt} needed={5} onDone={samples => void enrollFace(samples)} onCancel={() => setFaceAttempt(a => a + 1)} onSignal={captureVoice('face')} />}
       {errorBox}
     </>
     footer = <>
@@ -334,6 +361,7 @@ export function Register() {
     <section className="registration container">
       <div className="registration-card">
         {step !== 'done' && <Progress current={index} />}
+        {step !== 'done' && <p className="register-count">{t('Step')} {index + 1} / {steps.length - 1} · {t(stepLabels[step])}</p>}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={step}
@@ -342,11 +370,13 @@ export function Register() {
             exit={reduce ? { opacity: 0 } : { opacity: 0, x: -28 * direction }}
             transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
             className="register-step"
+            ref={stepRef}
           >
             {body}
           </motion.div>
         </AnimatePresence>
         {footer && <div className="register-footer">{footer}</div>}
+        {step === 'services' && <p className="register-signin">{t('Already have an account?')} <Link to={`/${services[0] ?? 'b1pay'}/login`}>{t('Log in')}</Link></p>}
       </div>
     </section>
   )
@@ -366,9 +396,19 @@ function Progress({ current }: { current: number }) {
   )
 }
 
+function passwordStrength(pw: string): { level: 1 | 2 | 3; label: string } {
+  let score = 0
+  if (pw.length >= 8) score++
+  if (pw.length >= 12) score++
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++
+  if (/\d/.test(pw)) score++
+  if (/[^A-Za-z0-9]/.test(pw)) score++
+  return score <= 2 ? { level: 1, label: 'Weak' } : score <= 3 ? { level: 2, label: 'Fair' } : { level: 3, label: 'Strong' }
+}
+
 function Heading({ title, text }: { title: string; text: string }) {
   const { t } = useLanguage()
-  return <header className="register-heading"><h1>{t(title)}</h1><p>{t(text)}</p></header>
+  return <header className="register-heading"><h1 tabIndex={-1}>{t(title)}</h1><p>{t(text)}</p></header>
 }
 
 function SavedCard({ icon, text }: { icon: ReactNode; text: string }) {

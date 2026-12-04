@@ -3,6 +3,7 @@ import { ArrowLeft, LogIn, UserRound } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { DEMO_PASSWORD, signIn, useDemoAccounts, useSession } from './data/accounts'
 import { registrationLink } from '../account/registration'
+import { PasswordInput } from '../../shared/PasswordInput'
 import { useB1payLanguage } from './i18n'
 import { ModeBadge } from './ModeBadge'
 import { useBackendMode } from './data/mode'
@@ -45,7 +46,7 @@ export function Login() {
               <input type="text" autoComplete="username" autoCapitalize="none" required value={email} onChange={e => { setEmail(e.target.value); setError('') }} />
             </label>
             <label className="b1pay-field">{t('Password')}
-              <input type="password" autoComplete="current-password" required value={password} onChange={e => { setPassword(e.target.value); setError('') }} />
+              <PasswordInput autoComplete="current-password" required value={password} onChange={e => { setPassword(e.target.value); setError('') }} />
             </label>
             {error && <p className="b1pay-error" role="alert">{t(error)}</p>}
             <button className="b1pay-btn" disabled={busy}><LogIn size={16} />{busy ? t('Signing in…') : t('Sign in')}</button>

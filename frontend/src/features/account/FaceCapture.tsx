@@ -27,13 +27,17 @@ const WARMUP_MS = 1200 // the camera's auto-exposure needs a moment; good frames
 // Opens the camera, finds one face with MediaPipe (guidance only: one face, close enough, facing the camera, steady)
 // and collects `needed` steady frames. Each sample is a JPEG of the camera frame, long side <= 640 px. The server runs
 // YuNet detection, quality checks, alignment and SFace embedding; raw frames are never stored there.
-export function FaceCapture({ needed, onDone, onCancel }: { needed: number; onDone: (samples: string[]) => void; onCancel: () => void }) {
+export function FaceCapture({ needed, onDone, onCancel, onSignal }: { needed: number; onDone: (samples: string[]) => void; onCancel: () => void; onSignal?: (signal: 'too_far' | 'denied' | 'ready') => void }) {
   const { t } = useLanguage()
   const video = useRef<HTMLVideoElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
   const preview = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<Status>('loading')
+  const hintRef = useRef(onSignal)
+  useEffect(() => { hintRef.current = onSignal })
+  useEffect(() => { if (status === 'denied') hintRef.current?.('denied'); if (status === 'running') hintRef.current?.('ready') }, [status])
   const [hint, setHint] = useState<Hint>('loading')
+  useEffect(() => { if (hint === 'too_far') hintRef.current?.('too_far') }, [hint])
   const [count, setCount] = useState(0)
   const done = useRef(onDone)
   useEffect(() => { done.current = onDone }, [onDone])

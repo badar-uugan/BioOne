@@ -157,3 +157,26 @@
 .capture-hint { font-size: 1rem; font-weight: 600; line-height: 1.35; }
 .btn-quiet { background: transparent; border-color: transparent; color: #5b6579; text-decoration: underline; padding-inline: 0; }
 @media (prefers-reduced-motion: no-preference) { .capture-steps li { transition: border-color .2s, box-shadow .2s, color .2s; } }
+
+/* Polish pass */
+.register-heading h1:focus, .register-done h1:focus { outline: none; }
+.register-count { margin: -.9rem 0 1.2rem; color: var(--rg-muted); font-size: .8rem; font-weight: 600; letter-spacing: .02em; text-align: center; }
+@media (min-width: 561px) { .register-count { display: none; } }
+.register-field > span:first-child { color: var(--rg-ink); }
+.register-field input:hover, .register-field select:hover { border-color: #b3bfd2; }
+.register-field input:disabled { background: var(--rg-soft); cursor: not-allowed; }
+.register-field.has-error input:focus-visible { box-shadow: 0 0 0 3px #c2412b33; border-color: #c2412b; }
+.register-field .field-error::before { content: '!'; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: .35rem; border-radius: 50%; background: #b2361f; color: #fff; font-size: .68rem; font-weight: 700; }
+.pw-meter { display: flex; align-items: center; gap: .7rem; margin-top: -.2rem; font-size: .78rem; color: var(--rg-muted); }
+.pw-meter-bar { display: flex; gap: 4px; width: 84px; }
+.pw-meter-bar i { flex: 1; height: 5px; border-radius: 3px; background: var(--rg-line); transition: background .25s; }
+.pw-meter.level-1 i:nth-child(1) { background: #c2412b; }
+.pw-meter.level-2 i:nth-child(-n+2) { background: #d98a00; }
+.pw-meter.level-3 i { background: #0a7a52; }
+.service-tile-fields { display: inline-block; justify-self: start; padding: .15rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--tone) 9%, #fff); }
+.service-tile { min-height: 44px; }
+@media (hover: none) { .service-tile:hover { transform: none; box-shadow: none; } }
+.registration .btn:focus-visible { outline: 3px solid #194ed244; outline-offset: 2px; }
+.register-signin { text-align: center; }
+.register-footer { position: sticky; bottom: 0; background: linear-gradient(#fff0, #fff 28%); padding-bottom: .2rem; }
+@media (prefers-reduced-motion: reduce) { .register-progress .dot, .service-tile, .pw-meter-bar i { transition: none; } .service-tile:hover { transform: none; } }

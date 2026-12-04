@@ -98,10 +98,15 @@ export async function signOut() {
   await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
 }
 
-// A stored session may have expired or been revoked: check once per page load.
-if (session) {
-  void fetch('/api/auth/me', { credentials: 'same-origin' }).then(async response => {
+/** Re-reads the backend account (enrollment flags, services). Call after palm/face enrollment. */
+export async function refreshB1idSession() {
+  if (!session) return
+  try {
+    const response = await fetch('/api/auth/me', { credentials: 'same-origin' })
     if (response.status === 401) setSession(null)
     else if (response.ok) setSession(fromApi(await response.json()))
-  }).catch(() => { /* offline: keep the cached session */ })
+  } catch { /* offline: keep the cached session */ }
 }
+
+// A stored backend session may have expired or been revoked: check once per page load.
+void refreshB1idSession()

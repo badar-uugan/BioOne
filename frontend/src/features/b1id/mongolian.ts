@@ -135,6 +135,8 @@ export const b1idMongolian: Record<string, string> = {
   'You can check in at the classroom terminal. Only a template is stored, never your photo.': 'Та ангийн терминалаар ирцээ бүртгүүлж болно. Зөвхөн template хадгалагдах ба зураг хэзээ ч хадгалагдахгүй.',
   'Enroll a palm or face and give B1ID consent before you can check in at the terminal.': 'Терминалаар ирц бүртгүүлэхийн өмнө алга эсвэл нүүрээ бүртгүүлж, B1ID-д зөвшөөрөл өгнө үү.',
   'Enroll in BioOne': 'BioOne-д бүртгүүлэх',
+  'Register palm and face': 'Алга, нүүр бүртгүүлэх',
+  'Register again': 'Дахин бүртгүүлэх',
   'Demo account: enrollment status is fictional.': 'Туршилтын бүртгэл: биометрийн төлөв зохиомол.',
   'My attendance': 'Миний ирц',
   'Recent sessions': 'Сүүлийн хичээлүүд',

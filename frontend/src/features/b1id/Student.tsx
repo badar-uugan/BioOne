@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { CalendarDays, CheckCircle2, CircleAlert, Fingerprint, GraduationCap, Hand, LogOut, ScanFace, ScanLine } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { registrationLink } from '../account/registration'
 import type { B1idSession } from './data/auth'
 import { b1id, useResource } from './data/api'
 import { statusOf } from './data/types'
@@ -22,6 +21,7 @@ export function Student({ session }: { session: B1idSession }) {
   const courses = list.data ?? []
   const enrolled = session.enrolled
   const canCheckIn = session.b1idActive && enrolled.length > 0
+  const bothEnrolled = enrolled.includes('palm') && enrolled.includes('face')
 
   return (
     <div className="b1id-student">
@@ -75,7 +75,9 @@ export function Student({ session }: { session: B1idSession }) {
           <p className="b1id-muted">
             {canCheckIn ? t('You can check in at your teacher’s camera. Only a template is stored, never your photo.') : t('Enroll a palm or face and give B1ID consent before you can check in.')}
           </p>
-          {!canCheckIn && <Link className="b1id-btn" to={registrationLink('/b1id')}>{t('Enroll in BioOne')}</Link>}
+          {bothEnrolled
+            ? <Link className="b1id-btn is-outline is-small" to="/register?enroll=b1id">{t('Register again')}</Link>
+            : <Link className="b1id-btn" to="/register?enroll=b1id">{t('Register palm and face')}</Link>}
         </section>
       </div>
 

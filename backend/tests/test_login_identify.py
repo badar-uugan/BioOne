@@ -111,6 +111,20 @@ def test_identify_candidates_limit_the_gallery_to_a_class_roster():
                 conn.execute(text("delete from core.users where id = :u"), {"u": uid})
 
 
+def test_enroll_session_needs_login_and_password(client):
+    data, _ = register(client)
+    fresh = TestClient(app)
+    assert fresh.post("/api/auth/enroll-session", json={"password": data["password"]}).status_code == 401
+    fresh.post("/api/auth/login", json={"login": data["email"], "password": data["password"]})
+    assert fresh.post("/api/auth/enroll-session", json={"password": "wrong-password"}).status_code == 401
+    assert "bioone_enroll" not in fresh.cookies
+    r = fresh.post("/api/auth/enroll-session", json={"password": data["password"]})
+    assert r.status_code == 200 and "bioone_enroll" in fresh.cookies
+    # The cookie opens the enroll endpoints; a blank sample is rejected on quality, not on the session.
+    blank = fresh.post("/api/biometric/palm/enroll", json={"samples": ["A" * 12288] * 3})
+    assert blank.status_code != 401
+
+
 def test_delete_account_erases_user_and_ends_session(client):
     data, uid = register(client)
     fresh = TestClient(app)

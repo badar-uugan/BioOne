@@ -292,6 +292,29 @@ def me(request: Request):
         return account_summary(conn, user_id)
 
 
+class ReauthBody(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+@router.post("/auth/enroll-session")
+def enroll_session(body: ReauthBody, request: Request, response: Response):
+    """Signed-in user re-enters the password to get a short enrollment cookie, so they can add or replace
+    their palm/face templates later (the cookie from /auth/register lasts 15 minutes only).
+    Consent rows are not created here: enrollment still needs the consent given at registration."""
+    user_id = session_user_id(request)
+    rate_limit("reauth:" + user_id, 5)
+    with engine.connect() as conn:
+        row = conn.execute(text("select password_hash, status from core.users where id = :u"), {"u": user_id}).one()
+    ok = check_password(row.password_hash, body.password) and row.status != "suspended"
+    with engine.begin() as conn:
+        event(conn, user_id, "enroll_reauth", "success" if ok else "failure")
+    if not ok:
+        raise HTTPException(401, "bad_credentials")
+    response.set_cookie(COOKIE, issue_enroll_token(user_id), max_age=COOKIE_MAX_AGE, httponly=True,
+                        samesite="lax", secure=settings.cookie_secure)
+    return {"ok": True}
+
+
 @router.post("/auth/logout")
 def logout(request: Request, response: Response):
     try:

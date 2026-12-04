@@ -1,0 +1,23 @@
+# The deployable site is the Vite + React app in frontend/.
+# The FastAPI backend (backend/, Dockerfile) is hosted separately on Railway.
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 / Rolldown require Node ^20.19 or >=22.12.
+  NODE_VERSION = "22"
+
+# Same-origin API proxy to the Railway backend (mirrors frontend/vercel.json) so auth cookies work.
+[[redirects]]
+  from = "/api/*"
+  to = "https://bioone-production.up.railway.app/api/:splat"
+  status = 200
+  force = true
+
+# Client-side routing (react-router): serve index.html for app routes.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

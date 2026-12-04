@@ -180,3 +180,9 @@
 .register-signin { text-align: center; }
 .register-footer { position: sticky; bottom: 0; background: linear-gradient(#fff0, #fff 28%); padding-bottom: .2rem; }
 @media (prefers-reduced-motion: reduce) { .register-progress .dot, .service-tile, .pw-meter-bar i { transition: none; } .service-tile:hover { transform: none; } }
+
+.role-picker { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: .8rem; }
+.role-picker button { display: grid; gap: .2rem; text-align: left; padding: .8rem 1rem; border: 1px solid #d5dce7; border-radius: 12px; background: #fff; font-weight: 600; cursor: pointer; }
+.role-picker button small { font-weight: 400; color: #5c6878; font-size: .8rem; }
+.role-picker button.is-on { border-color: var(--rg-blue, #194ed2); box-shadow: 0 0 0 3px #194ed233; }
+@media (max-width: 480px) { .role-picker { grid-template-columns: 1fr; } }

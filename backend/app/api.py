@@ -33,6 +33,10 @@ class RegisterBody(BaseModel):
     services: list[Service] = Field(min_length=1)
     palm_consent: bool
     face_consent: bool = False
+    b1id_role: Literal["teacher", "student"] | None = None
+    b1id_student_id: str | None = Field(default=None, max_length=30)
+    b1id_university: str | None = Field(default=None, max_length=30)
+    b1id_program: str | None = Field(default=None, max_length=60)
 
     @field_validator("email")
     @classmethod
@@ -89,13 +93,20 @@ def register(body: RegisterBody, request: Request, response: Response):
     if not body.palm_consent:
         raise HTTPException(422, "palm_consent_required")
     services = sorted(set(body.services))
+    # B1ID needs a role; Pay-only accounts get none and so never appear in B1ID.
+    role = body.b1id_role if "b1id" in services else None
+    if "b1id" in services and role is None:
+        raise HTTPException(422, "b1id_role_required")
+    student = role == "student"
     try:
         with engine.begin() as conn:
             user_id = str(conn.execute(text(
-                "insert into core.users (full_name, phone, email, username, password_hash) "
-                "values (:n, :p, :e, :u, :h) returning id"),
+                "insert into core.users (full_name, phone, email, username, password_hash, b1id_role, "
+                "b1id_student_id, b1id_university, b1id_program) values (:n, :p, :e, :u, :h, :r, :si, :un, :pr) returning id"),
                 {"n": body.full_name.strip(), "p": body.phone, "e": body.email, "u": body.username,
-                 "h": hash_password(body.password)}).scalar_one())
+                 "h": hash_password(body.password), "r": role,
+                 "si": body.b1id_student_id if student else None, "un": body.b1id_university if student else None,
+                 "pr": body.b1id_program if student else None}).scalar_one())
             for service in services:
                 conn.execute(text(
                     "insert into core.biometric_consents (user_id, service_id, modality, consent_version, status) "
@@ -221,7 +232,7 @@ def client_ip(request: Request) -> str:
 
 
 def account_summary(conn, user_id: str) -> dict:
-    user = conn.execute(text("select id, full_name, email, username from core.users where id = :u"),
+    user = conn.execute(text("select id, full_name, email, username, b1id_role, b1id_student_id from core.users where id = :u"),
                         {"u": user_id}).one()
     services = [r[0] for r in conn.execute(text(
         "select service_id from core.user_services where user_id = :u and status = 'active' order by service_id"),
@@ -233,6 +244,7 @@ def account_summary(conn, user_id: str) -> dict:
                              "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m)"),
                         {"u": user_id, "m": face_infer.MODEL_NAME}).scalar_one()
     return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username,
+            "b1id_role": user.b1id_role, "b1id_student_id": user.b1id_student_id,
             "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face)}
 
 

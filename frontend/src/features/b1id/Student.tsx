@@ -1,32 +1,25 @@
-import { CalendarDays, CheckCircle2, CircleAlert, Fingerprint, GraduationCap, Hand, History, ScanFace, ScanLine } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarDays, CheckCircle2, CircleAlert, Fingerprint, GraduationCap, Hand, LogOut, ScanFace, ScanLine } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { registrationLink } from '../account/registration'
 import type { B1idSession } from './data/auth'
-import { findTeacher, isToday } from './data/mock'
-import { coursesOfStudent, findStudent, openSessionFor, sessionsFor, statusOf, studentRate, useExcuses, useLinked, useSessions } from './data/store'
+import { b1id, useResource } from './data/api'
+import { statusOf } from './data/types'
 import { useFormat } from './format'
 import { useB1idLanguage as useLanguage } from './i18n'
 import { MethodTag, Schedule, StatusPill } from './ui'
-import { StudentExcuse } from './StudentExcuse'
-import { findUniversity } from '../account/universities'
 
-/** Student dashboard: information only. Check-in happens at the classroom terminal, not on the phone. */
+const joinError: Record<string, string> = { course_not_found: 'No class has this code.', network: 'Cannot reach the BioOne backend.' }
+
+/** Student dashboard: join classes with a code, see today's check-in state and your own attendance. Check-in itself happens at the teacher's camera. */
 export function Student({ session }: { session: B1idSession }) {
   const { t } = useLanguage()
   const format = useFormat()
-  const sessions = useSessions()
-  const linked = useLinked()
-  useExcuses() // approved excuses change statuses
-  const studentId = session.studentId ?? ''
-  const student = findStudent(studentId, linked)
-  const joinedAt = linked.find(item => item.id === studentId)?.joinedAt ?? 0 // GUESS: teacher-added classes count from the start for the student view
-  const myCourses = coursesOfStudent(studentId, linked)
-
-  const history = myCourses
-    .flatMap(course => sessionsFor(sessions, course.id).filter(item => (item.closedAt ?? Infinity) >= joinedAt).map(item => ({ course, item })))
-    .sort((a, b) => b.item.openedAt - a.item.openedAt)
-    .slice(0, 10)
-
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const list = useResource(() => b1id.courses(), 'courses', 4000)
+  const courses = list.data ?? []
   const enrolled = session.enrolled
   const canCheckIn = session.b1idActive && enrolled.length > 0
 
@@ -34,33 +27,42 @@ export function Student({ session }: { session: B1idSession }) {
     <div className="b1id-student">
       <div className="b1id-grid is-student">
         <section className="service-panel attendance-panel" aria-labelledby="today-title">
-          <div className="panel-bar">
-            <span><GraduationCap size={18} aria-hidden="true" /> {t('My classes')}</span>
-            <span>{findUniversity(student?.university ?? 'num')?.short} · {studentId}</span>
-          </div>
+          <div className="panel-bar"><span><GraduationCap size={18} aria-hidden="true" /> {t('My classes')}</span><span>{session.studentId ?? ''}</span></div>
           <div className="panel-body">
             <h2 id="today-title" className="sr-only">{t('My classes')}</h2>
-            {!myCourses.length && <p className="roster-note">{t('You are not on any class roster yet.')}</p>}
+            <form className="b1id-join" onSubmit={async event => {
+              event.preventDefault()
+              setBusy(true); setError('')
+              const result = await b1id.join(code)
+              setBusy(false)
+              if (result.ok) { setCode(''); await list.reload() } else setError(result.code)
+            }}>
+              <label className="b1id-field">{t('Join a class with its code')}
+                <input value={code} onChange={event => { setCode(event.target.value.toUpperCase()); setError('') }} maxLength={12} minLength={4} required autoCapitalize="characters" placeholder="ABC123" />
+              </label>
+              <button className="b1id-btn" disabled={busy}>{t('Join class')}</button>
+              {error && <p className="b1id-error" role="alert">{t(joinError[error] ?? joinError.network)}</p>}
+            </form>
+            {!list.loading && !courses.length && <p className="roster-note">{t('You are not on any class roster yet. Ask your teacher for the join code.')}</p>}
             <ul className="b1id-class-cards">
-              {myCourses.map(course => {
-                const open = openSessionFor(sessions, course.id)
-                const record = open?.records[studentId]
-                return (
-                  <li key={course.id} className={open ? 'is-active' : undefined}>
-                    <div>
-                      <p className="course-code">{course.code}{isToday(course) && <em className="b1id-today">{t('Today')}</em>}</p>
-                      <strong>{t(course.title)}</strong>
-                      <small><Schedule course={course} /> · {findTeacher(course.teacherId)?.name}</small>
-                    </div>
-                    {!open ? <span className="roster-note">{t('Check-in not open')}</span>
-                      : record ? <span className="b1id-done"><StatusPill status={record.status} /><small>{format.time(record.at)} · <MethodTag method={record.method} /></small></span>
-                      : <span className="b1id-live"><ScanLine size={14} aria-hidden="true" /> {t('Open now: scan at the classroom terminal')}</span>}
-                  </li>
-                )
-              })}
+              {courses.map(course => (
+                <li key={course.id} className={course.openSession ? 'is-active' : undefined}>
+                  <div>
+                    <p className="course-code">{course.code}</p>
+                    <strong>{course.title}</strong>
+                    <small><Schedule course={course} />{course.teacher ? ` · ${course.teacher}` : ''}</small>
+                  </div>
+                  {course.openSession
+                    ? <span className="b1id-live"><ScanLine size={14} aria-hidden="true" /> {t('Open now: show your palm or face to the teacher’s camera')}</span>
+                    : <span className="roster-note">{t('Check-in not open')}</span>}
+                  <button type="button" className="b1id-ghost is-danger" onClick={() => { if (window.confirm(t('Leave this class?'))) void b1id.leave(course.id).then(() => list.reload()) }}>
+                    <LogOut size={14} aria-hidden="true" />{t('Leave')}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
-          <p className="panel-foot">{t('Check in with your palm or face at the terminal by the classroom door.')}</p>
+          <p className="panel-foot">{t('Check in with your palm or face at your teacher’s camera during class.')}</p>
         </section>
 
         <section className="b1id-card b1id-bio" aria-labelledby="bio-title">
@@ -71,48 +73,42 @@ export function Student({ session }: { session: B1idSession }) {
             <li><CheckCircle2 size={18} aria-hidden="true" /><span>{t('B1ID consent')}</span>{session.b1idActive ? <Ok text={t('Granted')} /> : <Missing text={t('Not given')} />}</li>
           </ul>
           <p className="b1id-muted">
-            {canCheckIn
-              ? t('You can check in at the classroom terminal. Only a template is stored, never your photo.')
-              : t('Enroll a palm or face and give B1ID consent before you can check in at the terminal.')}
+            {canCheckIn ? t('You can check in at your teacher’s camera. Only a template is stored, never your photo.') : t('Enroll a palm or face and give B1ID consent before you can check in.')}
           </p>
           {!canCheckIn && <Link className="b1id-btn" to={registrationLink('/b1id')}>{t('Enroll in BioOne')}</Link>}
-          {session.mode === 'demo' && <p className="b1id-muted b1id-small">{t('Demo account: enrollment status is fictional.')}</p>}
         </section>
       </div>
 
-      {myCourses.length > 0 && <StudentExcuse studentId={studentId} courses={myCourses} />}
+      {courses.map(course => <MyAttendance key={course.id} courseId={course.id} title={`${course.code} · ${course.title}`} userId={session.userId} format={format} />)}
+    </div>
+  )
+}
 
-      <section className="b1id-card" aria-labelledby="mine-title">
-        <h2 id="mine-title"><CalendarDays size={18} aria-hidden="true" />{t('My attendance')}</h2>
-        <ul className="b1id-rates">
-          {myCourses.map(course => {
-            const rate = studentRate(sessions, course.id, studentId, joinedAt)
+function MyAttendance({ courseId, title, userId, format }: { courseId: string; title: string; userId: string; format: ReturnType<typeof useFormat> }) {
+  const { t } = useLanguage()
+  const detail = useResource(() => b1id.course(courseId), courseId, 4000)
+  const sessions = detail.data?.sessions ?? []
+  const closed = sessions.filter(item => item.closedAt)
+  const attended = closed.filter(item => ['present', 'late'].includes(statusOf(item, userId))).length
+  return (
+    <section className="b1id-card" aria-label={title}>
+      <h2><CalendarDays size={18} aria-hidden="true" />{title}</h2>
+      <p className="b1id-muted">{closed.length ? `${t('Attended')}: ${attended}/${closed.length}` : t('No closed sessions yet.')}</p>
+      {sessions.length > 0 && (
+        <ul className="b1id-history is-student">
+          {sessions.map(item => {
+            const record = item.records[userId]
             return (
-              <li key={course.id} className={rate && rate.rate < 70 ? 'is-low' : undefined}>
-                <span><span className="course-code">{course.code}</span><strong>{t(course.title)}</strong></span>
-                <span className="b1id-rate" aria-hidden="true"><span style={{ width: `${rate?.rate ?? 0}%` }} /></span>
-                <span className="b1id-rate-text">{rate ? `${rate.rate}% · ${rate.attended}/${rate.total}` : '—'}</span>
+              <li key={item.id}>
+                <span><strong>{format.date(item.openedAt)}</strong><small>{format.time(item.openedAt)}</small></span>
+                <span className="b1id-history-meta">{record && <><MethodTag method={record.method} />{format.time(record.at)}{record.edited && <em> · {t('edited')}</em>}</>}</span>
+                <StatusPill status={statusOf(item, userId)} />
               </li>
             )
           })}
         </ul>
-        <h3 className="b1id-subhead"><History size={16} aria-hidden="true" />{t('Recent sessions')}</h3>
-        {history.length ? (
-          <ul className="b1id-history is-student">
-            {history.map(({ course, item }) => {
-              const record = item.records[studentId]
-              return (
-                <li key={item.id}>
-                  <span><strong>{format.date(item.openedAt)}</strong><small>{course.code} · {t(course.title)}</small></span>
-                  <span className="b1id-history-meta">{record && <><MethodTag method={record.method} />{format.time(record.at)}{record.edited && <em> · {t('edited')}</em>}</>}</span>
-                  <StatusPill status={statusOf(item, studentId)} />
-                </li>
-              )
-            })}
-          </ul>
-        ) : <p className="roster-note">{t('No sessions yet.')}</p>}
-      </section>
-    </div>
+      )}
+    </section>
   )
 }
 

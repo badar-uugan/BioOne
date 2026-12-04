@@ -1,10 +1,10 @@
-import { BadgeCheck, Hand, MousePointerClick, PenLine, ScanFace } from 'lucide-react'
+import { BadgeCheck, Hand, PenLine, ScanFace } from 'lucide-react'
 import { useB1idLanguage as useLanguage } from './i18n'
-import type { Course, DisplayStatus, Method, Modality } from './data/mock'
+import type { DisplayStatus, Method, Modality } from './data/types'
 import { initials, statusLabels } from './format'
 
-const methodIcons = { palm: Hand, face: ScanFace, demo: MousePointerClick, manual: PenLine }
-const methodLabels: Record<Method, string> = { palm: 'Palm', face: 'Face', demo: 'Demo check-in', manual: 'Manual' }
+const methodIcons = { palm: Hand, face: ScanFace, manual: PenLine }
+const methodLabels: Record<Method, string> = { palm: 'Palm', face: 'Face', manual: 'Manual' }
 
 export function StatusPill({ status }: { status: DisplayStatus }) {
   const { t } = useLanguage()
@@ -39,7 +39,6 @@ export function Avatar({ name }: { name: string }) {
   return <span className="b1id-avatar" aria-hidden="true">{initials(name)}</span>
 }
 
-export function Schedule({ course }: { course: Course }) {
-  const { t } = useLanguage()
-  return <>{course.days.map(day => t(day)).join(' · ')} {course.time} · {t(course.room)}</>
+export function Schedule({ course }: { course: { schedule?: string; room?: string } }) {
+  return <>{[course.schedule, course.room].filter(Boolean).join(' · ')}</>
 }

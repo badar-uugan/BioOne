@@ -1,5 +1,5 @@
 import { useLanguage } from '../../app/language'
-import type { DisplayStatus } from './data/mock'
+import type { DisplayStatus } from './data/types'
 
 export const statusLabels: Record<DisplayStatus, string> = {
   present: 'Present',

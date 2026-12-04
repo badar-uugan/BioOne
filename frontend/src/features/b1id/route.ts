@@ -15,10 +15,4 @@ export const route = {
   ],
 } satisfies RouteObject
 
-/** Classroom door terminal lives outside /b1id on purpose: it is the room's device, not a student's page. */
-export const checkinRoute = {
-  path: '/demo-checkin',
-  lazy: async () => ({ Component: (await import('./checkin/CheckinPage')).CheckinPage }),
-} satisfies RouteObject
-
 export { product }

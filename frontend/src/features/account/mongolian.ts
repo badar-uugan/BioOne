@@ -194,4 +194,8 @@ export const accountMongolian: Record<string, string> = {
   'Strong': 'Хүчтэй',
   'Step': 'Алхам',
   'Log in': 'Нэвтрэх',
+  'I am a': 'Би бол',
+  'Teacher': 'Багш',
+  'Join classes and check in with your palm or face.': 'Хичээлд нэгдэж, алгаа эсвэл нүүрээрээ ирц бүртгүүлнэ.',
+  'Create classes and take attendance with the camera.': 'Хичээл үүсгэж, камераар ирц бүртгэнэ.',
 }

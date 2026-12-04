@@ -8,12 +8,12 @@ import { api } from './api'
 import { FaceCapture } from './FaceCapture'
 import { PalmCapture } from './PalmCapture'
 import { say } from '../b1pay/pos/voice'
-import { saveServiceProfile } from './serviceProfiles'
 import { PasswordInput } from '../../shared/PasswordInput'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
 import './register.css'
 
 type Service = 'b1pay' | 'b1id'
+type B1idRole = 'teacher' | 'student'
 type Step = 'services' | 'details' | 'consent' | 'palm' | 'face' | 'done'
 type VerifyResult = { matched: boolean; score: number; threshold: number }
 const steps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
@@ -44,7 +44,7 @@ const emptyForm = {
 type Form = typeof emptyForm
 type Errors = Partial<Record<keyof Form, string>>
 
-function validate(form: Form, services: Service[]): Errors {
+function validate(form: Form, services: Service[], role: B1idRole): Errors {
   const e: Errors = {}
   if (form.fullName.trim().length < 2) e.fullName = 'Enter your full name.'
   if (!/^\+?[0-9 ]{8,15}$/.test(form.phone.trim())) e.phone = 'Enter a valid phone number.'
@@ -52,7 +52,7 @@ function validate(form: Form, services: Service[]): Errors {
   if (!/^[A-Za-z0-9_.]{3,32}$/.test(form.username)) e.username = '3–32 letters, digits, _ or .'
   if (form.password.length < 8) e.password = 'Use at least 8 characters.'
   if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
-  if (services.includes('b1id')) {
+  if (services.includes('b1id') && role === 'student') {
     if (!findUniversity(form.university)) e.university = 'Choose your university.'
     else if (!isValidStudentId(form.university, form.studentId)) e.studentId = findUniversity(form.university)!.rule
   }
@@ -78,6 +78,7 @@ export function Register() {
     return s === 'b1pay' || s === 'b1id' ? [s] : []
   })
   const [form, setForm] = useState<Form>(emptyForm)
+  const [role, setRole] = useState<B1idRole>('student')
   const [touched, setTouched] = useState(false)
   const [blurred, setBlurred] = useState<Partial<Record<keyof Form, boolean>>>({})
   const stepRef = useRef<HTMLDivElement>(null)
@@ -92,7 +93,7 @@ export function Register() {
   const [palmAttempt, setPalmAttempt] = useState(0)
   const [verifyOpen, setVerifyOpen] = useState(false)
 
-  const errors = useMemo(() => validate(form, services), [form, services])
+  const errors = useMemo(() => validate(form, services, role), [form, services, role])
   const strength = passwordStrength(form.password)
 
   // Move focus to the new step so keyboard and screen-reader users land at its start.
@@ -115,6 +116,10 @@ export function Register() {
     const response = await api<{ user_id: string }>('/api/auth/register', {
       full_name: form.fullName.trim(), email: form.email.trim(), phone: form.phone.replace(/\s/g, ''),
       username: form.username, password: form.password, services, palm_consent: true, face_consent: true,
+      ...(services.includes('b1id') ? {
+        b1id_role: role,
+        ...(role === 'student' ? { b1id_student_id: normalizeStudentId(form.studentId), b1id_university: form.university, b1id_program: form.program } : {}),
+      } : {}),
     })
     setBusy(false)
     if (!response.ok) {
@@ -123,9 +128,6 @@ export function Register() {
       return
     }
     setUserId(response.data.user_id)
-    await saveServiceProfile(response.data.user_id, {
-      b1id: services.includes('b1id') ? { university: form.university, studentId: normalizeStudentId(form.studentId), program: form.program } : undefined,
-    })
     go('palm')
   }
 
@@ -231,7 +233,16 @@ export function Register() {
         )}
         {services.includes('b1id') && (
           <motion.div key="b1id" className="form-section form-b1id" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <h3>B1ID <span>{t('Student')}</span></h3>
+            <h3>B1ID <span>{t(role === 'teacher' ? 'Teacher' : 'Student')}</span></h3>
+            <div className="role-picker" role="radiogroup" aria-label={t('I am a')}>
+              {(['student', 'teacher'] as const).map(r => (
+                <button key={r} type="button" role="radio" aria-checked={role === r} className={role === r ? 'is-on' : undefined} onClick={() => setRole(r)}>
+                  {t(r === 'student' ? 'Student' : 'Teacher')}
+                  <small>{t(r === 'student' ? 'Join classes and check in with your palm or face.' : 'Create classes and take attendance with the camera.')}</small>
+                </button>
+              ))}
+            </div>
+            {role === 'student' && <>
             <label className={`register-field${touched && errors.university ? ' has-error' : ''}`}>
               {t('University')}
               <select name="university" value={form.university} aria-invalid={Boolean(touched && errors.university)}
@@ -253,6 +264,7 @@ export function Register() {
                 </select>
               </label>
             </div>
+            </>}
           </motion.div>
         )}
       </AnimatePresence>

@@ -8,26 +8,28 @@ import { api } from './api'
 import { FaceCapture } from './FaceCapture'
 import { PalmCapture } from './PalmCapture'
 import { say } from '../b1pay/pos/voice'
-import { saveServiceProfile } from './serviceProfiles'
+import { programGroups, programs } from './programs'
 import { PasswordInput } from '../../shared/PasswordInput'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
-import { refreshB1idSession } from '../b1id/data/auth'
+import { refreshB1attendSession } from '../b1attend/data/auth'
 import './register.css'
 
-type Service = 'b1pay' | 'b1id'
+type Service = 'b1pay' | 'b1attend'
 type Step = 'services' | 'details' | 'consent' | 'reauth' | 'palm' | 'face' | 'done'
 type VerifyResult = { matched: boolean; score: number; threshold: number }
 type Me = { full_name: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
 const registerSteps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
-// /register?enroll=b1id: a signed-in user adds or replaces palm and face templates; no new account.
+// /register?enroll=b1attend: a signed-in user adds or replaces palm and face templates; no new account.
 const enrollSteps: Step[] = ['reauth', 'palm', 'face', 'done']
 const stepLabels: Record<Step, string> = { services: 'Services', details: 'Details', consent: 'Consent', reauth: 'Password', palm: 'Palm', face: 'Face', done: 'Done' }
 
 const errorText: Record<string, string> = {
-  account_unavailable: 'An account with this email, phone or username already exists. If it is yours, log in instead.',
+  account_unavailable: 'This username or student ID is already registered. If it is yours, log in instead.',
   bad_credentials: 'The password is not correct.',
   login_required: 'Your sign-in has expired. Log in again.',
-  invalid_input: 'Check the form: name, email, phone, username (3–32 letters, digits, _ or .) and a password of at least 8 characters.',
+  invalid_input: 'Check the form: name, username (3–32 letters, digits, _ or .), a password of at least 8 characters and a 4-digit PIN.',
+  pin_required: 'Set a 4-digit PIN for B1Pay.',
+  student_profile_required: 'Choose your university and enter your student ID.',
   palm_consent_required: 'Palm consent is required for each selected service.',
   poor_quality: 'The palm images were too dark, flat or blurry. Try again with better light.',
   inconsistent_samples: 'The samples did not look like the same palm. Hold still and try again.',
@@ -40,25 +42,28 @@ const errorText: Record<string, string> = {
   network: 'The server could not be reached.',
 }
 
-// Fictional program list for the B1ID demo. Replace with the real faculty list later.
-const programs = ['Computer science', 'Software engineering', 'Applied mathematics', 'Information systems']
-
 const emptyForm = {
-  fullName: '', phone: '', email: '', username: '', password: '', confirm: '',
+  fullName: '', username: '', password: '', confirm: '', pin: '', pinConfirm: '',
   university: '', studentId: '', program: programs[0],
 }
 type Form = typeof emptyForm
 type Errors = Partial<Record<keyof Form, string>>
 
+/** Same rule as easy_pin() in backend/app/api.py. */
+const isEasyPin = (pin: string) => new Set(pin).size === 1 || '0123456789'.includes(pin) || '9876543210'.includes(pin)
+
 function validate(form: Form, services: Service[]): Errors {
   const e: Errors = {}
   if (form.fullName.trim().length < 2) e.fullName = 'Enter your full name.'
-  if (!/^\+?[0-9 ]{8,15}$/.test(form.phone.trim())) e.phone = 'Enter a valid phone number.'
-  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email.'
   if (!/^[A-Za-z0-9_.]{3,32}$/.test(form.username)) e.username = '3–32 letters, digits, _ or .'
   if (form.password.length < 8) e.password = 'Use at least 8 characters.'
   if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
-  if (services.includes('b1id')) {
+  if (services.includes('b1pay')) {
+    if (!/^\d{4}$/.test(form.pin)) e.pin = 'PIN must be 4 digits.'
+    else if (isEasyPin(form.pin)) e.pin = 'Avoid easy PINs like 1111 or 1234.'
+    if (form.pinConfirm !== form.pin) e.pinConfirm = 'PINs do not match.'
+  }
+  if (services.includes('b1attend')) {
     if (!findUniversity(form.university)) e.university = 'Choose your university.'
     else if (!isValidStudentId(form.university, form.studentId)) e.studentId = findUniversity(form.university)!.rule
   }
@@ -76,7 +81,7 @@ export function Register() {
     else if (what === 'face') say('camera_denied', voiceLang) // the palm step already asked for camera access
   }
   const [params] = useSearchParams()
-  const enrollFor = params.get('enroll') === 'b1id' ? 'b1id' : null
+  const enrollFor = params.get('enroll') === 'b1attend' ? 'b1attend' : null
   const steps = enrollFor ? enrollSteps : registerSteps
   const [step, setStep] = useState<Step>(enrollFor ? 'reauth' : 'services')
   // Enrollment mode: who is signed in (undefined while checking, null when not signed in).
@@ -86,13 +91,13 @@ export function Register() {
   const [direction, setDirection] = useState(1)
   const [services, setServices] = useState<Service[]>(() => {
     const s = params.get('service')
-    return s === 'b1pay' || s === 'b1id' ? [s] : []
+    return s === 'b1pay' || s === 'b1attend' ? [s] : []
   })
   const [form, setForm] = useState<Form>(emptyForm)
   const [touched, setTouched] = useState(false)
   const [blurred, setBlurred] = useState<Partial<Record<keyof Form, boolean>>>({})
   const stepRef = useRef<HTMLDivElement>(null)
-  const [consent, setConsent] = useState<Record<Service, boolean>>({ b1pay: false, b1id: false })
+  const [consent, setConsent] = useState<Record<Service, boolean>>({ b1pay: false, b1attend: false })
   const [userId, setUserId] = useState<string | null>(null)
   const [palmSaved, setPalmSaved] = useState(false)
   const [faceSaved, setFaceSaved] = useState(false)
@@ -111,7 +116,7 @@ export function Register() {
   useEffect(() => { stepRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }) }, [step])
   const index = steps.indexOf(step)
   const fail = (code: string) => { setErrorCode(code); setError(errorText[code] ?? 'Something went wrong. Try again.') }
-  const loginPath = enrollFor === 'b1id' || services.includes('b1id') ? '/b1id/login' : '/b1pay/login'
+  const loginPath = enrollFor === 'b1attend' || services.includes('b1attend') ? '/b1attend/login' : '/b1pay/login'
 
   // Errors sit at the top of the step; bring them into view once the step has animated in.
   useEffect(() => {
@@ -146,8 +151,12 @@ export function Register() {
     if (userId) return go('palm') // already created (user came back to this step)
     setBusy(true); setError('')
     const response = await api<{ user_id: string }>('/api/auth/register', {
-      full_name: form.fullName.trim(), email: form.email.trim(), phone: form.phone.replace(/\s/g, ''),
-      username: form.username, password: form.password, services, palm_consent: true, face_consent: true,
+      full_name: form.fullName.trim(), username: form.username, password: form.password, services,
+      palm_consent: true, face_consent: true,
+      pin: services.includes('b1pay') ? form.pin : undefined,
+      b1attend: services.includes('b1attend')
+        ? { university: form.university, student_id: normalizeStudentId(form.studentId), program: form.program }
+        : undefined,
     })
     setBusy(false)
     if (!response.ok) {
@@ -157,9 +166,6 @@ export function Register() {
       return
     }
     setUserId(response.data.user_id)
-    await saveServiceProfile(response.data.user_id, {
-      b1id: services.includes('b1id') ? { university: form.university, studentId: normalizeStudentId(form.studentId), program: form.program } : undefined,
-    })
     go('palm')
   }
 
@@ -174,7 +180,7 @@ export function Register() {
   }
 
   async function finishEnrollment() {
-    await refreshB1idSession() // dashboard shows the new palm/face status
+    await refreshB1attendSession() // dashboard shows the new palm/face status
     go('done')
   }
 
@@ -234,7 +240,7 @@ export function Register() {
 
   if (step === 'services') {
     body = <>
-      <Heading title="Choose your services" text="One BioOne account. Pick B1Pay, B1ID or both. You can add the other one later." />
+      <Heading title="Choose your services" text="One BioOne account. Pick B1Pay, B1Attend or both. You can add the other one later." />
       <fieldset className="service-grid">
         <legend className="sr-only">{t('Select services')}</legend>
         {activeProducts.map(({ name, path, summary, icon: Icon }) => {
@@ -246,7 +252,7 @@ export function Register() {
               <span className="service-tile-icon"><Icon aria-hidden="true" /></span>
               <strong>{name}</strong>
               <small>{t(summary)}</small>
-              <span className="service-tile-fields">{t(id === 'b1pay' ? 'Adds: demo wallet' : 'Adds: student ID, program')}</span>
+              <span className="service-tile-fields">{t(id === 'b1pay' ? 'Adds: demo wallet, PIN' : 'Adds: university, student ID, program')}</span>
               <span className="service-tile-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
             </label>
           )
@@ -261,10 +267,6 @@ export function Register() {
       <div className="form-section">
         <h3>{t('BioOne account')}</h3>
         {field('fullName', 'Full name', { autoComplete: 'name' })}
-        <div className="form-row">
-          {field('phone', 'Phone', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '+976 9911 2233' })}
-          {field('email', 'Email', { type: 'email', inputMode: 'email', autoComplete: 'email', spellCheck: false })}
-        </div>
         {field('username', 'Username', { autoComplete: 'username', autoCapitalize: 'none', spellCheck: false }, '3–32 letters, digits, _ or .')}
         <div className="form-row">
           {field('password', 'Password', { type: 'password', autoComplete: 'new-password' }, 'At least 8 characters.')}
@@ -282,11 +284,15 @@ export function Register() {
           <motion.div key="b1pay" className="form-section form-b1pay" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <h3>B1Pay <span>{t('Wallet')}</span></h3>
             <p className="form-note">{t('A demo wallet with fictional money is created. Payments need your palm, your face and your confirmation at the POS.')}</p>
+            <div className="form-row">
+              {field('pin', 'Wallet PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off', pattern: '[0-9]*' }, 'Asked at the POS for large payments.')}
+              {field('pinConfirm', 'Confirm PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off', pattern: '[0-9]*' })}
+            </div>
           </motion.div>
         )}
-        {services.includes('b1id') && (
-          <motion.div key="b1id" className="form-section form-b1id" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <h3>B1ID <span>{t('Student')}</span></h3>
+        {services.includes('b1attend') && (
+          <motion.div key="b1attend" className="form-section form-b1attend" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <h3>B1Attend <span>{t('Student')}</span></h3>
             <label className={`register-field${touched && errors.university ? ' has-error' : ''}`}>
               {t('University')}
               <select name="university" value={form.university} aria-invalid={Boolean(touched && errors.university)}
@@ -304,7 +310,11 @@ export function Register() {
               <label className="register-field">
                 {t('Program')}
                 <select value={form.program} onChange={set('program')}>
-                  {programs.map(p => <option key={p} value={p}>{t(p)}</option>)}
+                  {programGroups.map(g => (
+                    <optgroup key={g.group} label={t(g.group)}>
+                      {g.programs.map(p => <option key={p} value={p}>{t(p)}</option>)}
+                    </optgroup>
+                  ))}
                 </select>
               </label>
             </div>
@@ -332,10 +342,10 @@ export function Register() {
           <label key={s} className={`consent-card${consent[s] ? ' is-on' : ''}`}>
             <input type="checkbox" checked={consent[s]} onChange={e => setConsent(c => ({ ...c, [s]: e.target.checked }))} />
             <span>
-              <strong>{s === 'b1pay' ? 'B1Pay' : 'B1ID'}</strong>
+              <strong>{s === 'b1pay' ? 'B1Pay' : 'B1Attend'}</strong>
               <small>{t(s === 'b1pay'
                 ? 'I allow B1Pay to use my palm and face templates to find my account at the POS (1:N). A match alone never moves money.'
-                : 'I allow B1ID to use my palm and face templates to record my class attendance.')}</small>
+                : 'I allow B1Attend to use my palm and face templates to record my class attendance.')}</small>
             </span>
           </label>
         ))}
@@ -356,7 +366,7 @@ export function Register() {
     if (me === undefined) body = <p className="register-wait">{t('Checking…')}</p>
     else if (me === null) {
       body = <>
-        <Heading title="Log in first" text="Palm and face registration is for a signed-in BioOne account. Log in with your email or username and password, then come back here." />
+        <Heading title="Log in first" text="Palm and face registration is for a signed-in BioOne account. Log in with your username and password, then come back here." />
         <p className="register-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> {t('You are not signed in, or this is a demo account.')}</p>
       </>
       footer = <>
@@ -376,7 +386,7 @@ export function Register() {
         </form>
       </>
       footer = <>
-        <Link className="btn btn-secondary" to="/b1id/dashboard"><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</Link>
+        <Link className="btn btn-secondary" to="/b1attend/dashboard"><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</Link>
         <button type="submit" form="reauth-form" className="btn btn-primary" disabled={busy || !reauthPassword}>
           {t(busy ? 'Checking…' : 'Continue')} <ArrowRight size={16} aria-hidden="true" />
         </button>
@@ -419,11 +429,11 @@ export function Register() {
         <li><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('saved on the server')}</li>
       </ul>
       <div className="done-actions">
-        <Link className="btn btn-primary" to="/b1id/dashboard">{t('Back to B1ID')} <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="btn btn-primary" to="/b1attend/dashboard">{t('Back to B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     </div>
   } else {
-    const names = services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1ID')).join(', ')
+    const names = services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1Attend')).join(', ')
     body = <div className="register-done" role="status">
       <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
         <CheckCircle2 size={48} aria-hidden="true" />
@@ -449,7 +459,7 @@ export function Register() {
       {errorBox}
       <div className="done-actions">
         {services.includes('b1pay') && <Link className="btn btn-primary" to="/b1pay">{t('Open B1Pay')} <ArrowRight size={16} aria-hidden="true" /></Link>}
-        {services.includes('b1id') && <Link className={`btn ${services.includes('b1pay') ? 'btn-secondary' : 'btn-primary'}`} to="/b1id">{t('Open B1ID')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+        {services.includes('b1attend') && <Link className={`btn ${services.includes('b1pay') ? 'btn-secondary' : 'btn-primary'}`} to="/b1attend">{t('Open B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>}
         <Link className="btn btn-secondary" to="/">{t('Back to BioOne')}</Link>
       </div>
     </div>

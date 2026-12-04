@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { sha256 } from '../../../shared/backend'
 
-export type Service = 'b1pay' | 'b1id'
+export type Service = 'b1pay' | 'b1attend'
 export type Account = { id: string; name: string; email: string; services: Service[] }
 export type Session = { mode: 'api' | 'demo'; account: Account; token?: string }
 type StoredAccount = Account & { passwordHash: string; createdAt: number }
@@ -90,7 +90,7 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
 type ApiAccount = { id: string; full_name: string; email: string; services: string[] }
 const fromApi = (me: ApiAccount): Account => ({
   id: me.id, name: me.full_name, email: me.email,
-  services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1id'),
+  services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1attend'),
 })
 
 export async function signOut() {

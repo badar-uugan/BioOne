@@ -3,7 +3,7 @@
   --service-tint: #e7efff;
   background: linear-gradient(125deg, #fff 32%, var(--service-tint) 130%);
 }
-.service-page[data-product="B1ID"] { --service-accent: #086861; --service-tint: #e1f4eb; }
+.service-page[data-product="B1Attend"] { --service-accent: #086861; --service-tint: #e1f4eb; }
 .service-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);

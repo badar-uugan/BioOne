@@ -40,11 +40,11 @@ export const pay = {
   palm: (id: string, samples: string[]) => step(`/payments/${id}/palm?${q}`, { samples }),
   face: (id: string, sample: string) => step(`/payments/${id}/face?${q}`, { sample }),
   /** A network failure retries with the SAME key, so a lost response can never debit twice. */
-  async confirm(id: string, key: string): Promise<PaymentResult> {
+  async confirm(id: string, key: string, pin?: string): Promise<PaymentResult> {
     for (let attempt = 0; ; attempt++) {
       try {
         const { status, body } = await call<PaymentResult>(`/payments/${id}/confirm`, {
-          method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ terminal_id: TERMINAL_ID }),
+          method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ terminal_id: TERMINAL_ID, pin: pin || null }),
         })
         if (status === 200) return body
         throw fail(status, body)

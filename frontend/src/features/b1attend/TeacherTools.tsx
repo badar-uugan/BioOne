@@ -3,10 +3,10 @@ import { AlertTriangle, Check, Download, Inbox, UserPlus, X } from 'lucide-react
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from '../account/universities'
 import { findCourse, type Course, type Session } from './data/mock'
 import {
-  addToRoster, decideExcuse, findStudent, joinedAt, rosterOf, statusOf, studentRate, useExcuses, useLinked, type AddResult,
+  addToRoster, decideExcuse, findStudent, joinedAt, rosterOf, statusOf, studentRate, useExcuses, useLinked,
 } from './data/store'
 import { statusLabels, useFormat } from './format'
-import { useB1idLanguage as useLanguage } from './i18n'
+import { useB1attendLanguage as useLanguage } from './i18n'
 import { Avatar } from './ui'
 
 /** GUESS: below this attendance rate, or after this many absences in a row, a student needs attention. */
@@ -32,16 +32,16 @@ export function AtRisk({ course, sessions }: { course: Course; sessions: Session
     return [{ id, name: findStudent(id, linked)?.name ?? id, rate, streak }]
   })
   return (
-    <section className="b1id-card" aria-labelledby="risk-title">
+    <section className="b1attend-card" aria-labelledby="risk-title">
       <h2 id="risk-title"><AlertTriangle size={18} aria-hidden="true" />{t('Students to watch')}</h2>
-      <p className="b1id-muted">{t('Attendance below {rate}% or {streak}+ absences in a row.').replace('{rate}', String(AT_RISK_RATE)).replace('{streak}', String(AT_RISK_STREAK))}</p>
+      <p className="b1attend-muted">{t('Attendance below {rate}% or {streak}+ absences in a row.').replace('{rate}', String(AT_RISK_RATE)).replace('{streak}', String(AT_RISK_STREAK))}</p>
       {rows.length ? (
-        <ul className="b1id-risk">
+        <ul className="b1attend-risk">
           {rows.map(row => (
             <li key={row.id}>
               <Avatar name={row.name} />
               <span><strong>{row.name}</strong><small>{row.id}</small></span>
-              <span className="b1id-risk-tags">
+              <span className="b1attend-risk-tags">
                 {row.rate && row.rate.rate < AT_RISK_RATE && <em>{row.rate.rate}% · {row.rate.attended}/{row.rate.total}</em>}
                 {row.streak >= AT_RISK_STREAK && <em>{t('{n} absences in a row').replace('{n}', String(row.streak))}</em>}
               </span>
@@ -63,10 +63,10 @@ export function ExcuseInbox({ courseIds }: { courseIds: string[] }) {
   const pending = mine.filter(item => item.status === 'pending')
   const decided = mine.filter(item => item.status !== 'pending').slice(0, 5)
   return (
-    <section className="b1id-card" aria-labelledby="inbox-title">
-      <h2 id="inbox-title"><Inbox size={18} aria-hidden="true" />{t('Excuse requests')}{pending.length > 0 && <span className="b1id-count">{pending.length}</span>}</h2>
+    <section className="b1attend-card" aria-labelledby="inbox-title">
+      <h2 id="inbox-title"><Inbox size={18} aria-hidden="true" />{t('Excuse requests')}{pending.length > 0 && <span className="b1attend-count">{pending.length}</span>}</h2>
       {!mine.length && <p className="roster-note">{t('No requests yet. Students send them from their dashboard.')}</p>}
-      <ul className="b1id-requests">
+      <ul className="b1attend-requests">
         {[...pending, ...decided].map(item => {
           const course = findCourse(item.courseId)
           return (
@@ -77,11 +77,11 @@ export function ExcuseInbox({ courseIds }: { courseIds: string[] }) {
                 <q>{item.reason}</q>
               </span>
               {item.status === 'pending' ? (
-                <span className="b1id-request-actions">
-                  <button type="button" className="b1id-btn" onClick={() => decideExcuse(item.id, true)}><Check size={15} aria-hidden="true" />{t('Approve')}</button>
-                  <button type="button" className="b1id-btn is-outline" onClick={() => decideExcuse(item.id, false)}><X size={15} aria-hidden="true" />{t('Reject')}</button>
+                <span className="b1attend-request-actions">
+                  <button type="button" className="b1attend-btn" onClick={() => decideExcuse(item.id, true)}><Check size={15} aria-hidden="true" />{t('Approve')}</button>
+                  <button type="button" className="b1attend-btn is-outline" onClick={() => decideExcuse(item.id, false)}><X size={15} aria-hidden="true" />{t('Reject')}</button>
                 </span>
-              ) : <span className={`b1id-request-state is-${item.status}`}>{t(item.status === 'approved' ? 'Approved' : 'Rejected')}</span>}
+              ) : <span className={`b1attend-request-state is-${item.status}`}>{t(item.status === 'approved' ? 'Approved' : 'Rejected')}</span>}
             </li>
           )
         })}
@@ -90,48 +90,53 @@ export function ExcuseInbox({ courseIds }: { courseIds: string[] }) {
   )
 }
 
-/** Adds a student to the class by university and student ID (checked against that university's format). */
-export function AddStudent({ course, onDone }: { course: Course; onDone: () => void }) {
+/**
+ * Adds a student by university and student ID. Only students who registered for B1Attend on BioOne are found
+ * (the backend checks the ID), so the class roster is exactly the gallery the camera searches.
+ */
+export function AddStudent({ course, onDone, onAdded }: { course: Course; onDone: () => void; onAdded?: () => void }) {
   const { t } = useLanguage()
   const [university, setUniversity] = useState('num')
   const [studentId, setStudentId] = useState('')
-  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
   const uni = findUniversity(university)
-  const id = normalizeStudentId(studentId)
-  const known = id ? findStudent(id) : undefined
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (!isValidStudentId(university, studentId)) return setMessage({ text: uni?.rule ?? 'Choose your university.', ok: false })
-    if (!known && name.trim().length < 2) return setMessage({ text: 'Enter the student name.', ok: false })
-    const result: AddResult = addToRoster(course.id, { id, name: known?.name ?? name.trim(), university })
-    setMessage({ text: result === 'already' ? 'This student is already in the class.' : 'Student added to the class.', ok: result !== 'already' })
-    if (result !== 'already') { setStudentId(''); setName('') }
+    setBusy(true)
+    const result = await addToRoster(course.id, university, normalizeStudentId(studentId))
+    setBusy(false)
+    if (!('student' in result)) {
+      return setMessage({ ok: false, text: result.kind === 'network' ? 'Cannot reach the BioOne backend.'
+        : 'No B1Attend student with this ID. The student must register on BioOne (B1Attend) and enroll a palm first.' })
+    }
+    if (result.kind === 'already') return setMessage({ ok: false, text: 'This student is already in the class.' })
+    setMessage({ ok: true, text: `${t('Student added to the class.')} ${result.student.name} · ${result.student.id}` })
+    setStudentId('')
+    onAdded?.()
   }
 
   return (
-    <form className="b1id-add" onSubmit={submit}>
-      <p className="b1id-label"><UserPlus size={15} aria-hidden="true" /> {t('Add a student to {course}').replace('{course}', course.code)}</p>
-      <div className="b1id-add-row">
-        <label className="b1id-field">{t('University')}
+    <form className="b1attend-add" onSubmit={submit}>
+      <p className="b1attend-label"><UserPlus size={15} aria-hidden="true" /> {t('Add a student to {course}').replace('{course}', course.code)}</p>
+      <div className="b1attend-add-row">
+        <label className="b1attend-field">{t('University')}
           <select value={university} onChange={event => { setUniversity(event.target.value); setMessage(null) }}>
             {universities.map(item => <option key={item.id} value={item.id}>{item.short}</option>)}
           </select>
         </label>
-        <label className="b1id-field">{t('Student ID')}
-          <input value={studentId} placeholder={uni?.example} autoCapitalize="characters" autoComplete="off"
+        <label className="b1attend-field">{t('Student ID')}
+          <input value={studentId} placeholder={uni?.example} autoCapitalize="characters" autoComplete="off" autoFocus
             onChange={event => { setStudentId(event.target.value); setMessage(null) }} />
         </label>
-        <label className="b1id-field">{t('Name')}
-          <input value={known?.name ?? name} disabled={Boolean(known)} placeholder={t('e.g. Б. Номин')} onChange={event => setName(event.target.value)} />
-        </label>
       </div>
-      <small className="b1id-muted">{t(uni?.rule ?? '')}</small>
-      {message && <p className={message.ok ? 'b1id-ok' : 'b1id-error'} role="status">{t(message.text)}</p>}
-      <div className="b1id-add-actions">
-        <button className="b1id-btn"><UserPlus size={15} aria-hidden="true" />{t('Add student')}</button>
-        <button type="button" className="b1id-ghost" onClick={onDone}>{t('Done')}</button>
+      <small className="b1attend-muted">{t('Only students registered for B1Attend on BioOne can be added.')} {t(uni?.rule ?? '')}</small>
+      {message && <p className={message.ok ? 'b1attend-ok' : 'b1attend-error'} role="status">{t(message.text)}</p>}
+      <div className="b1attend-add-actions">
+        <button className="b1attend-btn" disabled={busy}><UserPlus size={15} aria-hidden="true" />{t(busy ? 'Searching…' : 'Add student')}</button>
+        <button type="button" className="b1attend-ghost" onClick={onDone}>{t('Done')}</button>
       </div>
     </form>
   )
@@ -164,15 +169,15 @@ export function AttendanceMatrix({ course, sessions }: { course: Course; session
   }
 
   return (
-    <div className="b1id-matrix-wrap">
-      <div className="b1id-matrix-tools">
-        <span className="b1id-legend">
-          {(['present', 'late', 'absent', 'excused'] as const).map(key => <span key={key} className={`b1id-cell is-${key}`}>{t(statusLabels[key])}</span>)}
+    <div className="b1attend-matrix-wrap">
+      <div className="b1attend-matrix-tools">
+        <span className="b1attend-legend">
+          {(['present', 'late', 'absent', 'excused'] as const).map(key => <span key={key} className={`b1attend-cell is-${key}`}>{t(statusLabels[key])}</span>)}
         </span>
-        <button type="button" className="b1id-btn is-outline" onClick={exportAll}><Download size={15} aria-hidden="true" />{t('Export all sessions CSV')}</button>
+        <button type="button" className="b1attend-btn is-outline" onClick={exportAll}><Download size={15} aria-hidden="true" />{t('Export all sessions CSV')}</button>
       </div>
-      <div className="b1id-matrix-scroll">
-        <table className="b1id-matrix">
+      <div className="b1attend-matrix-scroll">
+        <table className="b1attend-matrix">
           <thead>
             <tr>
               <th scope="col">{t('Student')}</th>
@@ -184,9 +189,9 @@ export function AttendanceMatrix({ course, sessions }: { course: Course; session
               <tr key={id}>
                 <th scope="row">{findStudent(id, linked)?.name ?? id}</th>
                 {columns.map(item => {
-                  if ((item.closedAt ?? Infinity) < joinedAt(course.id, id)) return <td key={item.id} className="b1id-na">–</td>
+                  if ((item.closedAt ?? Infinity) < joinedAt(course.id, id)) return <td key={item.id} className="b1attend-na">–</td>
                   const status = statusOf(item, id)
-                  return <td key={item.id}><span className={`b1id-dot is-${letter[status]}`} title={t(statusLabels[status])} aria-label={t(statusLabels[status])} /></td>
+                  return <td key={item.id}><span className={`b1attend-dot is-${letter[status]}`} title={t(statusLabels[status])} aria-label={t(statusLabels[status])} /></td>
                 })}
               </tr>
             ))}

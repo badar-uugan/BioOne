@@ -36,5 +36,16 @@ export function useWallet(session: Session) {
       if (!res.ok) throw new ApiError(res.status, 'topup')
       await load()
     },
+    /** Set or change the 4-digit PIN; the server re-checks the account password. */
+    async setPin(pin: string, password: string): Promise<'ok' | 'bad_credentials' | 'pin_too_easy' | 'network'> {
+      const res = await fetch('/api/wallet/pin', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, password }),
+      }).catch(() => null)
+      if (!res) return 'network'
+      if (res.ok) { await load(); return 'ok' }
+      if (res.status === 401) return 'bad_credentials'
+      if (res.status === 422) return 'pin_too_easy'
+      return 'network'
+    },
   }
 }

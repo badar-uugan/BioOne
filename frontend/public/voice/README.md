@@ -7,7 +7,7 @@ if a file is missing the terminal falls back to tones (+ browser voice if one ex
 voice/
   common/   lines every product uses (scan prompts, not recognised)
   b1pay/    payment terminal  (/demo-pos)
-  b1id/     classroom terminal (/demo-checkin)
+  b1attend/     classroom terminal (/demo-checkin)
   b1care/   future B1Care (empty)
 ```
 Rule: if a sentence is the same for every product, put it in `common/`. If it names the product's action
@@ -31,7 +31,7 @@ Rule: if a sentence is the same for every product, put it in `common/`. If it na
 | failed.mp3 | Төлбөр амжилтгүй боллоо. |
 | expired.mp3 | Хугацаа дууслаа. Дахин эхлүүлнэ үү. |
 
-## b1id/
+## b1attend/
 | file | text |
 |---|---|
 | checked_in.mp3 | Ирц амжилттай бүртгэгдлээ. |

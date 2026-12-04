@@ -2,7 +2,7 @@
 
 > Revision 2 — 2026-11-30. Updated with the Architecture Selection discussion and supplied registration/login screenshots.
 > Status: agreed product direction for the Capstone MVP. This document supersedes conflicting earlier BioOne concepts. It is a specification, not a claim that these features already exist.
-> Latest B1ID scope decision: student classroom attendance is the Capstone use case. Treat earlier external sign-in, connected-app management and OAuth demo requirements in this document as deferred concepts. B1Time refers to future employee time tracking. The homepage's future cards are B1Health, B1Access and B1Time.
+> Latest B1Attend scope decision: student classroom attendance is the Capstone use case. Treat earlier external sign-in, connected-app management and OAuth demo requirements in this document as deferred concepts. B1Time refers to future employee time tracking. The homepage's future cards are B1Health, B1Access and B1Time.
 
 ## 1. Instructions for Codex
 
@@ -23,7 +23,7 @@ Primary products — only these two receive full implementation and prominent so
 | Product | Purpose |
 | --- | --- |
 | B1Pay | Biometric payment, demo wallet and POS terminal |
-| B1ID | Student classroom attendance with biometric check-in and an instructor roster |
+| B1Attend | Student classroom attendance with biometric check-in and an instructor roster |
 
 Other concepts (e.g. B1Health, B1Transit, B1Retail, attendance, physical access) remain future possibilities, not active MVP products. Existing names may be retained if already present. Show them in a visually distinct **Coming Soon** section; no working registration, dashboard, or misleading claims. Do not invent additional active products.
 
@@ -31,7 +31,7 @@ Brand principles: one account, one identity, optional services, independent prod
 
 ## 3. Website and UX architecture
 
-The main BioOne website is both the public brand/technology landing page and the entry to the unified account dashboard. B1Pay and B1ID each have their own dedicated product landing page and authenticated dashboard, implemented as route groups inside ONE existing BioOne project for the MVP. Do not create separate frontend repositories or deployable apps merely because they have distinct product identities. Split only when a demonstrated practical need arises.
+The main BioOne website is both the public brand/technology landing page and the entry to the unified account dashboard. B1Pay and B1Attend each have their own dedicated product landing page and authenticated dashboard, implemented as route groups inside ONE existing BioOne project for the MVP. Do not create separate frontend repositories or deployable apps merely because they have distinct product identities. Split only when a demonstrated practical need arises.
 
 Example routes/domains (adapt to existing routing; domains are illustrative):
 
@@ -40,10 +40,10 @@ Example routes/domains (adapt to existing routing; domains are illustrative):
 | BioOne main | bioone.mn / `/` | Brand, technology, solutions, Register, Login |
 | Account | account.bioone.mn / `/account` | Central authentication, account dashboard and settings |
 | B1Pay | pay.bioone.mn / `/pay` | Product landing and payment dashboard |
-| B1ID | id.bioone.mn / `/id` | Product landing and identity dashboard |
+| B1Attend | id.bioone.mn / `/id` | Product landing and identity dashboard |
 | POS | pos.bioone.mn / `/pos` | Merchant/terminal demo |
 | Admin | `/admin` | Unified BioOne Admin Console, protected by staff RBAC |
-| External demo | demo.bioone.mn / `/demo-portal` | Independent example application using B1ID |
+| External demo | demo.bioone.mn / `/demo-portal` | Independent example application using B1Attend |
 
 ### Main landing page
 
@@ -52,10 +52,10 @@ Example routes/domains (adapt to existing routing; domains are illustrative):
 - Strong hero featuring a tasteful 3D palm/face biometric visual, scroll-linked animation, refined typography, lighting and motion. Respect reduced-motion settings and mobile performance; use static fallback if needed.
 - Technology section: Current technology — Palmprint Recognition (RGB Camera, AI Recognition) and 2D Face Recognition (Face Embedding, RGB Camera); blue-accented cards. Next-generation technology — Palm Vein, 3D Face, Iris Recognition; muted light-gray cards with Planned/In Development labels only as warranted. These are not active MVP capabilities.
 - Explain the real problem, how RGB biometric technology works, and its two practical applications. Do not portray palmprint as palm-vein recognition.
-- Two large, distinctive, interactive product cards: B1Pay and B1ID. Clicking each opens its dedicated product website.
+- Two large, distinctive, interactive product cards: B1Pay and B1Attend. Clicking each opens its dedicated product website.
 - Future solutions have smaller, visually muted, differently styled cards with Coming Soon status; no active onboarding links.
 - Main navigation includes Login and Register, with authenticated account access replacing these when signed in.
-- Keep product-specific design identities consistent with BioOne branding; suggested blue for B1Pay, teal for B1ID. Colors are flexible design defaults.
+- Keep product-specific design identities consistent with BioOne branding; suggested blue for B1Pay, teal for B1Attend. Colors are flexible design defaults.
 - Responsive layouts, accessibility, readable contrast and intentional animation states are required.
 
 ## 4. Unified account + selective registration (final decision)
@@ -63,9 +63,9 @@ Example routes/domains (adapt to existing routing; domains are illustrative):
 One BioOne account per person; **not** separate duplicate accounts per product, and **not** automatic activation of every product.
 
 Registration entry points:
-- BioOne Register: user explicitly chooses B1Pay, B1ID, or both (at least one required).
-- B1Pay Register: same central registration with B1Pay preselected; user may add B1ID.
-- B1ID Register: same central registration with B1ID preselected; user may add B1Pay.
+- BioOne Register: user explicitly chooses B1Pay, B1Attend, or both (at least one required).
+- B1Pay Register: same central registration with B1Pay preselected; user may add B1Attend.
+- B1Attend Register: same central registration with B1Attend preselected; user may add B1Pay.
 
 ### Registration flow
 
@@ -74,12 +74,12 @@ Registration entry points:
 3. Create BioOne credentials: name, phone, email, unique username (or verified email as login identifier), password, contact OTP verification and recovery setup. Verify contact server-side; OTP is short-lived, rate-limited and single-use.
 4. Explain biometric use and obtain explicit, purpose-specific consent for each selected service and modality.
 5. The updated default enrollment sequence is Register Palmprint, then Register Face, using an RGB camera and quality checks to generate templates/embeddings. Explain the purpose of each modality before capture; both are part of the normal Capstone registration flow, with explicit service-specific consent. If consent is declined or enrollment fails, do not silently mark enrollment complete; offer a documented accessible/recovery path or keep registration pending. Capture each modality once for both services when authorized and compatible.
-6. Create the core account and only selected service memberships/profiles; create a demo wallet only for B1Pay and an identity profile only for B1ID.
+6. Create the core account and only selected service memberships/profiles; create a demo wallet only for B1Pay and an identity profile only for B1Attend.
 7. Redirect to the originating product dashboard if activated, or to BioOne account dashboard when registering from the main website.
 
 Illustrative form fields (adjust based on actual MVP business rules):
 
-| Field | Common | B1Pay | B1ID |
+| Field | Common | B1Pay | B1Attend |
 | --- | --- | --- | --- |
 | Name, phone, email, OTP | required common account setup | reused | reused |
 | Username or email + password | common credential | reused | reused |
@@ -89,7 +89,7 @@ Illustrative form fields (adjust based on actual MVP business rules):
 | Identity display name/profile | no | no | yes |
 | Consent | account terms | separate | separate |
 
-A payment-only user must not become a B1ID member, receive a B1ID profile or appear in B1ID biometric lookup by default. Likewise an identity-only user gets no wallet or payment membership.
+A payment-only user must not become a B1Attend member, receive a B1Attend profile or appear in B1Attend biometric lookup by default. Likewise an identity-only user gets no wallet or payment membership.
 
 ### Later service activation
 
@@ -111,15 +111,15 @@ Visual direction: clean white login card on light-gray background, blue BioOne m
 | --- | --- |
 | BioOne main | BioOne Account dashboard (all active services) |
 | B1Pay | B1Pay dashboard only |
-| B1ID | B1ID dashboard only |
+| B1Attend | B1Attend dashboard only |
 | Admin | Admin Console only after staff authorization and stronger authentication |
 
 - All three public surfaces use the same central credential and authentication system. Preserve safe allowlisted return destinations; enforce membership server-side on every protected API.
 - An existing fully verified session supports SSO into active products; inactive products show activation, not private data. Reauthenticate when needed for subsequent sensitive access; do not confuse SSO with permission to use all products.
 - Prefer a mature authentication library/provider, OpenID Connect and OAuth 2.0 Authorization Code + PKCE where applicable. Secure HttpOnly cookies, HTTPS in production, CSRF defenses, expiration, logout and revocation. Never issue full access tokens before the biometric challenge succeeds.
-- Account authentication is independent from optional B1ID membership. Account-authentication consent is distinct from payment and external-identity consent. A Pay-only user can verify their BioOne account without appearing in B1ID's external user gallery.
+- Account authentication is independent from optional B1Attend membership. Account-authentication consent is distinct from payment and external-identity consent. A Pay-only user can verify their BioOne account without appearing in B1Attend's external user gallery.
 - Password recovery must not bypass the required assurance level; use a secure recovery flow and revoke compromised sessions. RGB biometrics are not a production-grade second factor by themselves; evaluate passkeys/device-bound factors and accessible alternatives for real deployment.
-- B1ID external sign-in can reuse an adequately verified SSO session or request fresh account-bound verification; passwordless describes the external application's experience, not a blanket removal of BioOne credentials.
+- B1Attend external sign-in can reuse an adequately verified SSO session or request fresh account-bound verification; passwordless describes the external application's experience, not a blanket removal of BioOne credentials.
 - B1Pay POS is different: deliberate camera-based identification of an unknown payment customer uses scoped 1:N; a matched identity is not transaction authorization. Require fresh transaction-bound confirmation and step up with PIN/passkey for high-risk/high-value payments (threshold configurable, not yet agreed).
 
 ### Performance distinction
@@ -131,11 +131,11 @@ For one template per person, brute-force 1:N compares against N candidates (100,
 The central dashboard is the user's ecosystem control center, not a merged payment/identity dashboard.
 
 - Overview: profile and active product cards, links to product dashboards.
-- Manage services: activate/deactivate B1Pay/B1ID; future services remain Coming Soon.
+- Manage services: activate/deactivate B1Pay/B1Attend; future services remain Coming Soon.
 - Personal information and account recovery.
 - Manage biometrics: enrollment status, update/remove, consent by service and modality.
 - Security and privacy: sessions/devices, account-level security events, logout, data controls.
-- Detailed wallet balance/transactions belong to B1Pay; detailed third-party authentication history belongs to B1ID. Account-level security logs are distinct from B1ID external login history.
+- Detailed wallet balance/transactions belong to B1Pay; detailed third-party authentication history belongs to B1Attend. Account-level security logs are distinct from B1Attend external login history.
 
 ## 7. B1Pay — product requirements
 
@@ -176,13 +176,13 @@ Example Mongolian prompts:
 - `Дансны үлдэгдэл хүрэлцэхгүй байна.`
 - `Төлбөр амжилттай төлөгдлөө. Баярлалаа.`
 
-## 8. B1ID — product requirements
+## 8. B1Attend — product requirements
 
-B1ID's MVP is **student classroom attendance**. An instructor opens check-in for a class session. A student checks in once for that session using a consented, account-bound palm or face check, with manual attendance available. Instructors review only the classes they are authorized to manage. Use fictional courses and synthetic rosters for the Capstone demo until real enrollment and integrations are scoped.
+B1Attend's MVP is **student classroom attendance**. An instructor opens check-in for a class session. A student checks in once for that session using a consented, account-bound palm or face check, with manual attendance available. Instructors review only the classes they are authorized to manage. Use fictional courses and synthetic rosters for the Capstone demo until real enrollment and integrations are scoped.
 
 ### Deferred external identity concepts
 
-### B1ID user dashboard
+### B1Attend user dashboard
 
 - Digital identity profile (do not claim government-verified identity unless actually verified).
 - Connected applications, granted scopes/permissions, revoke application access.
@@ -198,11 +198,11 @@ B1ID's MVP is **student classroom attendance**. An instructor opens check-in for
 - Support palmprint or face verification with liveness and appropriate account/device binding. Prefer 1:1 verification against a known account for remote web sign-in; do not require unrestricted camera-based 1:N search.
 - For higher-risk operations use stronger factors such as passkeys/device-bound credentials; RGB biometrics alone are not a production-grade assurance guarantee.
 - Return an authorization code to an allowlisted callback; external app receives only approved claims/tokens, never raw images or biometric vectors.
-- External app opens its own authenticated dashboard; B1ID records the authentication event. Show consent revocation and subsequent authorization behavior.
+- External app opens its own authenticated dashboard; B1Attend records the authentication event. Show consent revocation and subsequent authorization behavior.
 
 ### Developer integration
 
-Minimal developer portal/API docs: register demo application, client ID, approved redirect URIs, scopes and authentication flow example. Use established OIDC/OAuth components where feasible. External B1ID integration is separate from internal BioOne SSO membership. Do not expose biometric matching endpoints or templates to third-party apps. Physical access and medical identity remain future scope.
+Minimal developer portal/API docs: register demo application, client ID, approved redirect URIs, scopes and authentication flow example. Use established OIDC/OAuth components where feasible. External B1Attend integration is separate from internal BioOne SSO membership. Do not expose biometric matching endpoints or templates to third-party apps. Physical access and medical identity remain future scope.
 
 ## 9. Shared BioOne AI Core
 
@@ -229,13 +229,13 @@ Report measured FAR, FRR, EER, ROC/DET where applicable, 1:N identification metr
 
 ## 10. Data architecture & scoped biometric search
 
-Recommended MVP: PostgreSQL with logical schemas `core`, `b1pay`, `b1id` and optionally pgvector after assessing the current project. A single DB is acceptable for MVP; separate schemas alone are not a security boundary, so enforce database roles and backend access control. Separate deployments/databases may be considered later.
+Recommended MVP: PostgreSQL with logical schemas `core`, `b1pay`, `b1attend` and optionally pgvector after assessing the current project. A single DB is acceptable for MVP; separate schemas alone are not a security boundary, so enforce database roles and backend access control. Separate deployments/databases may be considered later.
 
 | Schema | Suggested tables |
 | --- | --- |
 | core | users, services, user_services, biometric_templates, biometric_consents, sessions, security_events |
 | b1pay | wallets, transactions, merchants, terminals, payment_intents |
-| b1id | profiles, applications, app_consents, auth_sessions, auth_logs |
+| b1attend | profiles, applications, app_consents, auth_sessions, auth_logs |
 
 - `core.users`: one stable user ID and common account details.
 - `core.user_services`: unique `(user_id, service_id)`, status, activation timestamps; service membership is not implicit.
@@ -245,7 +245,7 @@ Recommended MVP: PostgreSQL with logical schemas `core`, `b1pay`, `b1id` and opt
 
 ### Search isolation
 
-A B1Pay POS must never scan the entire BioOne user population by default. Its eligible gallery consists only of active B1Pay members with valid consent and an active compatible template for the presented modality. B1ID must likewise use only its permitted population, and prefer 1:1 where appropriate.
+A B1Pay POS must never scan the entire BioOne user population by default. Its eligible gallery consists only of active B1Pay members with valid consent and an active compatible template for the presented modality. B1Attend must likewise use only its permitted population, and prefer 1:1 where appropriate.
 
 For a small gallery use exact matching; when scale demands it, benchmark pgvector indexing and filtered/partitioned service-specific galleries. Ensure eligibility filtering is effective even with approximate nearest-neighbor indexes; do not return an unauthorized candidate or treat a post-filtered empty result as proof of no match without evaluating recall. Maintain service-specific search projections/indexes where needed. Logical reuse of a template does not forbid a controlled service-specific index copy. Revocation must invalidate access/search immediately.
 
@@ -262,7 +262,7 @@ Illustrative example: 100,000 core users and 20,000 eligible B1Pay users means t
 
 ## 12. Unified BioOne Admin Console (new scope)
 
-One central admin console at `/admin`, not separate B1Pay and B1ID platform-admin applications. Distinguish platform staff from customer account dashboards and merchant/organization self-service. Implement a minimal functional Admin Console in Phase 1; separate business dashboards can follow later. The following pages and roles were proposed in the Architecture Selection discussion; the exact permission matrix and operational actions are implementation defaults to validate with the team.
+One central admin console at `/admin`, not separate B1Pay and B1Attend platform-admin applications. Distinguish platform staff from customer account dashboards and merchant/organization self-service. Implement a minimal functional Admin Console in Phase 1; separate business dashboards can follow later. The following pages and roles were proposed in the Architecture Selection discussion; the exact permission matrix and operational actions are implementation defaults to validate with the team.
 
 | Admin section | MVP responsibility |
 | --- | --- |
@@ -270,7 +270,7 @@ One central admin console at `/admin`, not separate B1Pay and B1ID platform-admi
 | Users | Search accounts, inspect status and service memberships; controlled suspension/revocation and support workflows |
 | Organizations | Manage merchant/organization records and authorized staff associations |
 | B1Pay | Inspect demo transactions, wallets, merchants, terminals, payment status and failures; no arbitrary balance edits |
-| B1ID | Manage registered applications, organization ownership, approved redirect URIs, scopes and authentication events |
+| B1Attend | Manage registered applications, organization ownership, approved redirect URIs, scopes and authentication events |
 | Biometrics | Enrollment status, modality, model version, quality metadata and consent state; controlled re-enrollment/revocation; never raw samples or vectors |
 | AI Engine | Model versions, health, measured latency and evaluation metrics; restricted configuration changes |
 | Security | Sessions, suspicious attempts, staff access and revocation workflows |
@@ -291,7 +291,7 @@ One central admin console at `/admin`, not separate B1Pay and B1ID platform-admi
 - Server-side deny-by-default RBAC and resource/tenant checks; do not rely on hidden UI navigation. Staff roles are not service memberships. Scope every merchant/org query to authorized resources.
 - No admin, including SUPER_ADMIN, may browse/download raw biometric images or embeddings through the console. Never expose secrets, passwords, PINs or OTPs. Avoid unnecessary personal data in logs; restrict and redact support views.
 - Audit role changes, suspensions, consent/revocation, security configuration, model changes and sensitive access. Require fresh verification for privileged changes. Use reversible/safe actions where possible, confirmations for destructive actions and auditable ledger adjustments rather than direct balance edits.
-- Add role assignments, organizations, organization memberships and audit-event records to the existing logical schema/migrations as needed. Keep the user-facing B1ID authentication history distinct from platform security audit logs.
+- Add role assignments, organizations, organization memberships and audit-event records to the existing logical schema/migrations as needed. Keep the user-facing B1Attend authentication history distinct from platform security audit logs.
 - Acceptance tests: unauthenticated and ordinary USER requests to admin routes/APIs rejected; merchant and organization isolation; support role cannot grant itself privileges; no raw biometric fields returned; privileged actions require appropriate verification and produce audit records.
 
 ## 13. Suggested repository organization
@@ -307,7 +307,7 @@ BioOne/
       auth/                  # credentials, OTP, 1:1 challenge, SSO, registration
       account/               # profile, memberships, biometrics, consent
       b1pay/                 # wallet, ledger, POS, merchant features
-      b1id/                  # external authorization, apps, history
+      b1attend/                  # external authorization, apps, history
       admin/                 # unified console and staff access
     shared/                  # UI, types, API clients, i18n
   backend/                   # existing server or modular API; auth/pay/id/admin
@@ -328,20 +328,20 @@ Suggested frontend: React + TypeScript (existing framework preferred), Motion fo
    - Phase 1 also includes the unified Admin Console shell, staff RBAC, audit logs and essential operational views; business self-service dashboards later.
 3. Implement demo wallet/merchant POS transaction flow and secure ledger, then POS state machine, animation, voice and camera integration.
 4. Implement/reuse shared palmprint and face pipeline, service-scoped matching, enrollment and rejection/liveness behavior. Iterate with measured research results.
-5. Implement the B1ID classroom attendance demo with class sessions, student check-in and an instructor roster.
+5. Implement the B1Attend classroom attendance demo with class sessions, student check-in and an instructor roster.
 6. End-to-end integration, usability, privacy/security tests, benchmark, documentation and polished Capstone presentation.
 
 AI research can run in parallel with website/backend development. Prioritize complete working vertical slices over excessive features.
 
 ## 15. Acceptance criteria / Capstone demo
 
-- Main site clearly presents B1Pay and B1ID as the only active solutions; future cards are Coming Soon.
+- Main site clearly presents B1Pay and B1Attend as the only active solutions; future cards are Coming Soon.
 - Registration from each origin preselects correctly; Pay-only, ID-only and both create exactly one core account and only authorized profiles. Shared fields/capture are not duplicated unnecessarily.
 - Correct password alone never grants a full session; wrong password, wrong biometric, failed liveness, cancelled or expired challenge cannot access protected routes. Successful account-bound verification creates a session; login never performs global 1:N search.
 - Admin Console is unified, route-protected and scoped by staff roles; audit and privacy tests in section 12 pass.
-- Main Login leads to all active service cards; B1Pay Login leads only to Pay dashboard; B1ID Login leads only to ID dashboard. Active sessions support SSO; inactive services require activation.
+- Main Login leads to all active service cards; B1Pay Login leads only to Pay dashboard; B1Attend Login leads only to ID dashboard. Active sessions support SSO; inactive services require activation.
 - B1Pay POS automatically routes deliberate palm/face presentation, rejects unknown or insufficient-quality samples, and restricts matches to eligible payment users. Demonstrate one authorized demo payment with updated wallet and transaction history, animation and Mongolian audio; duplicate request does not double debit.
-- B1ID demonstrates opening a fictional class session, one check-in per student, manual attendance and an instructor reviewing the roster for their own class.
+- B1Attend demonstrates opening a fictional class session, one check-in per student, manual attendance and an instructor reviewing the roster for their own class.
 - Demonstrate permission revocation, service isolation, and failed/spoof attempts honestly. Measure real recognition performance with stated limitations.
 - Verify account recovery, session expiry, access control, camera denial, payment cancellation and error states. Ensure demo mode is clearly distinguishable from actual recognition.
 
@@ -349,6 +349,6 @@ AI research can run in parallel with website/backend development. Prioritize com
 
 Do not revert to separate frontend projects, biometric-only initial account login or a password-only authenticated session. The latest route-based architecture and credential-plus-biometric verification supersede earlier alternatives.
 
-Do not return to the older proposals of completely separate accounts or automatically enrolling everybody in all products. Do not turn B1ID into a duplicate of B1Pay, or prioritize future services over the two core products. Do not claim real banking, government ID, NIR/palm-vein sensing or production-grade biometric assurance.
+Do not return to the older proposals of completely separate accounts or automatically enrolling everybody in all products. Do not turn B1Attend into a duplicate of B1Pay, or prioritize future services over the two core products. Do not claim real banking, government ID, NIR/palm-vein sensing or production-grade biometric assurance.
 
 The product direction above is agreed. Exact product-specific fields, admin permission granularity, high-value payment threshold, domains, technology choices, biometric thresholds and security provider remain implementation decisions to validate against the existing repository and team requirements.

@@ -17,11 +17,11 @@ from sqlalchemy import text
 
 from bioone_ai.palm import infer as palm_infer
 
-from .api import ensure_wallet, event, mask_name, palm_search, session_user_id
+from .api import easy_pin, ensure_wallet, event, mask_name, palm_search, session_user_id
 from .config import settings
 from .db import engine
 from .face import verify_user_face
-from .security import rate_limit
+from .security import check_password, hash_password, rate_limit
 
 router = APIRouter(prefix="/api/payments")
 wallet_router = APIRouter(prefix="/api/wallet")
@@ -52,11 +52,16 @@ class ConfirmBody(BaseModel):
     terminal_id: str = Field(min_length=1, max_length=64)
 
 
+class PayConfirmBody(ConfirmBody):
+    pin: str | None = Field(default=None, max_length=8)
+
+
 def view(row) -> dict:
     return {"session_id": str(row.id), "status": row.status, "amount": row.amount, "currency": row.currency,
             "merchant": row.merchant, "terminal_id": row.terminal_id, "palm_ok": row.palm_ok, "face_ok": row.face_ok,
             "customer": mask_name(row.full_name) if getattr(row, "full_name", None) else None,
-            "expires_at": row.expires_epoch, "failure_reason": row.failure_reason}
+            "expires_at": row.expires_epoch, "failure_reason": row.failure_reason,
+            "pin_required": row.amount >= settings.pin_threshold}
 
 
 SELECT = ("select s.*, extract(epoch from s.expires_at) as expires_epoch, (s.expires_at < now()) as is_expired, "
@@ -172,7 +177,7 @@ def face_step(session_id: UUID, body: FaceBody, request: Request, terminal_id: s
 
 
 @router.post("/{session_id}/confirm")
-def confirm(session_id: UUID, body: ConfirmBody, request: Request, idempotency_key: str = Header(min_length=8, max_length=80)):
+def confirm(session_id: UUID, body: PayConfirmBody, request: Request, idempotency_key: str = Header(min_length=8, max_length=80)):
     """The customer's explicit approval. Everything is re-read under a row lock; the debit and the ledger row are one transaction."""
     terminal_guard(request)
     rate_limit(f"pay-confirm:{session_id}", 20)
@@ -191,8 +196,24 @@ def confirm(session_id: UUID, body: ConfirmBody, request: Request, idempotency_k
             reason = row.failure_reason or ("verification_incomplete" if row.status in OPEN else row.status)
             return {"status": "failed", "reason": reason}
         ensure_wallet(conn, str(row.user_id))
-        balance = conn.execute(text("select balance from b1pay.wallets where user_id = :u for update"),
-                               {"u": str(row.user_id)}).scalar_one()
+        wallet_row = conn.execute(text("select balance, pin_hash from b1pay.wallets where user_id = :u for update"),
+                                  {"u": str(row.user_id)}).one()
+        balance = wallet_row.balance
+        if row.amount >= settings.pin_threshold:
+            # Step-up for large payments: the customer's own 4-digit PIN, checked here, never in the browser.
+            if not wallet_row.pin_hash:
+                fail(conn, session_id, "pin_not_set")
+                return {"status": "failed", "reason": "pin_not_set"}
+            if not body.pin:
+                return {"status": "failed", "reason": "pin_required"}
+            if not check_password(wallet_row.pin_hash, body.pin):
+                attempts = conn.execute(text("update b1pay.payment_sessions set pin_attempts = pin_attempts + 1 "
+                                             "where id = :i returning pin_attempts"), {"i": str(session_id)}).scalar_one()
+                event(conn, str(row.user_id), "pay_pin", "failure", {"session": str(session_id)})
+                if attempts >= settings.max_pin_attempts:
+                    fail(conn, session_id, "too_many_pin_attempts")
+                    return {"status": "failed", "reason": "too_many_pin_attempts"}
+                return {"status": "failed", "reason": "pin_incorrect", "attempts_left": settings.max_pin_attempts - attempts}
         if balance < row.amount:
             fail(conn, session_id, "insufficient_balance")
             return {"status": "failed", "reason": "insufficient_balance"}
@@ -252,11 +273,13 @@ def wallet(request: Request):
     with engine.begin() as conn:
         user_id = member(conn, request)
         ensure_wallet(conn, user_id)
-        balance = conn.execute(text("select balance from b1pay.wallets where user_id = :u"), {"u": user_id}).scalar_one()
+        wallet_row = conn.execute(text("select balance, pin_hash from b1pay.wallets where user_id = :u"), {"u": user_id}).one()
+        balance = wallet_row.balance
         rows = conn.execute(text(
             "select id, kind, amount, balance_after, terminal_id, extract(epoch from created_at) as at "
             "from b1pay.transactions where user_id = :u order by created_at desc limit 50"), {"u": user_id}).all()
-    return {"balance": balance, "currency": "MNT", "demo": True,
+    return {"balance": balance, "currency": "MNT", "demo": True, "pin_set": bool(wallet_row.pin_hash),
+            "pin_threshold": settings.pin_threshold,
             "transactions": [{"id": str(r.id), "kind": r.kind, "amount": r.amount, "balance_after": r.balance_after,
                               "terminal_id": r.terminal_id, "created_at": r.at} for r in rows]}
 
@@ -274,3 +297,27 @@ def top_up(body: TopUpBody, request: Request):
                      {"u": user_id, "a": body.amount, "b": after})
         event(conn, user_id, "wallet_topup", "success", {"amount": body.amount})
     return {"balance": after}
+
+
+class PinBody(BaseModel):
+    pin: str = Field(pattern=r"^\d{4}$")
+    password: str = Field(min_length=1, max_length=128)
+
+
+@wallet_router.post("/pin")
+def set_pin(body: PinBody, request: Request):
+    """Set or change the 4-digit payment PIN. Needs the account password, so a stolen session cannot change it."""
+    with engine.begin() as conn:
+        user_id = member(conn, request)
+        rate_limit("pin:" + user_id, 5)
+        password_hash = conn.execute(text("select password_hash from core.users where id = :u"), {"u": user_id}).scalar_one()
+        if not check_password(password_hash, body.password):
+            event(conn, user_id, "wallet_pin_set", "failure")
+            raise HTTPException(401, "bad_credentials")
+        if easy_pin(body.pin):
+            raise HTTPException(422, "pin_too_easy")
+        ensure_wallet(conn, user_id)
+        conn.execute(text("update b1pay.wallets set pin_hash = :h where user_id = :u"),
+                     {"h": hash_password(body.pin), "u": user_id})
+        event(conn, user_id, "wallet_pin_set", "success")
+    return {"pin_set": True}

@@ -39,11 +39,11 @@ def clean():
 
 @pytest.fixture(scope="module")
 def customers():
-    """Two B1Pay customers with palm + face enrolled, a B1ID-only customer, all removed afterwards (even on failure)."""
+    """Two B1Pay customers with palm + face enrolled, a B1Attend-only customer, all removed afterwards (even on failure)."""
     ids = {}
     try:
         for key, palm, person, services in (("a", PALM_A, BUSH, ["b1pay"]), ("b", PALM_B, POWELL, ["b1pay"]),
-                                            ("idonly", 12, PEOPLE[2], ["b1id"])):
+                                            ("idonly", 12, PEOPLE[2], ["b1attend"])):
             c = TestClient(app)
             r = c.post("/api/auth/register", json=body(services=services, full_name=f"Test {key} Customer", face_consent=True))
             assert r.status_code == 201, r.text
@@ -138,7 +138,7 @@ def test_wrong_palm_and_wrong_face_and_unknown_user(customers):
     assert confirm(c, sid).json()["status"] == "failed"
 
 
-def test_b1id_only_user_is_not_in_the_payment_gallery(customers):
+def test_b1attend_only_user_is_not_in_the_payment_gallery(customers):
     c, sid = new_session()
     assert palm(c, sid, 12).json()["matched"] is False
 
@@ -248,3 +248,37 @@ def test_wallet_dashboard_reads_the_server_ledger(customers):
     assert c.post("/api/wallet/topup", json={"amount": 1_000}).json()["balance"] == 51_000
     assert c.post("/api/wallet/topup", json={"amount": 0}).status_code == 422
     assert c.get("/api/wallet").json()["transactions"][0]["kind"] == "topup"
+
+
+def test_large_payment_needs_the_customers_pin(customers):
+    """At or above PIN_THRESHOLD the 4-digit wallet PIN from registration (2580 in body()) is checked on the server."""
+    amount = settings.pin_threshold
+    set_balance(customers["a"], amount * 2)
+    c, sid = verified_session(amount)
+    assert c.get(f"/api/payments/{sid}", params={"terminal_id": TERMINAL}).json()["pin_required"] is True
+    assert confirm(c, sid).json() == {"status": "failed", "reason": "pin_required"}
+    wrong = c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": "1357"},
+                   headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+    assert wrong["reason"] == "pin_incorrect" and wrong["attempts_left"] == settings.max_pin_attempts - 1
+    assert balance(customers["a"]) == amount * 2
+    paid = c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": "2580"},
+                  headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+    assert paid["status"] == "paid" and balance(customers["a"]) == amount
+
+
+def test_wrong_pin_three_times_fails_the_session(customers):
+    set_balance(customers["a"], settings.pin_threshold * 2)
+    c, sid = verified_session(settings.pin_threshold)
+    for _ in range(settings.max_pin_attempts):
+        last = c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": "1357"},
+                      headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+    assert last == {"status": "failed", "reason": "too_many_pin_attempts"}
+    assert c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": "2580"},
+                  headers={"Idempotency-Key": uuid.uuid4().hex}).json()["status"] == "failed"
+    assert balance(customers["a"]) == settings.pin_threshold * 2
+
+
+def test_small_payment_needs_no_pin(customers):
+    set_balance(customers["a"], settings.pin_threshold)
+    c, sid = verified_session(settings.pin_threshold - 1)
+    assert confirm(c, sid).json()["status"] == "paid"

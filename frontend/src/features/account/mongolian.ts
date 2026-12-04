@@ -1,5 +1,13 @@
 // Mongolian strings for the registration flow. Merged into the main catalogue by LanguageProvider.
 export const accountMongolian: Record<string, string> = {
+  'Asked at the POS for large payments.': 'Их дүнтэй төлбөр төлөхөд POS дээр асууна.',
+  'Adds: demo wallet, PIN': 'Нэмэгдэх: demo хэтэвч, PIN код',
+  'Adds: university, student ID, program': 'Нэмэгдэх: их сургууль, оюутны код, хөтөлбөр',
+  'This username or student ID is already registered. If it is yours, log in instead.': 'Энэ нэвтрэх нэр эсвэл оюутны код бүртгэлтэй байна. Таных бол нэвтэрнэ үү.',
+  'Check the form: name, username (3–32 letters, digits, _ or .), a password of at least 8 characters and a 4-digit PIN.': 'Маягтаа шалгана уу: нэр, нэвтрэх нэр (3–32 үсэг, тоо, _ эсвэл .), дор хаяж 8 тэмдэгттэй нууц үг, 4 оронтой PIN.',
+  'Set a 4-digit PIN for B1Pay.': 'B1Pay-д 4 оронтой PIN код тохируулна уу.',
+  'Choose your university and enter your student ID.': 'Их сургуулиа сонгоод оюутны кодоо оруулна уу.',
+  'Palm and face registration is for a signed-in BioOne account. Log in with your username and password, then come back here.': 'Алга, нүүр бүртгэл нь нэвтэрсэн BioOne бүртгэлд зориулагдсан. Нэвтрэх нэр, нууц үгээрээ нэвтэрч ороод энд буцаж ирнэ үү.',
   // University-specific student IDs (universities.ts)
   'University': 'Их сургууль',
   'Choose your university': 'Их сургуулиа сонгоно уу',
@@ -73,7 +81,7 @@ export const accountMongolian: Record<string, string> = {
   'Something went wrong. Try again.': 'Алдаа гарлаа. Дахин оролдоно уу.',
   // Registration wizard (services, service fields, face step)
   'Create your BioOne account': 'BioOne бүртгэл үүсгэх',
-  'One account for B1Pay, B1ID or both.': 'B1Pay, B1ID эсвэл хоёуланд нь нэг бүртгэл.',
+  'One account for B1Pay, B1Attend or both.': 'B1Pay, B1Attend эсвэл хоёуланд нь нэг бүртгэл.',
   'Password (at least 8 characters)': 'Нууц үг (дор хаяж 8 тэмдэгт)',
   'I agree that my palm and face templates are used only for the services I selected. I can delete them at any time.': 'Миний алга, нүүрний template зөвхөн сонгосон үйлчилгээнд ашиглагдахыг зөвшөөрч байна. Хүссэн үедээ устгуулж болно.',
   'Creating…': 'Үүсгэж байна…',
@@ -90,7 +98,7 @@ export const accountMongolian: Record<string, string> = {
   'Done': 'Дууслаа',
   'Registration steps': 'Бүртгэлийн алхам',
   'Choose your services': 'Үйлчилгээгээ сонгоно уу',
-  'One BioOne account. Pick B1Pay, B1ID or both. You can add the other one later.': 'Нэг BioOne бүртгэл. B1Pay, B1ID эсвэл хоёуланг нь сонгоно. Нөгөөг нь дараа нэмж болно.',
+  'One BioOne account. Pick B1Pay, B1Attend or both. You can add the other one later.': 'Нэг BioOne бүртгэл. B1Pay, B1Attend эсвэл хоёуланг нь сонгоно. Нөгөөг нь дараа нэмж болно.',
   'Adds: demo wallet': 'Нэмэгдэх: demo хэтэвч',
   'A demo wallet with fictional money is created. Payments need your palm, your face and your confirmation at the POS.': 'Зохиомол мөнгөтэй demo хэтэвч үүснэ. POS дээр төлөхөд таны алга, нүүр болон баталгаажуулалт шаардлагатай.',
   'Adds: student ID, program': 'Нэмэгдэх: оюутны код, хөтөлбөр',
@@ -120,7 +128,7 @@ export const accountMongolian: Record<string, string> = {
   'Biometric consent': 'Биометрийн зөвшөөрөл',
   'Next you will register your palm and face with the camera. We store a numeric template (embedding), not the photo.': 'Дараа нь камераар алга, нүүрээ бүртгүүлнэ. Бид зургийг биш, тоон template (embedding) хадгална.',
   'I allow B1Pay to use my palm and face templates to find my account at the POS (1:N). A match alone never moves money.': 'B1Pay миний алга, нүүрний template-ээр POS дээр миний дансыг хайж олохыг (1:N) зөвшөөрч байна. Зөвхөн танигдсанаар мөнгө шилжихгүй.',
-  'I allow B1ID to use my palm and face templates to record my class attendance.': 'B1ID миний алга, нүүрний template-ээр хичээлийн ирцийг бүртгэхийг зөвшөөрч байна.',
+  'I allow B1Attend to use my palm and face templates to record my class attendance.': 'B1Attend миний алга, нүүрний template-ээр хичээлийн ирцийг бүртгэхийг зөвшөөрч байна.',
   'Photos are discarded after the template is made.': 'Template үүсгэсний дараа зургийг устгана.',
   'Templates are used only by the services you allowed.': 'Template-ийг зөвхөн таны зөвшөөрсөн үйлчилгээ ашиглана.',
   'You can delete them from your account at any time.': 'Хүссэн үедээ бүртгэлээсээ устгаж болно.',
@@ -167,12 +175,12 @@ export const accountMongolian: Record<string, string> = {
   'Face captured': 'Нүүр авлаа',
   'Welcome, {name}.': 'Тавтай морил, {name}.',
   'B1Pay wallet with demo balance': 'Demo үлдэгдэлтэй B1Pay хэтэвч',
-  'B1ID student profile': 'B1ID оюутны профайл',
+  'B1Attend student profile': 'B1Attend оюутны профайл',
   'enrolled': 'бүртгэгдсэн',
   'not enrolled': 'бүртгэгдээгүй',
   'Demo mode: recognition is simulated (no trained model yet), so the POS and check-in demos use simulated matching.': 'Demo горим: танилт симуляц (сургасан model хараахан байхгүй) тул POS болон ирцийн demo симуляц тааруулалт ашиглана.',
   'Some steps did not finish. Sign in and retry them from your account.': 'Зарим алхам дуусаагүй. Нэвтэрч ороод бүртгэлээсээ дахин оролдоно уу.',
-  'Open B1ID': 'B1ID нээх',
+  'Open B1Attend': 'B1Attend нээх',
   'Already have an account?': 'Бүртгэлтэй юу?',
   'Sign in': 'Нэвтрэх',
   'Enter a valid phone number.': 'Зөв утасны дугаар оруулна уу.',
@@ -194,7 +202,7 @@ export const accountMongolian: Record<string, string> = {
   'Strong': 'Хүчтэй',
   'Step': 'Алхам',
   'Log in': 'Нэвтрэх',
-  // Palm/face enrollment for a signed-in account (/register?enroll=b1id)
+  // Palm/face enrollment for a signed-in account (/register?enroll=b1attend)
   'An account with this email, phone or username already exists. If it is yours, log in instead.': 'Энэ имэйл, утас эсвэл нэвтрэх нэртэй бүртгэл аль хэдийн байна. Таных бол нэвтэрнэ үү.',
   'The password is not correct.': 'Нууц үг буруу байна.',
   'Your sign-in has expired. Log in again.': 'Нэвтрэлтийн хугацаа дууссан. Дахин нэвтэрнэ үү.',
@@ -207,5 +215,5 @@ export const accountMongolian: Record<string, string> = {
   'Enrolled': 'Бүртгэсэн',
   'Not enrolled': 'Бүртгээгүй',
   'Palm and face registered': 'Алга, нүүр бүртгэгдлээ',
-  'Back to B1ID': 'B1ID руу буцах',
+  'Back to B1Attend': 'B1Attend руу буцах',
 }

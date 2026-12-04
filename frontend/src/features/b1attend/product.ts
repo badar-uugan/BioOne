@@ -2,13 +2,13 @@ import { ClipboardCheck } from 'lucide-react'
 import type { Product } from '../../shared/product'
 
 export const product = {
-  name: 'B1ID',
-  path: '/b1id',
+  name: 'B1Attend',
+  path: '/b1attend',
   category: 'Student attendance',
   summary: 'Class attendance with a palm or face at the classroom door.',
   tagline: 'Attendance that takes two seconds.',
   description:
-    'B1ID records class attendance with a palm or face scan at the classroom terminal. Teachers open check-in and see the roster fill in live; students see their own attendance history.',
+    'B1Attend records class attendance with a palm or face scan at the classroom terminal. Teachers open check-in and see the roster fill in live; students see their own attendance history.',
   icon: ClipboardCheck,
   status: 'Working demo',
   capabilities: [
@@ -33,5 +33,5 @@ export const product = {
   signals: ['Palm or face check-in', 'Live roster', 'Attendance reports'],
   boundaries: ['Attendance kept in this browser (demo)', 'No university system connected', 'Face recognition simulated'],
   boundary:
-    'Classes and students are fictional. Real palm recognition runs when the BioOne backend is started; attendance records are stored in the browser until the B1ID database tables are added.',
+    'Classes and students are fictional. Real palm recognition runs when the BioOne backend is started; attendance records are stored in the browser until the B1Attend database tables are added.',
 } satisfies Product

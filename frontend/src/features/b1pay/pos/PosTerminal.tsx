@@ -19,7 +19,7 @@ type Phase =
   | { name: 'amount' }
   | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string }
   | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string }
-  | { name: 'confirm'; session: PaySession }
+  | { name: 'confirm'; session: PaySession; pinError?: string }
   | { name: 'paying'; session: PaySession }
   | { name: 'success'; paid: Paid }
   | { name: 'failed'; reason: string }
@@ -129,7 +129,7 @@ export function PosTerminal() {
       const r = await pay.face(current.session_id, samples[0])
       if (r.matched) {
         feedback.matched()
-        feedback.prompt('confirm', live.current.language)
+        feedback.prompt(r.session.pin_required ? 'pin_required' : 'confirm', live.current.language)
         return setPhase({ name: 'confirm', session: r.session })
       }
       throw new ApiError(200, r.reason)
@@ -142,18 +142,24 @@ export function PosTerminal() {
   }, [fail])
 
   /** Step 3: the customer's explicit approval of the amount. Success is announced only after the server says paid. */
-  const confirm = useCallback(async (current: PaySession) => {
+  const confirm = useCallback(async (current: PaySession, pin?: string) => {
     if (idemKey.current?.session !== current.session_id) idemKey.current = { session: current.session_id, key: crypto.randomUUID() }
     setPhase({ name: 'paying', session: current })
     try {
-      const r = await pay.confirm(current.session_id, idemKey.current.key)
+      const r = await pay.confirm(current.session_id, idemKey.current.key, pin)
+      if (r.status === 'failed' && (r.reason === 'pin_incorrect' || r.reason === 'pin_required')) {
+        // Wrong or missing PIN keeps the checkout open: the server counts attempts and fails it after the last one.
+        feedback.prompt('pin_required', live.current.language)
+        const left = r.attempts_left != null ? ` ${t('Attempts left')}: ${r.attempts_left}` : ''
+        return setPhase({ name: 'confirm', session: current, pinError: t(r.reason) + left })
+      }
       if (r.status === 'paid') {
         feedback.success(live.current.language)
         setPhase({ name: 'success', paid: { amount: r.amount, customer: r.customer, balance: r.balance_after, txId: r.transaction_id, at: Date.now() / 1000 } })
       } else fail(r.reason)
     } catch (e) { fail(reasonOf(e)) }
     finally { void refresh() }
-  }, [fail, refresh])
+  }, [fail, refresh, t])
 
   // Receipt goes back to idle by itself, like a real terminal.
   useEffect(() => {
@@ -253,7 +259,9 @@ export function PosTerminal() {
                     {phase.name === 'confirm'
                       ? <>
                         <p className="pos-copy">{t('Check the amount, then confirm. Nothing is charged until you do.')}</p>
-                        <button className="panel-action" onClick={() => void confirm(phase.session)}>{t('Confirm payment')}</button>
+                        {phase.session.pin_required
+                          ? <PinEntry key={phase.pinError ?? 'first'} error={phase.pinError} onSubmit={pin => void confirm(phase.session, pin)} />
+                          : <button className="panel-action" onClick={() => void confirm(phase.session)}>{t('Confirm payment')}</button>}
                         <button type="button" className="panel-link" onClick={reset}>{t('Cancel')}</button>
                       </>
                       : <p className="pos-processing"><span className="pos-spinner" aria-hidden="true" />{t('Processing payment…')}</p>}
@@ -345,5 +353,20 @@ function IntentBar({ session, onExpire }: { session: PaySession; onExpire: () =>
       <span>{money(session.amount)}</span>
       <span className={left <= 20 ? 'is-urgent' : undefined}><Timer size={14} aria-hidden="true" />{t('Expires in')} {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
     </div>
+  )
+}
+
+/** Large payments: the customer types the 4-digit wallet PIN they set at registration. Checked only on the server. */
+function PinEntry({ error, onSubmit }: { error?: string; onSubmit: (pin: string) => void }) {
+  const { t } = useB1payLanguage()
+  const [pin, setPin] = useState('')
+  return (
+    <form className="pos-pin" onSubmit={event => { event.preventDefault(); if (pin.length === 4) onSubmit(pin) }}>
+      <label htmlFor="pos-pin-input">{t('Large payment: enter your 4-digit PIN')}</label>
+      <input id="pos-pin-input" type="password" inputMode="numeric" autoComplete="off" maxLength={4} autoFocus
+        aria-invalid={Boolean(error)} value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, 4))} />
+      {error && <p className="pos-pin-error" role="alert">{error}</p>}
+      <button className="panel-action" type="submit" disabled={pin.length !== 4}>{t('Confirm payment')}</button>
+    </form>
   )
 }

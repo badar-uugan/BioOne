@@ -29,7 +29,7 @@ Authorization rule: `palm_ok AND face_ok AND confirmed AND session open AND bala
 
 - Debit runs under a row lock; `wallets.balance` has a `>= 0` check, so concurrent confirms cannot overdraw.
 - `Idempotency-Key` plus a unique index on `transactions.session_id`: a repeated or concurrent confirm yields one debit.
-- Only users with a B1Pay membership and palm consent are in the search gallery; B1ID-only users are never matched.
+- Only users with a B1Pay membership and palm consent are in the search gallery; B1Attend-only users are never matched.
 - POS endpoints require the terminal key header; wallet endpoints require the user session cookie.
 
 ## Data model (migration 0002/0003)

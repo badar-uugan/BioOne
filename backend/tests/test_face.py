@@ -78,11 +78,11 @@ def test_face_flow_same_person_matches_other_does_not(client):
 @needs_data
 def test_face_identify_is_scoped_to_service_and_consent(client):
     a, b = PEOPLE[0], PEOPLE[1]
-    client.post("/api/auth/register", json=body(services=["b1id"], face_consent=True))
+    client.post("/api/auth/register", json=body(services=["b1attend"], face_consent=True))
     assert client.post("/api/biometric/face/enroll", json={"samples": [photo(a, k) for k in range(3)]}).status_code == 200
-    hit = client.post("/api/biometric/face/identify", json={"samples": [photo(a, 4)], "service": "b1id"}).json()
+    hit = client.post("/api/biometric/face/identify", json={"samples": [photo(a, 4)], "service": "b1attend"}).json()
     assert hit["matched"] is True and hit["display_name"].endswith("***") and "full_name" not in hit
-    miss = client.post("/api/biometric/face/identify", json={"samples": [photo(b, 4)], "service": "b1id"}).json()
+    miss = client.post("/api/biometric/face/identify", json={"samples": [photo(b, 4)], "service": "b1attend"}).json()
     assert miss["matched"] is False
     # The same face must not be found in a service the user never joined.
     other = client.post("/api/biometric/face/identify", json={"samples": [photo(a, 4)], "service": "b1pay"}).json()

@@ -30,7 +30,7 @@ const asciiStyle = {
 const facts = [
   ['Target recognition time', '< 500 ms'],
   ['Verification goal', 'Reliable'],
-  ['B1Pay + B1ID', 'In one place'],
+  ['B1Pay + B1Attend', 'In one place'],
 ] as const
 
 const restingPose = 'translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)'
@@ -98,7 +98,7 @@ export function Home() {
         <div className="intro-layout">
           <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
             <h1 id="intro-heading">{t('Payments and attendance.')} <em>{t('With your palm or face.')}</em></h1>
-            <p className="intro-summary">{t('B1Pay is for contactless payments and B1ID is for classroom attendance. Palmprint and face recognition are planned for both.')}</p>
+            <p className="intro-summary">{t('B1Pay is for contactless payments and B1Attend is for classroom attendance. Palmprint and face recognition are planned for both.')}</p>
             <div className="intro-actions">
               <Link className="action-outline" to="/#solutions">{t('Explore solutions')} <ArrowDown size={16} aria-hidden="true" /></Link>
               <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>

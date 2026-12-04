@@ -74,17 +74,17 @@ def enroll(palm: int, services: list[str], name: str = "Test User") -> str:
 
 @needs_data
 def test_identify_finds_the_right_b1pay_user_among_many():
-    created = [enroll(7, ["b1pay"], "Бат Эрдэнэ"), enroll(301, ["b1pay"]), enroll(12, ["b1id"])]
+    created = [enroll(7, ["b1pay"], "Бат Эрдэнэ"), enroll(301, ["b1pay"]), enroll(12, ["b1attend"])]
     try:
         pos = TestClient(app)
         hit = pos.post("/api/biometric/palm/identify", json={"samples": [roi("session2", 7, 3)]}).json()
         assert hit["matched"] is True and hit["user_id"] == created[0] and hit["display_name"] == "Б. Эрд***"
         assert hit["gallery_size"] >= 2 and hit["demo"] is True
-        # palm 12 is enrolled for B1ID only, so B1Pay must not find it
+        # palm 12 is enrolled for B1Attend only, so B1Pay must not find it
         miss = pos.post("/api/biometric/palm/identify", json={"samples": [roi("session2", 12, 3)]}).json()
         assert miss.get("user_id") != created[2]
-        b1id = pos.post("/api/biometric/palm/identify", json={"samples": [roi("session2", 12, 3)], "service": "b1id"}).json()
-        assert b1id["matched"] is True and b1id["user_id"] == created[2]
+        b1attend = pos.post("/api/biometric/palm/identify", json={"samples": [roi("session2", 12, 3)], "service": "b1attend"}).json()
+        assert b1attend["matched"] is True and b1attend["user_id"] == created[2]
     finally:
         with engine.begin() as conn:
             for uid in created:
@@ -93,11 +93,11 @@ def test_identify_finds_the_right_b1pay_user_among_many():
 
 @needs_data
 def test_identify_candidates_limit_the_gallery_to_a_class_roster():
-    """B1ID classroom terminal: only the listed user ids (the class roster) are searched."""
-    created = [enroll(21, ["b1id"], "Номин Бат"), enroll(44, ["b1id"])]
+    """B1Attend classroom terminal: only the listed user ids (the class roster) are searched."""
+    created = [enroll(21, ["b1attend"], "Номин Бат"), enroll(44, ["b1attend"])]
     try:
         terminal = TestClient(app)
-        probe = {"samples": [roi("session2", 21, 3)], "service": "b1id"}
+        probe = {"samples": [roi("session2", 21, 3)], "service": "b1attend"}
         hit = terminal.post("/api/biometric/palm/identify", json={**probe, "candidates": created}).json()
         assert hit["matched"] is True and hit["user_id"] == created[0] and hit["gallery_size"] == 2
         # Same palm, but its owner is not on this class roster: must not be found.

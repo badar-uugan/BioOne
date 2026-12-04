@@ -21,33 +21,71 @@ from .security import (COOKIE, COOKIE_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, 
 
 router = APIRouter(prefix="/api")
 ROI_BYTES = 96 * 96
-Service = Literal["b1pay", "b1id"]
+Service = Literal["b1pay", "b1attend"]
+
+
+class AttendProfile(BaseModel):
+    university: Literal["num", "muls", "must"]
+    student_id: str
+    program: str = Field(min_length=2, max_length=80)
+
+    @field_validator("student_id")
+    @classmethod
+    def student_id_shape(cls, v: str) -> str:
+        # Each university's exact format is checked in the browser (account/universities.ts); this is the outer bound.
+        v = re.sub(r"[\s-]", "", v).upper()
+        if not re.fullmatch(r"[A-Z0-9]{4,16}", v):
+            raise ValueError("invalid student id")
+        return v
+
+
+def easy_pin(pin: str) -> bool:
+    """1111, 1234, 4321 and the like."""
+    return len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210"
 
 
 class RegisterBody(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
-    email: str = Field(max_length=254)
-    phone: str = Field(min_length=6, max_length=20)
+    # Not asked at registration for now. Kept optional so they can come back without a schema change.
+    email: str | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=20)
     username: str
     password: str = Field(min_length=8, max_length=128)
     services: list[Service] = Field(min_length=1)
     palm_consent: bool
     face_consent: bool = False
+    pin: str | None = None  # B1Pay: 4 digits, asked at the POS for large payments
+    b1attend: AttendProfile | None = None
 
     @field_validator("email")
     @classmethod
-    def email_shape(cls, v: str) -> str:
-        v = v.strip().lower()
+    def email_shape(cls, v: str | None) -> str | None:
+        v = (v or "").strip().lower()
+        if not v:
+            return None
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
             raise ValueError("invalid email")
         return v
 
     @field_validator("phone")
     @classmethod
-    def phone_shape(cls, v: str) -> str:
-        v = re.sub(r"[\s-]", "", v)
+    def phone_shape(cls, v: str | None) -> str | None:
+        v = re.sub(r"[\s-]", "", v or "")
+        if not v:
+            return None
         if not re.fullmatch(r"\+?\d{6,15}", v):
             raise ValueError("invalid phone")
+        return v
+
+    @field_validator("pin")
+    @classmethod
+    def pin_shape(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        if not re.fullmatch(r"\d{4}", v):
+            raise ValueError("pin must be 4 digits")
+        if easy_pin(v):
+            raise ValueError("pin too easy")
         return v
 
     @field_validator("username")
@@ -89,6 +127,10 @@ def register(body: RegisterBody, request: Request, response: Response):
     if not body.palm_consent:
         raise HTTPException(422, "palm_consent_required")
     services = sorted(set(body.services))
+    if "b1pay" in services and not body.pin:
+        raise HTTPException(422, "pin_required")
+    if "b1attend" in services and not body.b1attend:
+        raise HTTPException(422, "student_profile_required")
     try:
         with engine.begin() as conn:
             user_id = str(conn.execute(text(
@@ -109,9 +151,16 @@ def register(body: RegisterBody, request: Request, response: Response):
                         {"u": user_id, "s": service, "v": settings.consent_version})
             if "b1pay" in services:
                 ensure_wallet(conn, user_id)
+                conn.execute(text("update b1pay.wallets set pin_hash = :h where user_id = :u"),
+                             {"h": hash_password(body.pin), "u": user_id})
+            if "b1attend" in services:
+                profile = body.b1attend
+                conn.execute(text("insert into b1attend.profiles (user_id, university, student_id, program) "
+                                  "values (:u, :un, :s, :p)"),
+                             {"u": user_id, "un": profile.university, "s": profile.student_id, "p": profile.program.strip()})
             event(conn, user_id, "register", "success", {"services": services})
     except IntegrityError:
-        # One generic answer for email, phone or username clashes.
+        # One generic answer for username, email, phone or student ID clashes.
         raise HTTPException(409, "account_unavailable")
     response.set_cookie(COOKIE, issue_enroll_token(user_id), max_age=COOKIE_MAX_AGE, httponly=True,
                         samesite="lax", secure=settings.cookie_secure)
@@ -232,8 +281,12 @@ def account_summary(conn, user_id: str) -> dict:
     face = conn.execute(text("select exists (select 1 from core.biometric_templates "
                              "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m)"),
                         {"u": user_id, "m": face_infer.MODEL_NAME}).scalar_one()
+    profile = conn.execute(text("select university, student_id, program from b1attend.profiles where user_id = :u"),
+                           {"u": user_id}).first()
     return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username,
-            "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face)}
+            "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face),
+            "student": {"university": profile.university, "student_id": profile.student_id, "program": profile.program}
+            if profile else None}
 
 
 def session_user_id(request: Request) -> str:
@@ -329,12 +382,12 @@ def delete_account(request: Request, response: Response):
     return {"ok": True}
 
 
-# --- 1:N palm identification for the B1Pay POS and the B1ID classroom terminal -------------------
+# --- 1:N palm identification for the B1Pay POS and the B1Attend classroom terminal -------------------
 
 class IdentifyBody(BaseModel):
     samples: list[str] = Field(min_length=1, max_length=3)
     service: Service = "b1pay"
-    # Optional gallery restriction, e.g. the B1ID classroom terminal sends the class roster's user ids
+    # Optional gallery restriction, e.g. the B1Attend classroom terminal sends the class roster's user ids
     # so a student is only searched among classmates (smaller gallery, fewer look-alike matches).
     candidates: list[UUID] | None = Field(default=None, max_length=500)
 

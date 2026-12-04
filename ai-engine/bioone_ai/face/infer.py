@@ -27,7 +27,7 @@ MAX_SIDE = 640
 # Cosine thresholds. Only values written by `python -m bioone_ai.face.evaluate` belong here; see
 # research/results/face/report.json for how each was obtained (and what it does not prove).
 VERIFY_THRESHOLD = 0.342    # 1:1, FAR 0.1% over all 6000 LFW pairs (only 3000 impostor pairs: weak evidence). LFW, not webcam.
-IDENTIFY_THRESHOLD = 0.45   # GUESS: stricter than VERIFY because 1:N false matches grow with gallery size (B1ID terminal)
+IDENTIFY_THRESHOLD = 0.45   # GUESS: stricter than VERIFY because 1:N false matches grow with gallery size (B1Attend terminal)
 IDENTIFY_MARGIN = 0.08      # GUESS: best must beat the runner-up by this much
 ENROLL_CONSISTENCY = 0.55   # GUESS: lowest cosine allowed between two enrollment frames of the same person
 

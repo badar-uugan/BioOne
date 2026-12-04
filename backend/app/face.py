@@ -36,7 +36,7 @@ class FaceVerifyBody(BaseModel):
 
 class FaceIdentifyBody(BaseModel):
     samples: list[str] = Field(min_length=1, max_length=3)
-    service: Service = "b1id"
+    service: Service = "b1attend"
     candidates: list[UUID] | None = Field(default=None, max_length=500)
 
 
@@ -123,33 +123,41 @@ def verify_face(body: FaceVerifyBody, request: Request):
             "decision_model": infer.MODEL_NAME, "demo": True, "note": NOTE}
 
 
-@router.post("/identify")
-def identify_face(body: FaceIdentifyBody, request: Request):
-    """1:N search over users who joined `service` and consented to face for it (B1ID classroom terminal)."""
-    if settings.terminal_key and request.headers.get("x-terminal-key") != settings.terminal_key:
-        raise HTTPException(401, "terminal_key_required")
-    rate_limit("face-identify:" + client_ip(request), 30)
+def face_search(samples: list[str], service: str, candidates=None) -> dict:
+    """Quality gate, then face 1:N over the eligible gallery. Same result shape as api.palm_search."""
     model = load_model()
-    frames = np.stack([frame_vector(s, model) for s in body.samples])
+    frames = np.stack([frame_vector(s, model) for s in samples])
     if len(frames) > 1 and float((frames @ frames.T).min()) < infer.ENROLL_CONSISTENCY:
         raise HTTPException(422, "inconsistent_samples")
     probe = frames.mean(axis=0)
     probe /= np.linalg.norm(probe)
     with engine.connect() as conn:
-        rows = eligible_gallery(conn, "face", infer.MODEL_NAME, body.service, body.candidates)
+        rows = eligible_gallery(conn, "face", infer.MODEL_NAME, service, candidates)
     scored = rank(probe, rows)
     best = scored[0] if scored else None
     runner_up = scored[1][0] if len(scored) > 1 else -1.0
     matched = bool(best and best[0] >= infer.IDENTIFY_THRESHOLD and best[0] - runner_up >= infer.IDENTIFY_MARGIN)
-    result = {"matched": matched, "gallery_size": len(scored), "runner_up": round(runner_up, 4) if len(scored) > 1 else None,
-              "threshold": infer.IDENTIFY_THRESHOLD, "margin": infer.IDENTIFY_MARGIN, "decision_model": infer.MODEL_NAME,
-              "model_version": model.version, "demo": True, "note": NOTE}
+    return {"matched": matched, "best": best, "gallery_size": len(scored), "runner_up": runner_up,
+            "threshold": infer.IDENTIFY_THRESHOLD, "margin": infer.IDENTIFY_MARGIN, "model_version": model.version}
+
+
+@router.post("/identify")
+def identify_face(body: FaceIdentifyBody, request: Request):
+    """1:N search over users who joined `service` and consented to face for it."""
+    if settings.terminal_key and request.headers.get("x-terminal-key") != settings.terminal_key:
+        raise HTTPException(401, "terminal_key_required")
+    rate_limit("face-identify:" + client_ip(request), 30)
+    found = face_search(body.samples, body.service, body.candidates)
+    best, scored_n, runner_up, matched = found["best"], found["gallery_size"], found["runner_up"], found["matched"]
+    result = {"matched": matched, "gallery_size": scored_n, "runner_up": round(runner_up, 4) if scored_n > 1 else None,
+              "threshold": found["threshold"], "margin": found["margin"], "decision_model": infer.MODEL_NAME,
+              "model_version": found["model_version"], "demo": True, "note": NOTE}
     with engine.begin() as conn:
         if matched:
             user_id = str(best[1].user_id)
-            event(conn, user_id, "face_identify", "success", {"score": best[0], "gallery": len(scored)})
+            event(conn, user_id, "face_identify", "success", {"score": best[0], "gallery": scored_n})
             return {**result, "user_id": user_id, "display_name": mask_name(best[1].full_name), "score": round(best[0], 4)}
         conn.execute(text("insert into core.security_events (event, outcome, detail) values "
                           "('face_identify', 'failure', cast(:d as jsonb))"),
-                     {"d": json.dumps({"best": best[0] if best else None, "gallery": len(scored)})})
+                     {"d": json.dumps({"best": best[0] if best else None, "gallery": scored_n})})
     return {**result, "reason": "no_match", "score": round(best[0], 4) if best else None}

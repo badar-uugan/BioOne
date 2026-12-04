@@ -21,7 +21,7 @@ export async function identifyPalm(samples: string[], candidates: string[], moda
   try {
     response = await fetch(`/api/biometric/${modality}/identify`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ samples, service: 'b1id', candidates }),
+      body: JSON.stringify({ samples, service: 'b1attend', candidates }),
     })
   } catch {
     return { matched: false, reason: 'network', score: null, gallerySize: 0 }

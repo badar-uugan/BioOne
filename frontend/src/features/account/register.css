@@ -18,7 +18,7 @@
 .registration .verify { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-strong, #888); margin: 12px 0; display: grid; gap: 4px; }
 .registration .verify.ok strong { color: #0a7a52; } .registration .verify.bad strong { color: var(--danger, #f87171); }
 
-/* BioOne registration wizard: light card, blue accent (B1Pay blue, B1ID teal). */
+/* BioOne registration wizard: light card, blue accent (B1Pay blue, B1Attend teal). */
 .registration { --rg-blue: #194ed2; --rg-teal: #0f8a7e; --rg-ink: #0d1726; --rg-muted: #5b6678; --rg-line: #e2e7ef; --rg-soft: #f5f7fb;
   display: grid; justify-items: center; align-content: start; min-height: 100svh; padding-block: calc(6.5rem + env(safe-area-inset-top, 0px)) 4rem; }
 .registration-card { width: min(100%, 660px); padding: clamp(1.25rem, 4vw, 2.4rem); border: 1px solid var(--rg-line); border-radius: 24px; background: #fff; color: var(--rg-ink); box-shadow: 0 30px 80px -45px #1d384e70; overflow: hidden; }
@@ -40,7 +40,7 @@
 /* Service tiles */
 .service-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .8rem; border: 0; padding: 0; margin: 0; }
 .service-tile { --tone: var(--rg-blue); position: relative; display: grid; gap: .35rem; align-content: start; padding: 1.2rem; border: 1.5px solid var(--rg-line); border-radius: 18px; cursor: pointer; transition: border-color .25s, background .25s, transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s; }
-.service-tile.service-b1id { --tone: var(--rg-teal); }
+.service-tile.service-b1attend { --tone: var(--rg-teal); }
 .service-tile:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -26px #1d384e80; }
 .service-tile input { position: absolute; opacity: 0; pointer-events: none; }
 .service-tile:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--tone) 35%, transparent); outline-offset: 2px; }
@@ -57,7 +57,7 @@
 .form-section h3 { display: flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 650; }
 .form-section h3 span { padding: .12rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: #fff; border: 1px solid var(--rg-line); color: var(--rg-muted); }
 .form-b1pay { border-color: #194ed233; background: #f3f7ff; }
-.form-b1id { border-color: #0f8a7e33; background: #f0faf8; }
+.form-b1attend { border-color: #0f8a7e33; background: #f0faf8; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
 .register-field { display: grid; gap: .35rem; font-size: .86rem; font-weight: 600; align-content: start; }
 .register-field input, .register-field select { width: 100%; min-height: 46px; padding: .5rem .8rem; border: 1px solid #d5dce7; border-radius: 11px; background: #fff; color: var(--rg-ink); font-weight: 400; font-size: 1rem; font-family: inherit; }

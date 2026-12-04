@@ -1,15 +1,15 @@
-// B1ID sign-in. The account decides the role: there is no role picker.
+// B1Attend sign-in. The account decides the role: there is no role picker.
 // - Fictional demo accounts (below) sign in inside the browser, so the demo works without the backend.
 // - Real BioOne accounts (made at /register) sign in through POST /api/auth/login (httpOnly cookie).
 //   The backend has no instructor role yet, so real accounts are students unless their email or
-//   username is listed in VITE_B1ID_TEACHERS (comma separated). GUESS until a b1id role table exists.
+//   username is listed in VITE_B1ATTEND_TEACHERS (comma separated). GUESS until a b1attend role table exists.
 import { useSyncExternalStore } from 'react'
 import { readServiceProfiles } from '../../account/serviceProfiles'
 import type { Modality } from './mock'
-import { linkAccount, removeAccountData } from './store'
+import { clearAttendanceCache, removeAccountData } from './store'
 
 export type Role = 'teacher' | 'student'
-export type B1idSession = {
+export type B1attendSession = {
   mode: 'demo' | 'api'
   role: Role
   name: string
@@ -18,7 +18,7 @@ export type B1idSession = {
   studentId?: string // roster id (e.g. 23B1NUM1047 … or a linked real account)
   userId?: string // backend user id, real accounts only
   enrolled: Modality[]
-  b1idActive: boolean // the account joined B1ID (backend user_services), or a demo account
+  b1attendActive: boolean // the account joined B1Attend (backend user_services), or a demo account
 }
 
 export const DEMO_PASSWORD = 'demo-pass-123'
@@ -27,28 +27,26 @@ type DemoAccount = { email: string; role: Role; name: string; teacherId?: string
 export const demoAccounts: DemoAccount[] = [
   { email: 'oyunchimeg.teacher@example.com', role: 'teacher', name: 'Д. Оюунчимэг', teacherId: 'T-01', enrolled: [] },
   { email: 'ganbat.teacher@example.com', role: 'teacher', name: 'Б. Ганбат', teacherId: 'T-02', enrolled: [] },
-  { email: 'nomin.student@example.com', role: 'student', name: 'Б. Номин', studentId: '23B1NUM1047', enrolled: ['palm', 'face'] },
-  { email: 'temuulen.student@example.com', role: 'student', name: 'Т. Тэмүүлэн', studentId: '23B1NUM1162', enrolled: ['palm'] },
-  { email: 'khulan.student@example.com', role: 'student', name: 'О. Хулан', studentId: '22B1NUM0951', enrolled: [] },
+  { email: 'sarangerel.teacher@example.com', role: 'teacher', name: 'С. Сарангэрэл', teacherId: 'T-03', enrolled: [] },
 ]
 
-const teacherLogins = String(import.meta.env.VITE_B1ID_TEACHERS ?? '')
+const teacherLogins = String(import.meta.env.VITE_B1ATTEND_TEACHERS ?? '')
   .split(',').map(value => value.trim().toLowerCase()).filter(Boolean)
 
-const sessionKey = 'bioone.b1id.session.v2'
+const sessionKey = 'bioone.b1attend.session.v2'
 const listeners = new Set<() => void>()
 
-function loadSession(): B1idSession | null {
+function loadSession(): B1attendSession | null {
   try {
     const raw = sessionStorage.getItem(sessionKey)
-    return raw ? (JSON.parse(raw) as B1idSession) : null
+    return raw ? (JSON.parse(raw) as B1attendSession) : null
   } catch {
     return null
   }
 }
 let session = loadSession()
 
-function setSession(next: B1idSession | null) {
+function setSession(next: B1attendSession | null) {
   session = next
   try {
     if (next) sessionStorage.setItem(sessionKey, JSON.stringify(next))
@@ -58,18 +56,22 @@ function setSession(next: B1idSession | null) {
 }
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
-export const useB1idSession = () => useSyncExternalStore(subscribe, () => session)
+export const useB1attendSession = () => useSyncExternalStore(subscribe, () => session)
 
-type ApiAccount = { id: string; full_name: string; email: string; username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
+type ApiAccount = {
+  id: string; full_name: string; email: string | null; username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean
+  student?: { university: string; student_id: string; program: string } | null // b1attend.profiles
+}
 
-function fromApi(me: ApiAccount): B1idSession {
-  const teacher = teacherLogins.includes(me.email.toLowerCase()) || teacherLogins.includes(me.username.toLowerCase())
+function fromApi(me: ApiAccount): B1attendSession {
+  const teacher = teacherLogins.includes((me.email ?? '').toLowerCase()) || teacherLogins.includes(me.username.toLowerCase())
   const enrolled: Modality[] = [...(me.palm_enrolled ? ['palm' as const] : []), ...(me.face_enrolled ? ['face' as const] : [])]
-  const base = { mode: 'api' as const, name: me.full_name, email: me.email, userId: me.id, enrolled, b1idActive: me.services.includes('b1id') }
+  const base = { mode: 'api' as const, name: me.full_name, email: me.email ?? me.username, userId: me.id, enrolled, b1attendActive: me.services.includes('b1attend') }
   if (teacher) return { ...base, role: 'teacher', teacherId: 'T-01' }
-  const profile = readServiceProfiles()[me.id]?.b1id // student id / program typed at /register (browser only)
-  const studentId = linkAccount({ userId: me.id, name: me.full_name, studentId: profile?.studentId, program: profile?.program, university: profile?.university, enrolled })
-  return { ...base, role: 'student', studentId }
+  // Student ID, university and program from registration (server), or the old browser-only copy for older accounts.
+  const old = readServiceProfiles()[me.id]?.b1attend
+  const profile = me.student ? { studentId: me.student.student_id, program: me.student.program, university: me.student.university } : old
+  return { ...base, role: 'student', studentId: profile?.studentId }
 }
 
 type Result = { ok: true } | { ok: false; reason: string }
@@ -82,7 +84,7 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
     // Same message for wrong password and unknown account (no account enumeration).
     if (password !== DEMO_PASSWORD) return { ok: false, reason: 'bad_credentials' }
     const { email, role, name, teacherId, studentId, enrolled } = demo
-    setSession({ mode: 'demo', role, name, email, teacherId, studentId, enrolled, b1idActive: true })
+    setSession({ mode: 'demo', role, name, email, teacherId, studentId, enrolled, b1attendActive: true })
     return { ok: true }
   }
   let response: Response
@@ -101,7 +103,7 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
   return { ok: true }
 }
 
-const deletedKey = 'bioone.b1id.deleted-demo.v1'
+const deletedKey = 'bioone.b1attend.deleted-demo.v1'
 function deletedDemo(): string[] {
   try { return JSON.parse(localStorage.getItem(deletedKey) ?? '[]') as string[] } catch { return [] }
 }
@@ -128,19 +130,26 @@ export async function deleteAccount(): Promise<Result> {
   } else {
     try { localStorage.setItem(deletedKey, JSON.stringify([...new Set([...deletedDemo(), current.email])])) } catch { /* memory only */ }
   }
-  removeAccountData(current.studentId, current.userId)
+  removeAccountData(current.studentId)
   setSession(null)
   return { ok: true }
+}
+
+/** Landing-page "Demo": opens one of the hardcoded teachers' dashboards without a password. */
+export function startTeacherDemo(teacherId: string) {
+  const teacher = demoAccounts.find(account => account.teacherId === teacherId)!
+  setSession({ mode: 'demo', role: 'teacher', name: teacher.name, email: teacher.email, teacherId: teacher.teacherId, enrolled: [], b1attendActive: true })
 }
 
 export async function signOut() {
   const current = session
   setSession(null)
+  clearAttendanceCache()
   if (current?.mode === 'api') await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
 }
 
 /** Re-reads the backend account (enrollment flags, services). Call after palm/face enrollment. */
-export async function refreshB1idSession() {
+export async function refreshB1attendSession() {
   if (session?.mode !== 'api') return
   try {
     const response = await fetch('/api/auth/me', { credentials: 'same-origin' })
@@ -150,4 +159,4 @@ export async function refreshB1idSession() {
 }
 
 // A stored backend session may have expired or been revoked: check once per page load.
-void refreshB1idSession()
+void refreshB1attendSession()

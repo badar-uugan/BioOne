@@ -33,7 +33,7 @@ export function Login() {
             <h1 id="login-title">{t('Sign in to B1Pay')}</h1>
             <ModeBadge mode={mode} />
           </div>
-          <p className="b1pay-muted">{t('Use your BioOne email and password. Biometrics are for paying at the counter, not for signing in.')}</p>
+          <p className="b1pay-muted">{t('Use your BioOne username and password. Biometrics are for paying at the counter, not for signing in.')}</p>
           <form onSubmit={async e => {
             e.preventDefault()
             setBusy(true)
@@ -42,7 +42,7 @@ export function Login() {
             if (result.ok) navigate('/b1pay/dashboard')
             else setError(result.reason)
           }}>
-            <label className="b1pay-field">{t('Email or username')}
+            <label className="b1pay-field">{t('Username')}
               <input type="text" autoComplete="username" autoCapitalize="none" required value={email} onChange={e => { setEmail(e.target.value); setError('') }} />
             </label>
             <label className="b1pay-field">{t('Password')}

@@ -3,7 +3,7 @@ import { FileText, Send } from 'lucide-react'
 import type { Course } from './data/mock'
 import { dayKey, requestExcuse, useExcuses } from './data/store'
 import { useFormat } from './format'
-import { useB1idLanguage as useLanguage } from './i18n'
+import { useB1attendLanguage as useLanguage } from './i18n'
 
 /** Student asks the teacher to excuse an absence (sick, family, competition…). */
 export function StudentExcuse({ studentId, courses }: { studentId: string; courses: Course[] }) {
@@ -25,29 +25,29 @@ export function StudentExcuse({ studentId, courses }: { studentId: string; cours
   }
 
   return (
-    <section className="b1id-card" aria-labelledby="excuse-title">
+    <section className="b1attend-card" aria-labelledby="excuse-title">
       <h2 id="excuse-title"><FileText size={18} aria-hidden="true" />{t('Request an excused absence')}</h2>
-      <form className="b1id-excuse" onSubmit={submit}>
-        <label className="b1id-field">{t('Class')}
+      <form className="b1attend-excuse" onSubmit={submit}>
+        <label className="b1attend-field">{t('Class')}
           <select value={courseId} onChange={event => setCourseId(event.target.value)}>
             {courses.map(course => <option key={course.id} value={course.id}>{course.code} · {t(course.title)}</option>)}
           </select>
         </label>
-        <label className="b1id-field">{t('Date')}
+        <label className="b1attend-field">{t('Date')}
           <input type="date" value={date} onChange={event => setDate(event.target.value)} required />
         </label>
-        <label className="b1id-field b1id-excuse-reason">{t('Reason')}
+        <label className="b1attend-field b1attend-excuse-reason">{t('Reason')}
           <input value={reason} maxLength={200} placeholder={t('e.g. Sick, doctor note attached in class')} onChange={event => { setReason(event.target.value); setMessage(null) }} />
         </label>
-        <button className="b1id-btn"><Send size={15} aria-hidden="true" />{t('Send request')}</button>
+        <button className="b1attend-btn"><Send size={15} aria-hidden="true" />{t('Send request')}</button>
       </form>
-      {message && <p className={message.ok ? 'b1id-ok' : 'b1id-error'} role="status">{t(message.text)}</p>}
+      {message && <p className={message.ok ? 'b1attend-ok' : 'b1attend-error'} role="status">{t(message.text)}</p>}
       {mine.length > 0 && (
-        <ul className="b1id-requests is-student">
+        <ul className="b1attend-requests is-student">
           {mine.map(item => (
             <li key={item.id} className={`is-${item.status}`}>
               <span><strong>{courses.find(course => course.id === item.courseId)?.code}</strong><small>{format.date(new Date(`${item.date}T12:00:00`).getTime())}</small><q>{item.reason}</q></span>
-              <span className={`b1id-request-state is-${item.status}`}>{t(item.status === 'pending' ? 'Waiting for teacher' : item.status === 'approved' ? 'Approved' : 'Rejected')}</span>
+              <span className={`b1attend-request-state is-${item.status}`}>{t(item.status === 'pending' ? 'Waiting for teacher' : item.status === 'approved' ? 'Approved' : 'Rejected')}</span>
             </li>
           ))}
         </ul>

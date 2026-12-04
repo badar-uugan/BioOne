@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowDownLeft, ArrowUpRight, ListOrdered, LogOut, Plus, ScanFace, ScanLine, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, KeyRound, ListOrdered, LogOut, Plus, ScanFace, ScanLine, Wallet as WalletIcon } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { signOut, useSession, type Session } from './data/accounts'
 import { useWallet } from './data/wallet'
@@ -37,7 +37,7 @@ const accountNumber = (id: string) => {
 function Bank({ session }: { session: Session }) {
   const { t } = useB1payLanguage()
   const format = useFormat()
-  const { view, error, topUp } = useWallet(session)
+  const { view, error, topUp, setPin } = useWallet(session)
   const txs = view?.transactions ?? []
   const spent = txs.filter(tx => tx.kind === 'payment').reduce((sum, tx) => sum - tx.amount, 0)
   const topped = txs.filter(tx => tx.kind === 'topup').reduce((sum, tx) => sum + tx.amount, 0)
@@ -74,6 +74,7 @@ function Bank({ session }: { session: Session }) {
                 <TopUp topUp={topUp} />
               </div>
             </section>
+            {view && <PinCard pinSet={view.pin_set} threshold={view.pin_threshold} save={setPin} />}
           </div>
 
           <section className="b1pay-card" aria-labelledby="tx-title">
@@ -167,5 +168,42 @@ function BalanceValue({ value }: { value: number | undefined }) {
     <motion.span key={value} className="b1pay-balance-value" initial={reduce ? false : { scale: 1.08, color: '#8fe3c0' }} animate={{ scale: 1, color: '#ffffff' }} transition={{ duration: 0.6 }}>
       {money(value)}
     </motion.span>
+  )
+}
+
+type PinSave = (pin: string, password: string) => Promise<'ok' | 'bad_credentials' | 'pin_too_easy' | 'network'>
+
+/** The 4-digit PIN asked at the POS for large payments. Set at registration; changed here with the account password. */
+function PinCard({ pinSet, threshold, save }: { pinSet: boolean; threshold: number; save: PinSave }) {
+  const { t } = useB1payLanguage()
+  const [pin, setPinValue] = useState('')
+  const [password, setPassword] = useState('')
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const messages = { ok: 'PIN saved.', bad_credentials: 'Wrong password.', pin_too_easy: 'Use 4 digits, not an easy PIN like 1111 or 1234.', network: 'network' }
+  return (
+    <section className="b1pay-card" aria-labelledby="pin-title">
+      <h2 id="pin-title"><KeyRound size={20} aria-hidden="true" />{t('Payment PIN')}</h2>
+      <p className="b1pay-muted">
+        <span className={`b1pay-pill ${pinSet ? 'is-ok' : 'is-warn'}`}>{t(pinSet ? 'PIN set' : 'No PIN yet')}</span>{' '}
+        {t('Payments of {limit} or more need this PIN at the terminal.').replace('{limit}', money(threshold))}
+      </p>
+      <form className="b1pay-pin-form" onSubmit={async e => {
+        e.preventDefault()
+        if (!/^\d{4}$/.test(pin)) return setNote({ ok: false, text: t(messages.pin_too_easy) })
+        setBusy(true)
+        const result = await save(pin, password)
+        setBusy(false)
+        setNote({ ok: result === 'ok', text: t(messages[result]) })
+        if (result === 'ok') { setPinValue(''); setPassword('') }
+      }}>
+        <input type="password" inputMode="numeric" autoComplete="off" maxLength={4} aria-label={t('New 4-digit PIN')}
+          placeholder={t('New 4-digit PIN')} value={pin} onChange={e => { setPinValue(e.target.value.replace(/\D/g, '').slice(0, 4)); setNote(null) }} />
+        <input type="password" autoComplete="current-password" aria-label={t('Account password')}
+          placeholder={t('Account password')} value={password} onChange={e => { setPassword(e.target.value); setNote(null) }} />
+        <button className="b1pay-btn" type="submit" disabled={busy || pin.length !== 4 || !password}>{t('Save PIN')}</button>
+      </form>
+      {note && <p className={note.ok ? 'b1pay-muted' : 'b1pay-notice'} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
+    </section>
   )
 }

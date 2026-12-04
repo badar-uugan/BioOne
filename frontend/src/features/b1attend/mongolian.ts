@@ -227,6 +227,7 @@ export const b1attendMongolian: Record<string, string> = {
   'Manage roster': 'Жагсаалт засах',
   'Finish editing': 'Засварыг дуусгах',
   'Remove from class': 'Ангиас хасах',
+  'Students: sign in with the BioOne username and password you registered with to see your classes and attendance.': 'Оюутан та BioOne-д бүртгүүлсэн нэвтрэх нэр, нууц үгээрээ нэвтэрч өөрийн хичээл, ирцээ харна.',
   'Add students': 'Сурагч нэмэх',
   'Done adding': 'Нэмж дууслаа',
   'Remove {name} from {course}? Past attendance is kept.': '{name}-г {course} хичээлээс хасах уу? Өмнөх ирц хадгалагдана.',

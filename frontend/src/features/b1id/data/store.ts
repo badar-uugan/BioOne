@@ -214,6 +214,21 @@ export function linkAccount(input: { userId: string; name: string; studentId?: s
   return id
 }
 
+/** Removes a deleted account from the demo store: roster entry, attendance records and excuse requests. */
+export function removeAccountData(studentId: string | undefined, userId: string | undefined) {
+  if (!studentId && !userId) return
+  commit({
+    linked: state.linked.filter(student => student.userId !== userId && student.id !== studentId),
+    sessions: state.sessions.map(session => {
+      if (!studentId || !(studentId in session.records)) return session
+      const records = { ...session.records }
+      delete records[studentId]
+      return { ...session, records }
+    }),
+    excuses: studentId ? state.excuses.filter(item => item.studentId !== studentId) : state.excuses,
+  })
+}
+
 // Sessions
 
 function update(id: string, change: (session: Session) => Session) {

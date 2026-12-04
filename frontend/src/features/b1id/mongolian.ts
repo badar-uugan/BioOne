@@ -2,6 +2,21 @@
 // untouched by B1ID work; these win over the global dictionary inside B1ID.
 export const b1idMongolian: Record<string, string> = {
   // Roles and layout
+  'Delete account': 'Бүртгэл устгах',
+  'Delete your account?': 'Бүртгэлээ устгах уу?',
+  'This permanently deletes {name} and its attendance records. It cannot be undone.': '{name} бүртгэл болон ирцийн бүх бүртгэл бүрмөсөн устна. Үүнийг буцаах боломжгүй.',
+  'I understand that this cannot be undone.': 'Буцаах боломжгүйг ойлгож байна.',
+  'Cancel': 'Болих',
+  'Deleting…': 'Устгаж байна…',
+  'Delete permanently': 'Бүрмөсөн устгах',
+  'The server cannot delete accounts yet. Your account was not deleted.': 'Сервер бүртгэл устгах боломжгүй байна. Таны бүртгэл устгагдаагүй.',
+  'Could not reach the server. Your account was not deleted.': 'Сервертэй холбогдож чадсангүй. Таны бүртгэл устгагдаагүй.',
+  'Open camera': 'Камер нээх',
+  'Close camera': 'Камер хаах',
+  'Auto check-in': 'Автомат ирц бүртгэл',
+  'Class roster': 'Ангийн нэрсийн жагсаалт',
+  'Checked': 'Бүртгэгдсэн',
+  'Not yet': 'Хараахан үгүй',
   'Instructor': 'Багш',
   'Teacher': 'Багш',
   'Student': 'Оюутан',

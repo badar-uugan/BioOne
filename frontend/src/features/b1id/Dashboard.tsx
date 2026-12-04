@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { signOut, useB1idSession } from './data/auth'
 import { resetDemo } from './data/store'
 import { useB1idLanguage as useLanguage } from './i18n'
+import { DeleteAccount } from './DeleteAccount'
 import { Student } from './Student'
 import { Teacher } from './Teacher'
 import { Avatar } from './ui'
@@ -35,6 +36,7 @@ export function Dashboard() {
               <span className={`b1id-mode is-${session.mode}`}>{t(session.mode === 'api' ? 'BioOne account' : 'Demo account')}</span>
               {teacher && <Link className="b1id-ghost" to="/demo-checkin"><ScanLine size={15} aria-hidden="true" />{t('Classroom terminal')}</Link>}
               {teacher && <button type="button" className="b1id-ghost" onClick={resetDemo}><RotateCcw size={15} aria-hidden="true" />{t('Reset demo')}</button>}
+              <DeleteAccount session={session} />
               <button type="button" className="b1id-ghost" onClick={async () => { await signOut(); navigate('/b1id') }}>
                 <LogOut size={15} aria-hidden="true" />{t('Sign out')}
               </button>

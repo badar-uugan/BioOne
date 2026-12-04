@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowLeft, CameraOff, Clock, DoorOpen, Hand, LockOpen, RotateCcw, ScanFace, SlidersHorizontal, UserX, Users, X } from 'lucide-react'
+import { ArrowLeft, Check, CameraOff, Clock, DoorOpen, Hand, LockOpen, RotateCcw, ScanFace, SlidersHorizontal, UserX, Users, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { PalmCapture } from '../../account/PalmCapture'
 import { FaceCapture } from '../../account/FaceCapture'
@@ -83,7 +83,7 @@ function ClassPicker({ closedCourse, onPick }: { closedCourse?: Course; onPick: 
 }
 
 /** Step 2: continuous scanning for one open session. */
-function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
+export function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
   const { t, language } = useLanguage()
   const format = useFormat()
   const reduce = useReducedMotion()
@@ -183,9 +183,6 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
     setPhase({ name: 'scan', attempt: nextAttempt(), busy: false })
   }
 
-  const recent = session
-    ? Object.entries(session.records).filter(([, r]) => !r.edited).sort((a, b) => b[1].at - a[1].at).slice(0, 8)
-    : []
   const anim = reduce ? {} : { initial: { opacity: 0, y: 12, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: -12, scale: 0.98 } }
   const good = phase.name === 'result' && (phase.outcome === 'ok' || phase.outcome === 'late' || phase.outcome === 'already')
 
@@ -317,21 +314,26 @@ function Scanner({ course, onLeave }: { course: Course; onLeave: () => void }) {
         </section>
 
         <section className="b1pay-card pos-history b1id-term-live" aria-labelledby="live-title">
-          <h2 id="live-title"><Users size={18} aria-hidden="true" />{t('Checked in now')}</h2>
+          <h2 id="live-title"><Users size={18} aria-hidden="true" />{t('Class roster')}</h2>
           <dl className="b1id-term-counts">
             {(['present', 'late', 'waiting'] as const).map(key => <div key={key} className={`is-${key}`}><dt><StatusPill status={key} /></dt><dd>{counts[key]}</dd></div>)}
           </dl>
-          <ul>
-            {recent.length === 0 && <li className="b1pay-muted">{t('No check-ins yet.')}</li>}
-            <AnimatePresence initial={false}>
-              {recent.map(([id, r]) => (
-                <motion.li key={id} layout={!reduce} initial={reduce ? false : { opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}>
-                  <span className="b1pay-method"><MethodTag method={r.method} /> {findStudent(id, linked)?.name}</span>
-                  <StatusPill status={r.status} />
-                  <time dateTime={new Date(r.at).toISOString()}>{format.time(r.at)}</time>
-                </motion.li>
-              ))}
-            </AnimatePresence>
+          <ul className="b1id-check-list" aria-label={t('Class roster')}>
+            {roster.map(id => {
+              const r = session?.records[id]
+              const checked = r?.status === 'present' || r?.status === 'late'
+              return (
+                <li key={id} className={checked ? 'is-checked' : undefined}>
+                  <span className="b1id-tick" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
+                  <span>
+                    <strong>{findStudent(id, linked)?.name}</strong>
+                    <small>{id}{r && <> · <time dateTime={new Date(r.at).toISOString()}>{format.time(r.at)}</time> · <MethodTag method={r.method} /></>}</small>
+                  </span>
+                  {r ? <StatusPill status={r.status} /> : <span className="b1id-muted">{t('Not yet')}</span>}
+                  <span className="sr-only">{t(checked ? 'Checked' : 'Not yet')}</span>
+                </li>
+              )
+            })}
           </ul>
         </section>
       </div>

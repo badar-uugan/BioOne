@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BarChart3, ClipboardList, Download, History, Lock, LockOpen, ScanLine, Search, UserMinus, Users } from 'lucide-react'
+import { BarChart3, ClipboardList, Download, History, Lock, LockOpen, ScanLine, Camera, CameraOff, Search, UserMinus, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useB1idLanguage as useLanguage } from './i18n'
 import { LATE_AFTER_MINUTES, coursesOfTeacher, findTeacher, isToday, type Course, type DisplayStatus, type Session, type Status } from './data/mock'
@@ -8,6 +8,7 @@ import {
   closeSession, findStudent, joinedAt, openSession, openSessionFor, removeFromRoster, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
   summarize, useExcuses, useLinked, useRosterEdits, useSessions,
 } from './data/store'
+import { Scanner } from './checkin/Terminal'
 import { AddStudent, AtRisk, AttendanceMatrix, ExcuseInbox } from './TeacherTools'
 import { statusLabels, useFormat } from './format'
 import { Avatar, EnrolledBadges, MethodTag, Schedule, StatusPill } from './ui'
@@ -24,6 +25,7 @@ export function Teacher({ teacherId }: { teacherId: string }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<DisplayStatus | 'all'>('all')
   const [editing, setEditing] = useState(false)
+  const [cameraOpen, setCameraOpen] = useState(false)
   useExcuses() // re-render when excuse decisions change statuses
   useRosterEdits()
 
@@ -111,6 +113,14 @@ export function Teacher({ teacherId }: { teacherId: string }) {
                 {t('Students check in at the classroom terminal. Check-ins after')} {LATE_AFTER_MINUTES} {t('minutes are marked late.')}{' '}
                 <Link className="b1id-link" to={`/demo-checkin?course=${course.id}`}><ScanLine size={14} aria-hidden="true" /> {t('Open the terminal')}</Link>
               </p>
+            )}
+            {open && session === open && (
+              <div className="b1id-cam-roster">
+                <button type="button" className="b1id-btn" aria-pressed={cameraOpen} onClick={() => setCameraOpen(value => !value)}>
+                  {cameraOpen ? <CameraOff size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}{t(cameraOpen ? 'Close camera' : 'Open camera')}
+                </button>
+                {cameraOpen && <Scanner key={open.id} course={course} onLeave={() => setCameraOpen(false)} />}
+              </div>
             )}
             {viewingPast && <p className="b1id-hint">{t('You are editing a past session. Changes are marked as edited.')}</p>}
 

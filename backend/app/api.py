@@ -317,6 +317,18 @@ def logout(request: Request, response: Response):
     return {"ok": True}
 
 
+@router.delete("/auth/account")
+def delete_account(request: Request, response: Response):
+    """Permanently erase the signed-in account. Sessions, memberships, consents, palm/face templates and the demo
+    wallet cascade (see migrations 0001-0003); security events and payment sessions keep no user reference."""
+    user_id = session_user_id(request)
+    rate_limit("delete:" + user_id, 5)
+    with engine.begin() as conn:
+        conn.execute(text("delete from core.users where id = :u"), {"u": user_id})
+    response.delete_cookie(SESSION_COOKIE)
+    return {"ok": True}
+
+
 # --- 1:N palm identification for the B1Pay POS and the B1ID classroom terminal -------------------
 
 class IdentifyBody(BaseModel):

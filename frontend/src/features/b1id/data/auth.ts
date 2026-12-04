@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import { readServiceProfiles } from '../../account/serviceProfiles'
 import type { Modality } from './mock'
-import { linkAccount } from './store'
+import { linkAccount, removeAccountData } from './store'
 
 export type Role = 'teacher' | 'student'
 export type B1idSession = {
@@ -77,6 +77,7 @@ type Result = { ok: true } | { ok: false; reason: string }
 export async function signIn(loginRaw: string, password: string): Promise<Result> {
   const login = loginRaw.trim().toLowerCase()
   const demo = demoAccounts.find(account => account.email === login)
+  if (demo && deletedDemo().includes(demo.email)) return { ok: false, reason: 'bad_credentials' }
   if (demo) {
     // Same message for wrong password and unknown account (no account enumeration).
     if (password !== DEMO_PASSWORD) return { ok: false, reason: 'bad_credentials' }
@@ -97,6 +98,38 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
   if (response.status === 429) return { ok: false, reason: 'too_many_requests' }
   if (!response.ok) return { ok: false, reason: 'network' }
   setSession(fromApi(await response.json()))
+  return { ok: true }
+}
+
+const deletedKey = 'bioone.b1id.deleted-demo.v1'
+function deletedDemo(): string[] {
+  try { return JSON.parse(localStorage.getItem(deletedKey) ?? '[]') as string[] } catch { return [] }
+}
+
+/**
+ * Permanently deletes the signed-in account and clears the session.
+ * - Real accounts: DELETE /api/auth/account (httpOnly cookie). GUESS: the backend has no such route yet;
+ *   a 404/405 is reported as 'unsupported' and nothing is deleted or signed out, so the user is never told
+ *   an account is gone when it is not.
+ * - Demo accounts only exist in this browser: they are removed here and can no longer sign in.
+ */
+export async function deleteAccount(): Promise<Result> {
+  const current = session
+  if (!current) return { ok: false, reason: 'network' }
+  if (current.mode === 'api') {
+    let response: Response
+    try {
+      response = await fetch('/api/auth/account', { method: 'DELETE', credentials: 'same-origin' })
+    } catch {
+      return { ok: false, reason: 'network' }
+    }
+    if (response.status === 404 || response.status === 405) return { ok: false, reason: 'unsupported' }
+    if (!response.ok && response.status !== 401) return { ok: false, reason: 'network' }
+  } else {
+    try { localStorage.setItem(deletedKey, JSON.stringify([...new Set([...deletedDemo(), current.email])])) } catch { /* memory only */ }
+  }
+  removeAccountData(current.studentId, current.userId)
+  setSession(null)
   return { ok: true }
 }
 

@@ -580,3 +580,25 @@ p.b1id-ok { color: var(--b1id-present); font-size: .88rem; }
   .b1id-two, .b1id-add-row, .b1id-excuse { grid-template-columns: 1fr; }
 }
 .b1id-matrix td.b1id-na { color: #c9ced6; }
+
+/* ---- Delete account modal + teacher camera roster (2026-12-04) ---- */
+.b1id-ghost.is-danger:hover { color: var(--b1id-absent); }
+.b1id-btn.is-danger { background: var(--b1id-absent); }
+.b1id-modal-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 1rem; background: #0b1b2a73; backdrop-filter: blur(3px); }
+.b1id-modal { width: min(440px, 100%); display: grid; gap: .8rem; padding: 1.6rem; border-radius: 18px; background: white; box-shadow: 0 24px 60px #0b1b2a40; }
+.b1id-modal h2 { margin: 0; font-size: 1.25rem; }
+.b1id-modal p { margin: 0; color: var(--muted); font-size: .94rem; }
+.b1id-modal-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fdeceb; color: var(--b1id-absent); }
+.b1id-modal-check { display: flex; align-items: center; gap: .6rem; font-size: .92rem; cursor: pointer; }
+.b1id-modal-check input { width: 18px; height: 18px; accent-color: var(--b1id-absent); }
+.b1id-modal-actions { display: flex; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; margin-top: .4rem; }
+
+.b1id-cam-roster { margin-top: 1.2rem; }
+.b1id-cam-roster .b1id-card-head { margin-bottom: .8rem; }
+.b1id-check-list { display: grid; list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; }
+.b1id-check-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; min-height: 3.1rem; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.b1id-check-list li:last-child { border-bottom: 0; }
+.b1id-check-list small { display: block; color: var(--muted); font-size: .76rem; }
+.b1id-tick { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); color: transparent; transition: background .25s, border-color .25s, color .25s; }
+.b1id-check-list li.is-checked .b1id-tick { background: #1f9d55; border-color: #1f9d55; color: white; }
+.b1id-check-list li.is-checked strong { color: #167a42; }

@@ -109,3 +109,16 @@ def test_identify_candidates_limit_the_gallery_to_a_class_roster():
         with engine.begin() as conn:
             for uid in created:
                 conn.execute(text("delete from core.users where id = :u"), {"u": uid})
+
+
+def test_delete_account_erases_user_and_ends_session(client):
+    data, uid = register(client)
+    fresh = TestClient(app)
+    assert fresh.delete("/api/auth/account").status_code == 401
+    assert fresh.post("/api/auth/login", json={"login": data["email"], "password": data["password"]}).status_code == 200
+    assert fresh.delete("/api/auth/account").status_code == 200
+    assert fresh.get("/api/auth/me").status_code == 401
+    with engine.connect() as conn:
+        assert conn.execute(text("select 1 from core.users where id = :u"), {"u": uid}).first() is None
+    again = TestClient(app).post("/api/auth/login", json={"login": data["email"], "password": data["password"]})
+    assert again.status_code == 401

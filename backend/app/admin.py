@@ -88,9 +88,38 @@ def overview(request: Request):
             "(select count(*) from core.user_services where service_id = 'b1pay' and status = 'active') as pay, "
             "(select count(*) from core.user_services where service_id = 'b1attend' and status = 'active') as attend, "
             "(select count(*) from core.security_events where created_at > now() - interval '24 hours') as events_24h, "
-            "(select count(*) from core.security_events where outcome = 'failure' and created_at > now() - interval '24 hours') as failures_24h"),
+            "(select count(*) from core.security_events where outcome = 'failure' and created_at > now() - interval '24 hours') as failures_24h, "
+            # 7-day windows for the delta chips: this week against the week before. Real counts, never estimates.
+            "(select count(*) from core.users where created_at > now() - interval '7 days') as users_7d, "
+            "(select count(*) from core.users where created_at > now() - interval '14 days' and created_at <= now() - interval '7 days') as users_prev_7d, "
+            "(select count(*) from core.security_events where event in ('palm_verify','face_verify','palm_identify','face_identify') "
+            " and outcome = 'success' and created_at > now() - interval '7 days') as checks_ok_7d, "
+            "(select count(*) from core.security_events where event in ('palm_verify','face_verify','palm_identify','face_identify') "
+            " and created_at > now() - interval '7 days') as checks_7d, "
+            "(select count(*) from core.security_events where event in ('palm_verify','face_verify','palm_identify','face_identify') "
+            " and outcome = 'success' and created_at > now() - interval '14 days' and created_at <= now() - interval '7 days') as checks_ok_prev_7d, "
+            "(select count(*) from core.security_events where event in ('palm_verify','face_verify','palm_identify','face_identify') "
+            " and created_at > now() - interval '14 days' and created_at <= now() - interval '7 days') as checks_prev_7d"),
             {"pm": palm_infer.MODEL_NAME, "fm": face_infer.MODEL_NAME}).one()
     return dict(counts._mapping)
+
+
+@router.get("/series")
+def series(request: Request, days: int = 14):
+    """Daily event counts (UTC days) for the overview chart: biometric checks split by outcome, plus sign-ups."""
+    admin_id(request)
+    days = max(7, min(days, 60))
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "with d as (select generate_series(date_trunc('day', now() at time zone 'utc') - make_interval(days => :n - 1), "
+            "date_trunc('day', now() at time zone 'utc'), interval '1 day') as day) "
+            "select to_char(d.day, 'YYYY-MM-DD') as day, "
+            "count(e.id) filter (where e.event in ('palm_verify','face_verify','palm_identify','face_identify') and e.outcome = 'success') as ok, "
+            "count(e.id) filter (where e.event in ('palm_verify','face_verify','palm_identify','face_identify') and e.outcome = 'failure') as failed, "
+            "count(e.id) filter (where e.event = 'register') as signups "
+            "from d left join core.security_events e on date_trunc('day', e.created_at at time zone 'utc') = d.day "
+            "group by d.day order by d.day"), {"n": days}).all()
+    return [{"day": r.day, "ok": r.ok, "failed": r.failed, "signups": r.signups} for r in rows]
 
 
 @router.get("/users")

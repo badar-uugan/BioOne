@@ -119,3 +119,13 @@ def test_threshold_override_validated_and_applied(admin):
     assert r["overrides"] == {"palm_verify_threshold": 0.6} and r["effective"]["mean"][0] == 0.6
     r = session.put("/api/admin/settings", json={"palm_verify_threshold": None}).json()
     assert r["overrides"] == {} and r["effective"]["mean"][0] == r["defaults"]["mean"][0]
+
+
+def test_overview_trends_and_series(admin):
+    session, _ = admin
+    overview = session.get("/api/admin/overview").json()
+    assert overview["users_7d"] >= 1 and {"checks_7d", "checks_ok_prev_7d", "users_prev_7d"} <= overview.keys()
+    days = session.get("/api/admin/series", params={"days": 14}).json()
+    assert len(days) == 14 and days[-1]["signups"] >= 1
+    assert all({"day", "ok", "failed", "signups"} == row.keys() for row in days)
+    assert TestClient(app).get("/api/admin/series").status_code == 401

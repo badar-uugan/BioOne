@@ -37,7 +37,11 @@ export function useFetch<T>(path: string | null) {
 }
 
 export type Me = { id: string; full_name: string; username: string; role: 'admin' }
-export type Overview = { users: number; suspended: number; admins: number; palm: number; face: number; pay: number; attend: number; events_24h: number; failures_24h: number }
+export type Overview = {
+  users: number; suspended: number; admins: number; palm: number; face: number; pay: number; attend: number; events_24h: number; failures_24h: number
+  users_7d: number; users_prev_7d: number; checks_7d: number; checks_ok_7d: number; checks_prev_7d: number; checks_ok_prev_7d: number
+}
+export type SeriesDay = { day: string; ok: number; failed: number; signups: number }
 export type UserRow = {
   id: string; full_name: string; username: string; email: string | null; phone: string | null; status: 'pending' | 'active' | 'suspended'
   role: 'user' | 'admin'; created_at: string; services: string[]; university: string | null; student_id: string | null

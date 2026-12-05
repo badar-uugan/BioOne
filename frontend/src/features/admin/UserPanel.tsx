@@ -1,22 +1,36 @@
 import { useState, type FormEvent } from 'react'
 import { Hand, ScanFace, X } from 'lucide-react'
+import { Chip } from '@/components/base/badges/chip'
+import { Skeleton, SkeletonText } from '@/components/base/skeleton/skeleton'
+import { toast } from '@/components/base/toast/toast'
 import { call, useFetch, type University, type UserDetail } from './api'
 import { EnrollDialog } from './EnrollDialog'
 import { EventLine } from './Activity'
 import { useAdminLanguage } from './i18n'
-import { dateTime } from './format'
+import { dateTime, initials } from './format'
 
 const universities: { id: University; label: string }[] = [
   { id: 'num', label: 'NUM' }, { id: 'muls', label: 'MULS' }, { id: 'must', label: 'MUST' },
 ]
+
+function PanelSkeleton() {
+  return (
+    <div className="admin-panel-body" aria-hidden="true">
+      <div className="grid gap-3"><Skeleton shape="text" className="h-4 w-24" /><Skeleton className="h-10 w-full" /><div className="admin-two"><Skeleton className="h-10" /><Skeleton className="h-10" /></div><Skeleton className="h-10 w-full" /></div>
+      <div className="grid gap-3"><Skeleton shape="text" className="h-4 w-24" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+      <SkeletonText lines={4} />
+    </div>
+  )
+}
 
 /** Right-hand panel: edit one account, manage its palm and face templates, read its recent activity. */
 export function UserPanel({ userId, onClose, onChanged }: { userId: string; onClose: () => void; onChanged: () => void }) {
   const { t, reason } = useAdminLanguage()
   const { data: user, error, reload } = useFetch<UserDetail>(`/users/${userId}`)
   const [enroll, setEnroll] = useState<'palm' | 'face' | null>(null)
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [confirming, setConfirming] = useState<'palm' | 'face' | null>(null)
   const [saving, setSaving] = useState(false)
+  const [dirty, setDirty] = useState(false)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -29,45 +43,53 @@ export function UserPanel({ userId, onClose, onChanged }: { userId: string; onCl
       patch.student = { university: text('university'), student_id: text('student_id'), program: text('program') }
     }
     setSaving(true)
-    setMessage(null)
     const result = await call('PATCH', `/users/${userId}`, patch)
     setSaving(false)
-    if (!result.ok) return setMessage({ kind: 'error', text: reason(result.code) })
-    setMessage({ kind: 'ok', text: t('Saved.') })
+    if (!result.ok) return void toast(t('Not saved'), { description: reason(result.code), status: 'error' })
+    toast(t('Saved.'), { description: user.full_name, status: 'success' })
+    setDirty(false)
     reload()
     onChanged()
   }
 
   async function remove(modality: 'palm' | 'face') {
+    setConfirming(null)
     const result = await call('DELETE', `/users/${userId}/biometric/${modality}`)
-    if (!result.ok) return setMessage({ kind: 'error', text: reason(result.code) })
+    if (!result.ok) return void toast(t('Not removed'), { description: reason(result.code), status: 'error' })
+    toast(t(modality === 'palm' ? 'Palm template removed' : 'Face template removed'), { status: 'success' })
     reload()
     onChanged()
   }
 
   const template = (modality: 'palm' | 'face') => user?.templates.find(item => item.modality === modality)
+  const statusColor = { active: 'lime', suspended: 'rose', pending: 'neutral' } as const
 
   return (
-    <aside className="admin-panel" aria-label={user?.full_name ?? t('Details')}>
+    <aside className="admin-panel" aria-label={user?.full_name ?? t('Details')} aria-busy={!user}>
       <header className="admin-panel-head">
-        <div>
-          <h2>{user?.full_name ?? '…'}</h2>
-          {user && <p className="admin-muted">@{user.username} · {t('Registered')} {dateTime(user.created_at, false)}</p>}
+        <div className="admin-panel-who">
+          {user ? <span className="admin-avatar" aria-hidden="true">{initials(user.full_name)}</span> : <Skeleton shape="circle" className="size-10" />}
+          <div className="grid gap-1">
+            {user ? <h2>{user.full_name}</h2> : <Skeleton shape="text" className="h-5 w-40" />}
+            {user
+              ? <p className="admin-muted text-[.8rem]">@{user.username} · {t('Registered')} {dateTime(user.created_at, false)} <Chip color={statusColor[user.status]} variant="caption" className="ml-1">{t(user.status === 'active' ? 'Active' : user.status === 'suspended' ? 'Suspended' : 'Pending')}</Chip></p>
+              : <Skeleton shape="text" className="h-3.5 w-48" />}
+          </div>
         </div>
-        <button type="button" className="admin-icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} aria-hidden="true" /></button>
+        <button type="button" className="admin-icon-btn" onClick={onClose} aria-label={`${t('Close')} (Esc)`}><X size={18} aria-hidden="true" /></button>
       </header>
 
-      {error && <p role="alert" className="admin-error">{reason(error)}</p>}
-      {!user && !error && <p className="admin-muted">{t('Loading…')}</p>}
+      {error && <p role="alert" className="admin-error admin-pad">{reason(error)}</p>}
+      {!user && !error && <PanelSkeleton />}
 
       {user && (
         <div className="admin-panel-body">
-          <form key={user.events[0]?.at ?? user.id} onSubmit={event => void save(event)} className="admin-form">
+          <form key={user.events[0]?.at ?? user.id} onSubmit={event => void save(event)} onChange={() => setDirty(true)} className="admin-form">
             <h3>{t('Details')}</h3>
             <label>{t('Full name')}<input name="full_name" defaultValue={user.full_name} required minLength={2} maxLength={100} /></label>
             <div className="admin-two">
-              <label>{t('Email')}<input name="email" type="email" defaultValue={user.email ?? ''} autoComplete="off" /></label>
-              <label>{t('Phone')}<input name="phone" type="tel" defaultValue={user.phone ?? ''} autoComplete="off" /></label>
+              <label>{t('Email')}<input name="email" type="email" defaultValue={user.email ?? ''} autoComplete="off" placeholder="—" /></label>
+              <label>{t('Phone')}<input name="phone" type="tel" defaultValue={user.phone ?? ''} autoComplete="off" placeholder="—" /></label>
             </div>
             <label>{t('Status')}
               <select name="status" defaultValue={user.status}>
@@ -90,40 +112,49 @@ export function UserPanel({ userId, onClose, onChanged }: { userId: string; onCl
             <label>{t('Program')}<input name="program" defaultValue={user.student?.program ?? ''} maxLength={80} /></label>
 
             <div className="admin-actions">
-              <button type="submit" className="admin-btn admin-btn-primary" disabled={saving}>{saving ? t('Saving…') : t('Save changes')}</button>
-              {message && <span role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind === 'ok' ? 'admin-ok' : 'admin-error'}>{message.text}</span>}
+              <button type="submit" className="admin-btn admin-btn-primary" disabled={saving || !dirty}>{saving ? t('Saving…') : t('Save changes')}</button>
+              {dirty && <span className="admin-hint" style={{ margin: 0 }}>{t('Unsaved changes')}</span>}
             </div>
           </form>
 
           <section>
             <h3>{t('Biometrics')}</h3>
-            <div className="admin-bio">
+            <div className="admin-bio" style={{ marginTop: '.8rem' }}>
               {(['palm', 'face'] as const).map(modality => {
                 const item = template(modality)
                 const Icon = modality === 'palm' ? Hand : ScanFace
                 return (
                   <div key={modality} className="admin-bio-card">
                     <div className="admin-bio-title"><Icon size={18} aria-hidden="true" /><strong>{t(modality === 'palm' ? 'Palm' : 'Face')}</strong>
-                      <span className={`admin-pill ${item ? 'is-ok' : ''}`}>{t(item ? 'Enrolled' : 'Not enrolled')}</span>
+                      <Chip color={item ? 'lime' : 'neutral'} variant="caption">{t(item ? 'Enrolled' : 'Not enrolled')}</Chip>
                     </div>
                     {item && (
-                      <p className="admin-muted">
+                      <p className="admin-muted text-[.8rem]">
                         {dateTime(item.enrolled_at, false)}{item.quality !== null && <> · {t('Quality')} {item.quality}</>}
                         {item.best_of_samples && <> · {t('Best-of-samples matching')}</>}
                       </p>
                     )}
-                    <div className="admin-actions">
+                    <div className="admin-actions" style={{ marginTop: '.7rem' }}>
                       <button type="button" className="admin-btn" onClick={() => setEnroll(modality)}>
                         {t(item ? 'Register again' : modality === 'palm' ? 'Register palm' : 'Register face')}
                       </button>
-                      {item && <button type="button" className="admin-btn admin-btn-danger" onClick={() => void remove(modality)}>{t('Remove')}</button>}
+                      {item && (confirming === modality
+                        ? <>
+                            <button type="button" className="admin-btn admin-btn-danger" onClick={() => void remove(modality)} autoFocus>{t('Yes, remove')}</button>
+                            <button type="button" className="admin-btn" onClick={() => setConfirming(null)}>{t('Cancel')}</button>
+                          </>
+                        : <button type="button" className="admin-btn admin-btn-danger" onClick={() => setConfirming(modality)}>{t('Remove')}</button>)}
                     </div>
                   </div>
                 )
               })}
             </div>
             {user.consents.length > 0 && (
-              <p className="admin-hint">{t('Consent')}: {user.consents.map(c => `${c.service} · ${c.modality} · ${c.status}`).join('; ')}</p>
+              <div className="admin-actions" style={{ gap: '.35rem' }}>
+                {user.consents.map((c, i) => (
+                  <Chip key={i} color={c.status === 'granted' ? 'soft' : 'rose'} variant="caption">{c.service === 'b1pay' ? 'B1Pay' : 'B1Attend'} · {t(c.modality === 'palm' ? 'Palm' : 'Face')}</Chip>
+                ))}
+              </div>
             )}
           </section>
 
@@ -136,7 +167,7 @@ export function UserPanel({ userId, onClose, onChanged }: { userId: string; onCl
         </div>
       )}
 
-      {enroll && <EnrollDialog userId={userId} modality={enroll} onClose={() => setEnroll(null)} onSaved={() => { reload(); onChanged() }} />}
+      {enroll && <EnrollDialog userId={userId} modality={enroll} onClose={() => setEnroll(null)} onSaved={() => { toast(t('Template saved.'), { status: 'success' }); reload(); onChanged() }} />}
     </aside>
   )
 }

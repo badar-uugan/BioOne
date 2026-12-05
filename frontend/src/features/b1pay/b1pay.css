@@ -266,15 +266,9 @@
 
 /* Real palm recognition on the POS (BioOne backend) */
 .pos-sim-badge.is-real { background: rgb(143 227 192 / 18%); color: #8fe3c0; }
-.pos-palmcap { border-radius: 16px; overflow: hidden; background: #0a1324; padding: .6rem; }
-.pos-palmcap .capture { display: grid; gap: .6rem; color: #e8f0ff; }
-.pos-palmcap .capture-stage { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; max-height: min(44vh, 380px); background: #000; }
-.pos-palmcap .capture-stage video, .pos-palmcap .capture-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.pos-palmcap .capture-side { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.pos-palmcap .capture-side canvas { width: 48px; height: 48px; border-radius: 8px; image-rendering: pixelated; }
-.pos-palmcap .capture-side progress { flex: 1; min-width: 80px; }
-.pos-palmcap .capture-hint { flex: 1 1 100%; font-size: .85rem; }
-.pos-palmcap .capture-error { padding: 1rem; color: #ffc5bc; }
+.pos-palmcap { border-radius: 20px; background: #0a1324; padding: 1rem .8rem; color: #e8f0ff; }
+.pos-palmcap .cap { --cap-size: min(38vh, 250px); gap: .8rem; }
+.pos-palmcap .cap-hint { font-size: 1rem; }
 .pos-recog { display: inline-flex; gap: .3rem; margin: .4rem 0 .6rem; padding: .25rem; border-radius: 999px; background: #fff3d6; }
 .pos-recog button { min-height: 34px; padding: .3rem .8rem; border-radius: 999px; font-size: .82rem; color: #7a5a17; }
 .pos-recog button[aria-checked="true"] { background: white; color: #3b2a07; box-shadow: 0 1px 3px #0002; font-weight: 600; }

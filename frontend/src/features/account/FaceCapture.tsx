@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { useLanguage } from '../../app/language'
-import { cropFace, faceGeometry, faceQuality, FACE_SIZE } from './faceAlign'
+import { cropFace, faceGeometry, faceQuality } from './faceAlign'
+import { CaptureFrame, CaptureProblem, type CaptureTone } from './CaptureFrame'
 
 const MAX_SIDE = 640 // same limit as the backend: smaller uploads, faster detection, aspect ratio kept
 
@@ -31,7 +32,6 @@ export function FaceCapture({ needed, onDone, onCancel, onSignal }: { needed: nu
   const { t } = useLanguage()
   const video = useRef<HTMLVideoElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
-  const preview = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<Status>('loading')
   const hintRef = useRef(onSignal)
   useEffect(() => { hintRef.current = onSignal })
@@ -104,9 +104,10 @@ export function FaceCapture({ needed, onDone, onCancel, onSignal }: { needed: nu
       const geometry = faceGeometry(result.faceLandmarks[0], width, height)
       if (!geometry) return restart('no_face')
 
-      // Draw only what was detected: the five alignment points.
-      context.fillStyle = '#c9f36e'
-      for (const p of geometry.points) { context.beginPath(); context.arc(p.x, p.y, 5, 0, Math.PI * 2); context.fill() }
+      // Draw only what was detected: the five alignment points, as small soft dots.
+      context.fillStyle = 'rgba(255, 255, 255, .7)'
+      const dot = Math.max(3, width / 260)
+      for (const p of geometry.points) { context.beginPath(); context.arc(p.x, p.y, dot, 0, Math.PI * 2); context.fill() }
 
       if (geometry.eyeDistance / width < MIN_EYE_DISTANCE) return restart('too_far')
       if (geometry.yaw > MAX_YAW) return restart('turned')
@@ -123,12 +124,6 @@ export function FaceCapture({ needed, onDone, onCancel, onSignal }: { needed: nu
       if (quality !== 'ok') { samples.length = 0; steadySince = 0; setCount(0); return setHint(quality === 'dark' ? 'dark' : quality === 'bright' ? 'bright' : quality === 'blurry' ? 'blurry' : 'poor') }
       if (!steadySince) steadySince = now
       if (now - steadySince < WARMUP_MS) return setHint('hold')
-      const shown = preview.current?.getContext('2d')
-      if (shown) {
-        const image = shown.createImageData(FACE_SIZE, FACE_SIZE)
-        for (let i = 0; i < FACE_SIZE * FACE_SIZE; i++) image.data.set([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255], i * 4)
-        shown.putImageData(image, 0, 0)
-      }
       samples.push(frameJpeg(element, jpegCanvas))
       setCount(samples.length); setHint('hold')
       if (samples.length >= needed) { finish(); done.current(samples) }
@@ -152,18 +147,13 @@ export function FaceCapture({ needed, onDone, onCancel, onSignal }: { needed: nu
     poor: 'Improve the lighting and hold still. Remove sunglasses or a mask.',
     hold: 'Hold still…',
   }
-  if (status === 'denied') return <div className="capture-error" role="alert"><p>{t('Camera access was blocked. Allow the camera in your browser to enroll your face.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
-  if (status === 'unavailable') return <div className="capture-error" role="alert"><p>{t('Face detection could not be loaded.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
-  return <div className="capture">
-    <div className="capture-stage">
-      <video ref={video} playsInline muted aria-label={t('Camera preview')} />
-      <canvas ref={overlay} aria-hidden="true" />
-    </div>
-    <div className="capture-side">
-      <canvas ref={preview} width={FACE_SIZE} height={FACE_SIZE} aria-label={t('Aligned face crop')} />
-      <p aria-live="polite" className="capture-hint">{t(hints[status === 'loading' ? 'loading' : hint])}</p>
-      <progress max={needed} value={count} aria-label={t('Samples collected')} />
-      <button type="button" className="btn" onClick={onCancel}>{t('Cancel')}</button>
-    </div>
-  </div>
+  if (status === 'denied') return <CaptureProblem message={t('Camera access was blocked. Allow the camera in your browser to enroll your face.')} action={t('Back')} onAction={onCancel} />
+  if (status === 'unavailable') return <CaptureProblem message={t('Face detection could not be loaded.')} action={t('Back')} onAction={onCancel} />
+  const current: Hint = status === 'loading' ? 'loading' : hint
+  // While the camera settles, 'hold' shows before any sample: progress only moves once frames are kept.
+  const tone: CaptureTone = current === 'loading' ? 'loading' : current === 'no_face' ? 'searching' : current === 'hold' ? 'collecting' : 'adjust'
+  return (
+    <CaptureFrame video={video} overlay={overlay} kind="face" tone={tone} progress={count / needed} hint={t(hints[current])}
+      action={t('Cancel')} onAction={onCancel} />
+  )
 }

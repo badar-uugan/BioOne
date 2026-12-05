@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
 import { useLanguage } from '../../app/language'
-import { cropRoi, palmGeometry, roiQuality, toBase64, ROI_SIZE } from './palmRoi'
+import { cropRoi, palmGeometry, roiQuality, toBase64 } from './palmRoi'
+import { CaptureFrame, CaptureProblem, type CaptureTone } from './CaptureFrame'
 
 type Hint = 'loading' | 'no_hand' | 'too_far' | 'tilted' | 'move' | 'poor' | 'hold' | 'vary' | 'closer' | 'farther'
 type Status = 'loading' | 'denied' | 'unavailable' | 'running'
@@ -18,7 +19,6 @@ export function PalmCapture({ needed, stages = 1, onDone, onCancel, onSignal }: 
   const { t } = useLanguage()
   const video = useRef<HTMLVideoElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
-  const preview = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<Status>('loading')
   const hintRef = useRef(onSignal)
   useEffect(() => { hintRef.current = onSignal })
@@ -94,15 +94,10 @@ export function PalmCapture({ needed, stages = 1, onDone, onCancel, onSignal }: 
       const geometry = palmGeometry(points, width, height)
       if (!geometry) { setHint('no_hand'); return }
 
-      // Draw only what was detected: landmarks and the crop square.
-      context.fillStyle = '#c9f36e'
-      for (const p of points) { context.beginPath(); context.arc(p.x * width, p.y * height, 4, 0, Math.PI * 2); context.fill() }
-      context.save()
-      context.translate(geometry.center.x, geometry.center.y)
-      context.rotate(Math.atan2(geometry.up.y, geometry.up.x) + Math.PI / 2)
-      context.strokeStyle = '#c9f36e'; context.lineWidth = 3
-      context.strokeRect(-geometry.side / 2, -geometry.side / 2, geometry.side, geometry.side)
-      context.restore()
+      // Draw only what was detected: the hand landmarks, as small soft dots.
+      context.fillStyle = 'rgba(255, 255, 255, .7)'
+      const dot = Math.max(2.5, width / 320)
+      for (const p of points) { context.beginPath(); context.arc(p.x * width, p.y * height, dot, 0, Math.PI * 2); context.fill() }
 
       if (geometry.width / width < 0.1) { samples.length = stageStart; widths.length = stageStart; setCount(stageStart); setHint('too_far'); return }
       if (geometry.ratio < 0.8 || geometry.ratio > 2.2) { samples.length = stageStart; widths.length = stageStart; setCount(stageStart); setHint('tilted'); return }
@@ -120,12 +115,6 @@ export function PalmCapture({ needed, stages = 1, onDone, onCancel, onSignal }: 
 
       const gray = cropRoi(element, geometry, scratch)
       if (roiQuality(gray) !== 'ok') { setHint('poor'); return }
-      const shown = preview.current?.getContext('2d')
-      if (shown) {
-        const image = shown.createImageData(ROI_SIZE, ROI_SIZE)
-        for (let i = 0; i < gray.length; i++) image.data.set([gray[i], gray[i], gray[i], 255], i * 4)
-        shown.putImageData(image, 0, 0)
-      }
       samples.push(toBase64(gray)); widths.push(widthRatio)
       setCount(samples.length); setHint('hold')
       if (samples.length >= needed) { finish(); done.current(samples); return }
@@ -153,30 +142,13 @@ export function PalmCapture({ needed, stages = 1, onDone, onCancel, onSignal }: 
     farther: 'Move your hand farther from the camera, keeping the palm in view.',
   }
   const stepTitles = ['Centre', 'Closer', 'Farther']
-  if (status === 'denied') return <div className="capture-error" role="alert"><p>{t('Camera access was blocked. Allow the camera in your browser to enroll your palm.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
-  if (status === 'unavailable') return <div className="capture-error" role="alert"><p>{t('Hand detection could not be loaded.')}</p><button type="button" className="btn" onClick={onCancel}>{t('Back')}</button></div>
-  return <div className="capture">
-    <div className="capture-stage">
-      <video ref={video} playsInline muted aria-label={t('Camera preview')} />
-      <canvas ref={overlay} aria-hidden="true" />
-      {(hint === 'no_hand' || hint === 'loading') && status === 'running' && <div className="capture-guide" aria-hidden="true"><span>{t('Place your palm here')}</span></div>}
-      {stages > 1 && <div className="capture-badge" aria-hidden="true">{stage + 1} / {stages}</div>}
-    </div>
-    <div className="capture-side">
-      <canvas ref={preview} width={ROI_SIZE} height={ROI_SIZE} aria-label={t('Cropped palm area')} />
-      {stages > 1 && (
-        <ol className="capture-steps" aria-label={t('Palm positions')}>
-          {stepTitles.slice(0, stages).map((title, i) => (
-            <li key={title} className={i < stage ? 'done' : i === stage ? 'now' : ''} aria-current={i === stage ? 'step' : undefined}>
-              <span className="capture-steps-n" aria-hidden="true">{i < stage ? '✓' : i + 1}</span>
-              <span>{t(title)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <p aria-live="polite" className="capture-hint">{t(hints[status === 'loading' ? 'loading' : hint])}</p>
-      <progress max={needed} value={count} aria-label={t('Samples collected')} />
-      <button type="button" className="btn btn-quiet" onClick={onCancel}>{t('Start over')}</button>
-    </div>
-  </div>
+  if (status === 'denied') return <CaptureProblem message={t('Camera access was blocked. Allow the camera in your browser to enroll your palm.')} action={t('Back')} onAction={onCancel} />
+  if (status === 'unavailable') return <CaptureProblem message={t('Hand detection could not be loaded.')} action={t('Back')} onAction={onCancel} />
+  const current: Hint = status === 'loading' ? 'loading' : hint
+  const tone: CaptureTone = current === 'loading' ? 'loading' : current === 'no_hand' ? 'searching' : current === 'hold' || current === 'vary' ? 'collecting' : 'adjust'
+  return (
+    <CaptureFrame video={video} overlay={overlay} kind="palm" tone={tone} progress={count / needed} hint={t(hints[current])}
+      steps={stages > 1 ? stepTitles.slice(0, stages).map(title => t(title)) : undefined} step={stage}
+      action={t(stages > 1 ? 'Start over' : 'Cancel')} onAction={onCancel} />
+  )
 }

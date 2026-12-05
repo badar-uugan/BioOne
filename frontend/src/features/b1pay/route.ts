@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router-dom'
+import { redirect } from 'react-router-dom'
 import { Layout } from './Layout'
 import { Overview } from './Overview'
 import { product } from './product'
@@ -8,14 +9,26 @@ export const route = {
   children: [
     { Component: Layout, children: [{ index: true, Component: Overview }] },
     { path: 'login', lazy: async () => ({ Component: (await import('./Login')).Login }) },
-    { path: 'dashboard', lazy: async () => ({ Component: (await import('./Dashboard')).Dashboard }) },
+    // The merchant terminal (demo). Kept inside the site shell; it is the shop's screen, not the customer's app.
+    { path: 'demo-pos', lazy: async () => ({ Component: (await import('./PosPage')).PosPage }) },
   ],
 } satisfies RouteObject
 
-/** Merchant terminal lives outside /b1pay on purpose: it is the shop's screen, not the customer's site. */
-export const posRoute = {
-  path: '/demo-pos',
-  lazy: async () => ({ Component: (await import('./PosPage')).PosPage }),
+/** The signed-in wallet is its own app (sidebar, bottom navigation), so it sits outside the site shell like /admin. */
+export const walletRoute = {
+  lazy: async () => ({ Component: (await import('./wallet/WalletShell')).WalletShell }),
+  children: [
+    { path: '/b1pay/dashboard', lazy: async () => ({ Component: (await import('./wallet/Home')).Home }) },
+    { path: '/b1pay/transactions', lazy: async () => ({ Component: (await import('./wallet/Transactions')).Transactions }) },
+    { path: '/b1pay/transactions/:id', lazy: async () => ({ Component: (await import('./wallet/TransactionDetail')).TransactionDetail }) },
+    { path: '/b1pay/finance', lazy: async () => ({ Component: (await import('./wallet/Finance')).Finance }) },
+    { path: '/b1pay/biometrics', lazy: async () => ({ Component: (await import('./wallet/Biometrics')).Biometrics }) },
+    { path: '/b1pay/top-up', lazy: async () => ({ Component: (await import('./wallet/TopUp')).TopUp }) },
+    { path: '/b1pay/settings', lazy: async () => ({ Component: (await import('./wallet/Settings')).Settings }) },
+  ],
 } satisfies RouteObject
+
+/** The terminal used to live at /demo-pos. */
+export const legacyPosRoute = { path: '/demo-pos', loader: () => redirect('/b1pay/demo-pos') } satisfies RouteObject
 
 export { product }

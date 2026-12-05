@@ -1,0 +1,91 @@
+// B1Pay strings for the merchant POS and the personal wallet. Keys are English source text; reason codes come from the API.
+// Loaded before mongolian.ts, so an entry here wins.
+export const pay2Mongolian: Record<string, string> = {
+  'Palm + face': 'Алга + нүүр',
+  'Merchant terminal. The customer shows a palm, then a face, then confirms the amount. The payment appears in their B1Pay history.': 'Худалдагчийн терминал. Хэрэглэгч алгаа, дараа нь нүүрээ харуулж, дүнгээ баталгаажуулна. Төлбөр нь түүний B1Pay түүхэнд орно.',
+  // shell and navigation
+  'B1Pay navigation': 'B1Pay цэс', 'PERSONAL WALLET': 'ХУВИЙН ХЭТЭВЧ', 'DEMO ACCOUNT': 'ТУРШИЛТЫН ДАНС',
+  Home: 'Нүүр', Transactions: 'Гүйлгээ', Finance: 'Санхүү', Biometrics: 'Биометр', Settings: 'Тохиргоо',
+  // home
+  Welcome: 'Тавтай морил', 'Available balance': 'Боломжит үлдэгдэл', 'Show balance': 'Үлдэгдэл харуулах', 'Hide balance': 'Үлдэгдэл нуух',
+  'Demo money. Not a real bank account.': 'Туршилтын мөнгө. Бодит банкны данс биш.',
+  'Quick actions': 'Түргэн үйлдэл', 'Top up': 'Цэнэглэх', Statement: 'Хуулга', Security: 'Хамгаалалт',
+  'Income this month': 'Сарын орлого', 'Spending this month': 'Сарын зарлага',
+  'Recent transactions': 'Сүүлийн гүйлгээнүүд', 'See all': 'Бүгдийг харах', 'No transactions yet.': 'Гүйлгээ хараахан алга.',
+  'Biometric payment': 'Биометр төлбөр', Manage: 'Удирдах', Active: 'Идэвхтэй', 'Not enrolled': 'Бүртгээгүй', Set: 'Тохируулсан', 'Not set': 'Тохируулаагүй',
+  'Payments on': 'Төлбөр идэвхтэй', 'Payments paused': 'Төлбөр түр хаалттай',
+  'The wallet could not be loaded. Is the B1Pay API running?': 'Хэтэвчийг ачаалж чадсангүй. B1Pay API ажиллаж байгаа эсэхийг шалгана уу.',
+  Today: 'Өнөөдөр', Yesterday: 'Өчигдөр',
+  // transactions
+  Type: 'Төрөл', All: 'Бүгд', Income: 'Орлого', Expense: 'Зарлага', 'Search by merchant': 'Байгууллагаар хайх', From: 'Эхлэх', To: 'Дуусах',
+  'No transactions match these filters.': 'Шүүлтүүрт тохирох гүйлгээ алга.', 'Show more': 'Цааш харах',
+  'The history could not be loaded. Is the B1Pay API running?': 'Түүхийг ачаалж чадсангүй. B1Pay API ажиллаж байгаа эсэхийг шалгана уу.',
+  'Wallet top-up': 'Хэтэвч цэнэглэлт', Payment: 'Төлбөр', 'Transaction not found.': 'Гүйлгээ олдсонгүй.',
+  'Transaction number': 'Гүйлгээний дугаар', Merchant: 'Байгууллага', 'Date and time': 'Огноо, цаг', Status: 'Төлөв',
+  Completed: 'Амжилттай', Cancelled: 'Цуцлагдсан', Failed: 'Амжилтгүй', Verification: 'Баталгаажуулалт',
+  'Palm recognition': 'Алганы танилт', 'Face verification': 'Нүүрний баталгаажуулалт', Verified: 'Баталгаажсан', 'Not used': 'Ашиглаагүй',
+  Used: 'Ашигласан', 'Not needed': 'Шаардлагагүй',
+  // finance
+  'My finance': 'Миний санхүү', 'This week': 'Энэ долоо хоног', 'This month': 'Энэ сар', 'Total income': 'Нийт орлого', 'Total spending': 'Нийт зарлага',
+  'Spending, last 14 days': 'Сүүлийн 14 хоногийн зарлага', 'Daily spending chart': 'Өдрийн зарлагын график',
+  'This month by category': 'Энэ сарын зарлага ангиллаар', 'No spending this month yet.': 'Энэ сард зарлага гараагүй байна.',
+  'Food and groceries': 'Хоол, хүнс', Retail: 'Худалдаа', 'Coffee shop': 'Кофе шоп', Services: 'Үйлчилгээ', Other: 'Бусад',
+  'The statistics could not be loaded. Is the B1Pay API running?': 'Статистикийг ачаалж чадсангүй. B1Pay API ажиллаж байгаа эсэхийг шалгана уу.',
+  // top-up
+  'Top up wallet': 'Хэтэвч цэнэглэх', 'Add demo money to your wallet. No card or bank is connected.': 'Хэтэвчиндээ туршилтын мөнгө нэмнэ. Карт, банктай холбогдоогүй.',
+  'Current balance': 'Одоогийн үлдэгдэл', 'Up to {max} per top-up. Demo money only.': 'Нэг удаад дээд тал нь {max}. Зөвхөн туршилтын мөнгө.',
+  'Top-up added to your wallet.': 'Цэнэглэлт хэтэвчинд нэмэгдлээ.', 'The top-up failed. Try again.': 'Цэнэглэлт амжилтгүй боллоо. Дахин оролдоно уу.',
+  'Adding…': 'Нэмж байна…', 'Back to home': 'Нүүр хуудас руу буцах',
+  // biometrics
+  'Biometrics and security': 'Биометр ба аюулгүй байдал', 'Your palm and face are used only to pay at a B1Pay terminal.': 'Таны алга, нүүрийг зөвхөн B1Pay терминал дээр төлбөр хийхэд ашиглана.',
+  Enrolled: 'Бүртгэлтэй', 'Last updated': 'Сүүлд шинэчилсэн', Update: 'Шинэчлэх', Enroll: 'Бүртгэх', 'Update palm': 'Алга шинэчлэх', 'Update face': 'Нүүр шинэчлэх',
+  'Enter your account password again to change your biometrics.': 'Биометр мэдээлэл солихын тулд нууц үгээ дахин оруулна уу.',
+  'Biometrics updated.': 'Биометр мэдээлэл шинэчлэгдлээ.', Done: 'Болсон', Close: 'Хаах', 'Saving…': 'Хадгалж байна…', Password: 'Нууц үг', 'Account password': 'Дансны нууц үг',
+  'How payments are verified': 'Төлбөр хэрхэн баталгаажих вэ', 'Under {limit}': '{limit}-өөс доош', '{limit} and above': '{limit} ба түүнээс дээш',
+  'Several small payments in a short time can also ask for your PIN. After 3 wrong PINs payments are locked for a few minutes.': 'Богино хугацаанд олон жижиг төлбөр хийвэл PIN асууж магадгүй. PIN 3 удаа буруу бол төлбөр хэдэн минут хаагдана.',
+  'Payments are locked until': 'Төлбөр түр хаагдсан, нээгдэх цаг:',
+  On: 'Асаалттай', Paused: 'Түр хаасан',
+  'Pause biometric payment if you lose trust in a terminal or will not use it for a while. Nobody can pay with your palm and face while it is paused.': 'Терминалд итгэхгүй байгаа эсвэл удаан ашиглахгүй бол биометр төлбөрийг түр хаана уу. Хаасан үед таны алга, нүүрээр хэн ч төлбөр хийж чадахгүй.',
+  'Pause biometric payment': 'Биометр төлбөр түр хаах', 'Resume biometric payment': 'Биометр төлбөрийг идэвхжүүлэх',
+  'Change payment PIN': 'Төлбөрийн PIN солих', 'Create payment PIN': 'Төлбөрийн PIN үүсгэх', 'New 4-digit PIN': 'Шинэ 4 оронтой PIN', 'Save PIN': 'PIN хадгалах', 'PIN saved.': 'PIN хадгалагдлаа.',
+  'Choose a PIN that is not a simple sequence.': 'Энгийн дараалал биш PIN сонгоно уу.', 'Network error. Try again.': 'Сүлжээний алдаа. Дахин оролдоно уу.',
+  // settings
+  'Personal information': 'Хувийн мэдээлэл', Name: 'Нэр', Email: 'Имэйл', 'BioOne account': 'BioOne бүртгэл',
+  'One BioOne account for every service. B1Pay does not create a second account.': 'Бүх үйлчилгээнд нэг BioOne бүртгэл ашиглана. B1Pay дахин бүртгэл үүсгэхгүй.',
+  'Change password': 'Нууц үг солих', 'Current password': 'Одоогийн нууц үг', 'New password': 'Шинэ нууц үг',
+  'Password changed. Other devices were signed out.': 'Нууц үг солигдлоо. Бусад төхөөрөмжөөс гарууллаа.', 'Use at least 8 characters.': 'Дор хаяж 8 тэмдэгт ашиглана уу.',
+  Preferences: 'Сонголтууд', Language: 'Хэл', Appearance: 'Харагдац', Light: 'Цайвар', Dark: 'Харанхуй',
+  // POS
+  'Demo POS': 'Demo POS', 'Choose a merchant': 'Байгууллага сонгох', 'Choose the business that is taking the payment.': 'Төлбөр авах байгууллагаа сонгоно уу.',
+  'Demo merchants only. They are fictional and not connected to any real business.': 'Зөвхөн туршилтын байгууллага. Тэд зохиомол бөгөөд бодит байгууллагатай холбоогүй.',
+  'Start terminal': 'Терминал эхлүүлэх', Change: 'Солих', 'Merchant name': 'Байгууллагын нэр', Category: 'Ангилал', 'Your own business': 'Өөрийн байгууллага',
+  Grocery: 'Хүнсний дэлгүүр', 'Food service': 'Хоол үйлчилгээ',
+  Continue: 'Үргэлжлүүлэх', 'Review the payment': 'Төлбөрөө шалгана уу', 'Check the merchant and amount. Starting the payment turns on the camera.': 'Байгууллага болон дүнгээ шалгана уу. Төлбөр эхлүүлэхэд камер асна.',
+  'Palm, face and PIN are needed for this amount.': 'Энэ дүнд алга, нүүр, PIN гурвуулаа шаардлагатай.', 'The payment is taken automatically once palm and face are verified.': 'Алга, нүүр баталгаажмагц төлбөр автоматаар хийгдэнэ.',
+  'Start payment': 'Төлбөр эхлүүлэх', 'Edit amount': 'Дүн засах', 'Cancel payment': 'Төлбөр цуцлах',
+  'Payment in progress. The merchant and amount are locked.': 'Төлбөр явагдаж байна. Байгууллага, дүнг өөрчлөх боломжгүй.',
+  'Demo wallet with fictional money. Powered by BioOne.': 'Зохиомол мөнгөтэй туршилтын хэтэвч. Powered by BioOne.',
+  'That amount is above the demo limit.': 'Энэ дүн туршилтын дээд хэмжээнээс хэтэрсэн байна.',
+  'The merchant list could not be loaded. Is the B1Pay API running?': 'Байгууллагын жагсаалтыг ачаалж чадсангүй. B1Pay API ажиллаж байгаа эсэхийг шалгана уу.',
+  'Enter your PIN': 'PIN кодоо оруулна уу', 'This payment needs your PIN.': 'Энэ төлбөрт таны PIN шаардлагатай.', 'Palm + face + PIN': 'Алга + нүүр + PIN',
+  'Recent payments at this merchant': 'Энэ байгууллагын сүүлийн төлбөрүүд',
+  // reason codes
+  pin_locked: 'PIN буруу оруулсны улмаас төлбөр түр хаагдсан. Хэсэг хугацааны дараа дахин оролдоно уу.',
+  too_many_pin_attempts: 'PIN 3 удаа буруу байлаа. Төлбөр цуцлагдаж, хэдэн минут хаагдлаа.',
+  biometric_payment_disabled: 'Хэрэглэгч биометр төлбөрийг түр хаасан байна.',
+  merchant_not_found: 'Байгууллага олдсонгүй. Дахин сонгоно уу.', merchant_name_required: 'Байгууллагын нэрийг оруулна уу.',
+  inconsistent_samples: 'Зургууд харилцан таарахгүй байна. Дахин оролдоно уу.', palm_consent_required: 'Алганы зөвшөөрөл шаардлагатай.',
+  enrollment_session_expired: 'Бүртгэлийн хугацаа дууслаа. Нууц үгээ дахин оруулна уу.', enrollment_session_required: 'Бүртгэлийн хугацаа дууслаа. Нууц үгээ дахин оруулна уу.',
+}
+
+export const pay2English: Record<string, string> = {
+  // The demo merchants are stored with Mongolian names; English mode shows these.
+  'Их дэлгүүр': 'Department store', Ресторан: 'Restaurant', Бусад: 'Other',
+  pin_locked: 'Payments are locked for a few minutes after wrong PINs. Try again later.',
+  too_many_pin_attempts: 'Wrong PIN 3 times. The payment was cancelled and payments are locked for a few minutes.',
+  biometric_payment_disabled: 'The customer has paused biometric payment.',
+  merchant_not_found: 'Merchant not found. Choose one again.', merchant_name_required: 'Enter the merchant name.',
+  inconsistent_samples: 'The captures did not match each other. Try again.', palm_consent_required: 'Palm consent is required.',
+  enrollment_session_expired: 'The enrollment session expired. Enter your password again.', enrollment_session_required: 'The enrollment session expired. Enter your password again.',
+  bad_credentials: 'Wrong password.',
+}

@@ -154,3 +154,31 @@
 .register-signin { text-align: center; }
 .register-footer { position: sticky; bottom: 0; background: linear-gradient(#fff0, #fff 28%); padding-bottom: .2rem; }
 @media (prefers-reduced-motion: reduce) { .register-progress .dot, .service-tile, .pw-meter-bar i { transition: none; } .service-tile:hover { transform: none; } }
+
+/* Step 2 polish: one rhythm for labels, inputs and hints */
+.form-row { align-items: start; }
+.register-field > span:first-child, .register-field > label:first-child { display: block; font-size: .86rem; font-weight: 600; line-height: 1.3; color: var(--rg-ink); }
+.register-field input, .register-field select { line-height: 1.25; }
+.register-field > small { min-height: 1.1rem; line-height: 1.35; }
+.form-section > .register-field > small:empty { display: none; }
+@media (min-width: 560px) { .form-row .register-field > small { min-height: 2.2rem; } .pin-pair .register-field > small { min-height: 2.2rem; } }
+
+/* PIN: four boxes over one numeric input */
+.pin-row { display: flex; align-items: center; gap: .5rem; }
+.pin-boxes { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 46px)); gap: .4rem; flex: 0 1 auto; cursor: text; }
+.pin-cell { display: grid; place-items: center; height: 42px; border: 1px solid #d5dce7; border-radius: 10px; background: #fff; color: var(--rg-ink); font-size: 1rem; font-weight: 600; transition: border-color .15s, box-shadow .15s; }
+.pin-cell.is-filled { border-color: #b3bfd2; }
+.pin-cell.is-active { border-color: var(--rg-blue); box-shadow: 0 0 0 3px #194ed233; }
+.has-error .pin-cell { border-color: #c2412b; }
+.register-field .pin-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; border: 0; padding: 0; min-height: 0; background: transparent; }
+.pin-toggle { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #6b7686; cursor: pointer; }
+.pin-toggle:hover { background: #00000008; color: #1f2a3a; }
+.pin-toggle:focus-visible { outline: 2px solid var(--rg-blue); outline-offset: 1px; }
+
+
+/* Phones: the PIN boxes stretch edge to edge with even gaps, the eye button sits at the end */
+@media (max-width: 559px) {
+  .pin-row { gap: .6rem; }
+  .pin-boxes { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+  .pin-cell { height: 50px; font-size: 1.1rem; }
+}

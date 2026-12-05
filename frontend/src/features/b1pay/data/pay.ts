@@ -1,6 +1,6 @@
 // Client for backend/app/pay.py (/api/payments). Palm and face samples go to the server, which keeps every verification
 // result on the payment session. The terminal key is a DEMO value: anything in a Vite bundle is public.
-import { ApiError, type HistoryRow, type PaymentResult, type PaySession, type StepResult } from './types'
+import { ApiError, type HistoryRow, type MerchantChoice, type PaymentResult, type PaySession, type PosConfig, type StepResult } from './types'
 
 export const TERMINAL_ID = import.meta.env.VITE_B1PAY_TERMINAL_ID ?? 'pos_campus_cafe'
 const TERMINAL_KEY = import.meta.env.VITE_B1PAY_TERMINAL_KEY ?? ''
@@ -32,8 +32,17 @@ async function step(path: string, payload: unknown): Promise<StepResult> {
 }
 
 export const pay = {
-  async createSession(amount: number): Promise<PaySession> {
-    const { status, body } = await call<PaySession>('/payments', { method: 'POST', body: JSON.stringify({ terminal_id: TERMINAL_ID, amount }) })
+  /** Demo merchants and the PIN threshold. Both live on the server so the limit is defined in one place. */
+  async config(): Promise<PosConfig> {
+    const { status, body } = await call<PosConfig>('/payments/config')
+    if (status !== 200) throw fail(status, body)
+    return body
+  },
+  async createSession(amount: number, merchant: MerchantChoice): Promise<PaySession> {
+    const { status, body } = await call<PaySession>('/payments', {
+      method: 'POST',
+      body: JSON.stringify({ terminal_id: TERMINAL_ID, amount, merchant_id: merchant.merchantId }),
+    })
     if (status !== 201) throw fail(status, body)
     return body
   },
@@ -57,8 +66,10 @@ export const pay = {
   async cancel(id: string): Promise<void> {
     await call(`/payments/${id}/cancel`, { method: 'POST', body: JSON.stringify({ terminal_id: TERMINAL_ID }) })
   },
-  async recent(): Promise<HistoryRow[]> {
-    const { status, body } = await call<HistoryRow[]>(`/payments/terminal/${TERMINAL_ID}/recent`)
+  async recent(merchant?: MerchantChoice): Promise<HistoryRow[]> {
+    const params = new URLSearchParams()
+    if (merchant) params.set('merchant_id', merchant.merchantId)
+    const { status, body } = await call<HistoryRow[]>(`/payments/terminal/${TERMINAL_ID}/recent?${params}`)
     if (status !== 200) throw fail(status, body)
     return body
   },

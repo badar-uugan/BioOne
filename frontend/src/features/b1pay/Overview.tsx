@@ -33,7 +33,7 @@ export function Overview() {
                 <Link className="b1pay-outline" to={registrationLink('/b1pay')}>{t('Create an account')}</Link>
               </>}
         </div>
-        <Link className="b1pay-pos-link" to="/demo-pos"><ScanLine size={18} aria-hidden="true" /><span><strong>{t('Try the demo POS')}</strong><small>{t('Enter an amount, show a palm and a face, and watch the payment land in the customer history.')}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="b1pay-pos-link" to="/b1pay/demo-pos"><ScanLine size={18} aria-hidden="true" /><span><strong>{t('Try the demo POS')}</strong><small>{t('Enter an amount, show a palm and a face, and watch the payment land in the customer history.')}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
       <p className="panel-foot">{t('Demo wallet with fictional money. Recognition is real but has no liveness check: not for real payments.')}</p>
     </section>

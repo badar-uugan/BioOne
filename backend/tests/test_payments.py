@@ -27,10 +27,24 @@ BUSH, POWELL = PEOPLE[0], PEOPLE[1]
 PALM_A, PALM_B, PALM_UNKNOWN = 7, 301, 450  # Tongji palm ids: A and B are enrolled, the third never is
 
 
+def merchant_id(slug="campus-cafe") -> str:
+    with engine.connect() as conn:
+        return str(conn.execute(text("select id from b1pay.merchants where slug = :s"), {"s": slug}).scalar_one())
+
+
+def reset_security():
+    """Wrong-PIN counters, locks and the biometric switch live on the customer: put the test customers back."""
+    with engine.begin() as conn:
+        conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, locked_until = null, "
+                          "biometric_payment_enabled = true where user_id in (select id from core.users where full_name like 'Test % Customer')"))
+
+
 @pytest.fixture(autouse=True)
 def clean():
     security._hits.clear()
+    reset_security()
     yield
+    reset_security()
     security._hits.clear()
     with engine.begin() as conn:
         conn.execute(text("delete from b1pay.transactions where terminal_id = :t"), {"t": TERMINAL})
@@ -67,9 +81,9 @@ def set_balance(uid: str, value: int) -> None:
         conn.execute(text("update b1pay.wallets set balance = :b where user_id = :u"), {"b": value, "u": uid})
 
 
-def new_session(amount=8500, terminal=TERMINAL):
+def new_session(amount=8500, terminal=TERMINAL, slug="campus-cafe", **extra):
     c = TestClient(app)
-    r = c.post("/api/payments", json={"terminal_id": terminal, "amount": amount})
+    r = c.post("/api/payments", json={"terminal_id": terminal, "amount": amount, "merchant_id": merchant_id(slug), **extra})
     assert r.status_code == 201, r.text
     return c, r.json()["session_id"]
 
@@ -105,7 +119,7 @@ def test_correct_palm_and_correct_face_pays_once(customers):
     assert paid["status"] == "paid" and paid["balance_after"] == 41_500 and paid["duplicate"] is False
     assert balance(customers["a"]) == 41_500
     with engine.connect() as conn:
-        ledger = conn.execute(text("select amount, kind from b1pay.transactions where session_id = :s"), {"s": sid}).all()
+        ledger = conn.execute(text("select amount, transaction_type as kind from b1pay.transactions where session_id = :s"), {"s": sid}).all()
     assert [(r.amount, r.kind) for r in ledger] == [(-8500, "payment")]
 
 
@@ -209,8 +223,8 @@ def test_concurrent_payments_never_overdraw(customers):
 
 def test_terminal_key_is_enforced_when_configured(customers, monkeypatch):
     monkeypatch.setattr(settings, "terminal_key", "secret-terminal")
-    assert TestClient(app).post("/api/payments", json={"terminal_id": TERMINAL, "amount": 100}).status_code == 401
-    ok = TestClient(app).post("/api/payments", json={"terminal_id": TERMINAL, "amount": 100}, headers={"X-Terminal-Key": "secret-terminal"})
+    assert TestClient(app).post("/api/payments", json={"terminal_id": TERMINAL, "amount": 100, "merchant_id": merchant_id()}).status_code == 401
+    ok = TestClient(app).post("/api/payments", json={"terminal_id": TERMINAL, "amount": 100, "merchant_id": merchant_id()}, headers={"X-Terminal-Key": "secret-terminal"})
     assert ok.status_code == 201
 
 
@@ -221,8 +235,8 @@ def test_session_of_another_terminal_is_not_visible(customers):
 
 def test_amount_limits():
     c = TestClient(app)
-    assert c.post("/api/payments", json={"terminal_id": TERMINAL, "amount": 0}).status_code == 422
-    assert c.post("/api/payments", json={"terminal_id": TERMINAL, "amount": -5}).status_code == 422
+    assert c.post("/api/payments", json={"terminal_id": TERMINAL, "amount": 0, "merchant_id": merchant_id()}).status_code == 422
+    assert c.post("/api/payments", json={"terminal_id": TERMINAL, "amount": -5, "merchant_id": merchant_id()}).status_code == 422
 
 
 def test_too_many_palm_attempts_fails_the_session(customers):
@@ -244,10 +258,10 @@ def test_wallet_dashboard_reads_the_server_ledger(customers):
     assert c.get("/api/wallet").status_code == 401
     assert c.post("/api/auth/login", json={"login": email, "password": "correct-horse-1"}).status_code == 200
     view = c.get("/api/wallet").json()
-    assert view["balance"] == 50_000 and view["demo"] is True
+    assert view["balance"] == 50_000 and view["demo"] is True and "pin_hash" not in str(view)
     assert c.post("/api/wallet/topup", json={"amount": 1_000}).json()["balance"] == 51_000
     assert c.post("/api/wallet/topup", json={"amount": 0}).status_code == 422
-    assert c.get("/api/wallet").json()["transactions"][0]["kind"] == "topup"
+    assert c.get("/api/wallet").json()["transactions"][0]["type"] == "topup"
 
 
 def test_large_payment_needs_the_customers_pin(customers):
@@ -272,7 +286,7 @@ def test_wrong_pin_three_times_fails_the_session(customers):
     for _ in range(settings.max_pin_attempts):
         last = c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": "1357"},
                       headers={"Idempotency-Key": uuid.uuid4().hex}).json()
-    assert last == {"status": "failed", "reason": "too_many_pin_attempts"}
+    assert last == {"status": "failed", "reason": "too_many_pin_attempts", "locked_seconds": settings.pin_lock_seconds}
     assert c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": "2580"},
                   headers={"Idempotency-Key": uuid.uuid4().hex}).json()["status"] == "failed"
     assert balance(customers["a"]) == settings.pin_threshold * 2
@@ -282,3 +296,165 @@ def test_small_payment_needs_no_pin(customers):
     set_balance(customers["a"], settings.pin_threshold)
     c, sid = verified_session(settings.pin_threshold - 1)
     assert confirm(c, sid).json()["status"] == "paid"
+
+
+# --- PIN thresholds, lockout, merchants, biometric switch, dashboard APIs -----------------------------
+
+def pay_with_pin(c, sid, pin):
+    return c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL, "pin": pin}, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+
+
+def test_threshold_boundaries_are_decided_by_the_server(customers):
+    for amount, needs in ((8_500, False), (99_999, False), (100_000, True), (150_000, True)):
+        set_balance(customers["a"], 500_000)
+        c, sid = new_session(amount)
+        assert c.get(f"/api/payments/{sid}", params={"terminal_id": TERMINAL}).json()["pin_required"] is needs
+        with engine.begin() as conn:  # keep the cumulative rule out of this check
+            conn.execute(text("delete from b1pay.transactions where terminal_id = :t"), {"t": TERMINAL})
+    cfg = TestClient(app).get("/api/payments/config").json()
+    assert cfg["pin_threshold"] == settings.pin_threshold
+
+
+def test_150k_payment_with_pin_records_how_it_was_verified(customers):
+    set_balance(customers["a"], 500_000)
+    c, sid = verified_session(150_000)
+    paid = pay_with_pin(c, sid, "2580")
+    assert paid["status"] == "paid" and paid["pin_verified"] is True and paid["merchant"] == "Tom N Toms"
+    with engine.connect() as conn:
+        tx = conn.execute(text("select authentication_method, palm_verified, face_verified, pin_verified, status, wallet_id "
+                               "from b1pay.transactions where session_id = :s"), {"s": sid}).one()
+    assert (tx.authentication_method, tx.palm_verified, tx.face_verified, tx.pin_verified, tx.status) == ("palm_face_pin", True, True, True, "completed")
+    assert tx.wallet_id is not None
+
+
+def test_three_wrong_pins_lock_payments_across_sessions(customers):
+    set_balance(customers["a"], 500_000)
+    c, sid = verified_session(100_000)
+    assert pay_with_pin(c, sid, "1357")["attempts_left"] == 2
+    assert pay_with_pin(c, sid, "1357")["attempts_left"] == 1
+    last = pay_with_pin(c, sid, "1357")
+    assert last["reason"] == "too_many_pin_attempts" and last["locked_seconds"] == settings.pin_lock_seconds
+    # A brand new checkout does not reset the lock: the palm step already refuses this customer.
+    c2, sid2 = new_session(8_500)
+    refused = palm(c2, sid2, PALM_A).json()
+    assert refused["matched"] is False and refused["reason"] == "pin_locked" and refused["session"]["customer"] is None
+    assert balance(customers["a"]) == 500_000
+
+
+def test_correct_pin_clears_earlier_wrong_guesses(customers):
+    set_balance(customers["a"], 500_000)
+    c, sid = verified_session(100_000)
+    pay_with_pin(c, sid, "1357")
+    assert pay_with_pin(c, sid, "2580")["status"] == "paid"
+    with engine.connect() as conn:
+        assert conn.execute(text("select failed_pin_attempts from b1pay.payment_security where user_id = :u"), {"u": customers["a"]}).scalar_one() == 0
+
+
+def test_paused_biometric_payment_blocks_checkout(customers):
+    set_balance(customers["a"], 50_000)
+    with engine.begin() as conn:
+        conn.execute(text("update b1pay.payment_security set biometric_payment_enabled = false where user_id = :u"), {"u": customers["a"]})
+    c, sid = new_session()
+    res = palm(c, sid, PALM_A).json()
+    assert res["matched"] is False and res["reason"] == "biometric_payment_disabled" and res["session"]["customer"] is None
+    assert balance(customers["a"]) == 50_000
+
+
+def test_pausing_mid_checkout_still_blocks_the_debit(customers):
+    set_balance(customers["a"], 50_000)
+    c, sid = verified_session()
+    with engine.begin() as conn:
+        conn.execute(text("update b1pay.payment_security set biometric_payment_enabled = false where user_id = :u"), {"u": customers["a"]})
+    assert confirm(c, sid).json() == {"status": "failed", "reason": "biometric_payment_disabled"}
+    assert balance(customers["a"]) == 50_000
+
+
+def test_many_small_payments_add_up_to_a_pin(customers):
+    set_balance(customers["a"], 500_000)
+    c, sid = verified_session(60_000)
+    assert confirm(c, sid).json()["status"] == "paid"
+    c, sid = new_session(60_000)
+    assert palm(c, sid, PALM_A).json()["session"]["pin_required"] is True  # 60,000 already paid + 60,000 >= 100,000
+    assert face(c, sid, BUSH).json()["matched"] is True
+    assert confirm(c, sid).json() == {"status": "failed", "reason": "pin_required"}
+    assert pay_with_pin(c, sid, "2580")["status"] == "paid"
+
+
+def test_merchants_come_from_the_server_and_are_snapshotted(customers):
+    cfg = TestClient(app).get("/api/payments/config").json()
+    assert [m["name"] for m in cfg["merchants"]] == ["CU", "GS25", "Tom N Toms", "Ресторан", "Их дэлгүүр", "Бусад"]
+    set_balance(customers["a"], 50_000)
+    c, sid = verified_session(8_500)
+    paid = confirm(c, sid).json()
+    assert paid["merchant"] == "Tom N Toms"
+    # unknown merchants are refused
+    assert TestClient(app).post("/api/payments", json={"terminal_id": TERMINAL, "amount": 5, "merchant_id": str(uuid.uuid4())}).status_code == 404
+    # "Other" is a plain merchant: no typed name, it shows as "Бусад"
+    c, sid = new_session(5_000, slug="other")
+    assert c.get(f"/api/payments/{sid}", params={"terminal_id": TERMINAL}).json()["merchant"] == "Бусад"
+
+
+def test_terminal_history_is_filtered_by_merchant(customers):
+    set_balance(customers["a"], 100_000)
+    c, sid = verified_session(8_500)
+    assert confirm(c, sid).json()["status"] == "paid"
+    c, sid = verified_session(9_000)
+    cu = merchant_id("cu")
+    with engine.begin() as conn:
+        conn.execute(text("update b1pay.payment_sessions set merchant_id = :m, merchant = 'CU' where id = :i"), {"m": cu, "i": sid})
+    assert confirm(c, sid).json()["status"] == "paid"
+    only_cu = TestClient(app).get(f"/api/payments/terminal/{TERMINAL}/recent", params={"merchant_id": cu}).json()
+    assert [r["amount"] for r in only_cu] == [9_000]
+    assert len(TestClient(app).get(f"/api/payments/terminal/{TERMINAL}/recent").json()) == 2
+
+
+def signed_in(uid: str) -> TestClient:
+    with engine.connect() as conn:
+        email = conn.execute(text("select email from core.users where id = :u"), {"u": uid}).scalar_one()
+    c = TestClient(app)
+    assert c.post("/api/auth/login", json={"login": email, "password": "correct-horse-1"}).status_code == 200
+    return c
+
+
+def test_dashboard_history_detail_and_finance_use_the_real_ledger(customers):
+    set_balance(customers["a"], 100_000)
+    c, sid = verified_session(8_500)
+    assert confirm(c, sid).json()["status"] == "paid"
+    me = signed_in(customers["a"])
+    expense = me.get("/api/wallet/transactions", params={"type": "expense"}).json()["transactions"]
+    assert expense[0]["amount"] == -8_500 and expense[0]["merchant"]["name"] == "Tom N Toms"
+    assert all(t["amount"] < 0 for t in expense)
+    assert me.get("/api/wallet/transactions", params={"q": "tom n"}).json()["transactions"]
+    assert me.get("/api/wallet/transactions", params={"q": "zzzz-none"}).json()["transactions"] == []
+    detail = me.get(f"/api/wallet/transactions/{expense[0]['id']}").json()
+    assert detail["verification"] == {"method": "palm_face", "palm": True, "face": True, "pin": False}
+    assert "score" not in str(detail) and "embedding" not in str(detail)
+    other = signed_in(customers["b"])
+    assert other.get(f"/api/wallet/transactions/{expense[0]['id']}").status_code == 404
+    fin = me.get("/api/wallet/finance").json()
+    assert fin["spent_today"] >= 8_500 and fin["spent_month"] >= 8_500 and len(fin["daily"]) == 14
+    assert sum(g["spent"] for g in fin["categories"]) == fin["spent_month"]
+    assert next(g for g in fin["categories"] if g["group"] == "coffee")["spent"] >= 8_500
+
+
+def test_security_settings_need_the_password(customers):
+    me = signed_in(customers["a"])
+    assert me.post("/api/wallet/biometric-payment", json={"enabled": False, "password": "wrong"}).status_code == 401
+    assert me.get("/api/wallet/security").json()["biometric_payment_enabled"] is True
+    off = me.post("/api/wallet/biometric-payment", json={"enabled": False, "password": "correct-horse-1"}).json()
+    assert off["biometric_payment_enabled"] is False and off["biometrics"]["palm"]["enrolled"] is True
+    assert me.post("/api/wallet/pin", json={"pin": "4826", "password": "wrong"}).status_code == 401
+    assert me.post("/api/wallet/pin", json={"pin": "12345", "password": "correct-horse-1"}).status_code == 422  # 4 digits only
+    assert me.post("/api/wallet/pin", json={"pin": "1111", "password": "correct-horse-1"}).status_code == 422  # too easy
+    assert TestClient(app).get("/api/wallet/finance").status_code == 401
+
+
+def test_password_change_needs_the_current_password_and_ends_other_sessions(customers):
+    first, second = signed_in(customers["b"]), signed_in(customers["b"])
+    assert first.post("/api/auth/password", json={"current": "wrong", "new": "another-pass-9"}).status_code == 401
+    assert first.post("/api/auth/password", json={"current": "correct-horse-1", "new": "short"}).status_code == 422
+    assert first.post("/api/auth/password", json={"current": "correct-horse-1", "new": "another-pass-9"}).status_code == 200
+    assert first.get("/api/wallet").status_code == 200  # this session stays
+    assert second.get("/api/wallet").status_code == 401  # the other one was signed out
+    # put the shared test password back for the other tests
+    assert first.post("/api/auth/password", json={"current": "another-pass-9", "new": "correct-horse-1"}).status_code == 200

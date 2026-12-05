@@ -1,0 +1,149 @@
+/* B1Pay POS terminal: one column at every width (merchant, amount and progress on top, then the camera, keypad or result). */
+.pt-wrap { display: grid; gap: clamp(1rem, 2.5vw, 1.6rem); }
+.pt { --pt-line: #304667; --pt-card: #152641; --pt-soft: #b4c4dd; --pt-blue: #a9cbff; max-width: none; display: grid; gap: 0;
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); grid-template-rows: auto 1fr; grid-template-areas: "top stage" "bottom stage";
+  min-height: min(640px, calc(100svh - 11rem)); border-radius: 26px; overflow: hidden; }
+.pt-top, .pt-bottom { padding: clamp(1rem, 2.2vw, 1.6rem); display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.pt-top { grid-area: top; }
+.pt-bottom { grid-area: bottom; align-content: end; }
+.pt-top, .pt-bottom { background: #0e1a31; }
+.pt-stage { grid-area: stage; position: relative; padding: clamp(1rem, 2.4vw, 2rem); border-inline-start: 1px solid var(--pt-line); display: grid; align-content: center; min-width: 0; }
+.pt-stage-inner { display: grid; gap: .9rem; min-width: 0; }
+.pt-stage h2 { font-size: clamp(1.25rem, 2.2vw, 1.7rem); }
+
+.pt-brand { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
+.pt-brand b { color: var(--pt-blue); font-weight: 700; }
+.pt-brand small { color: var(--pt-soft); font-size: .78rem; font-weight: 500; letter-spacing: 0; }
+.pt-merchant { display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .55rem .6rem .55rem .55rem; border-radius: 16px; background: var(--pt-card); border: 1px solid var(--pt-line); }
+.pt-merchant-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #1d3358; color: var(--pt-blue); }
+.pt-merchant-name { display: grid; min-width: 0; flex: 1; }
+.pt-merchant-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .98rem; }
+.pt-merchant-name small, .pt-amount small { color: var(--pt-soft); font-size: .76rem; }
+.pt-ghost { display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; padding: 0 .7rem; border-radius: 10px; color: var(--pt-blue); font-size: .84rem; font-weight: 600; }
+.pt-ghost:hover, .pt-ghost[aria-pressed="true"] { background: #1d3358; }
+.pt-amount { display: grid; gap: .15rem; justify-items: center; text-align: center; }
+.pt-amount strong { font-size: clamp(2.3rem, 4.4vw, 3.4rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.05; font-variant-numeric: tabular-nums; color: white; overflow-wrap: anywhere; }
+.pt-amount strong[data-empty="true"] { color: #54698f; }
+
+/* Stepper: icon + number of steps; the full label only for the current one, so nothing wraps */
+.pt-steps { display: flex; gap: .35rem; margin: 0; padding: 0; list-style: none; align-items: center; justify-content: center; flex-wrap: nowrap; }
+.pt-steps li { display: flex; align-items: center; gap: .4rem; min-width: 0; color: #6f86ab; font-size: .8rem; }
+.pt-steps li > span { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #47618c; }
+.pt-steps li em { font-style: normal; white-space: nowrap; display: none; }
+.pt-steps li.is-current { color: white; font-weight: 650; }
+.pt-steps li.is-current > span { background: var(--pt-blue); border-color: var(--pt-blue); color: #102342; }
+.pt-steps li.is-current em { display: inline; }
+.pt-steps li.is-done { color: var(--pt-blue); }
+.pt-steps li.is-done > span { background: #24406b; border-color: #24406b; }
+.pt-steps li:not(:last-child)::after { content: ""; width: 10px; height: 1px; background: #47618c; flex: none; }
+.pt-steps li.is-done:not(:last-child)::after { background: var(--pt-blue); }
+
+.pt-customer { display: grid; gap: .2rem; padding: .8rem .9rem; border-radius: 16px; background: linear-gradient(135deg, #1b3b39, var(--pt-card)); border: 1px solid #8fe3c055; }
+.pt-customer small { color: var(--pt-soft); font-size: .74rem; }
+.pt-customer strong { font-size: 1.1rem; overflow-wrap: anywhere; }
+.pt-checks { display: flex; gap: .8rem; color: #8ea3c4; font-size: .8rem; }
+.pt-checks i { display: inline-flex; align-items: center; gap: .25rem; font-style: normal; }
+.pt-checks i.is-ok { color: #8fe3c0; }
+.pt-cancel { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 46px; border-radius: 12px; border: 1px solid #47618c; color: #d2e2ff; font-weight: 600; }
+.pt-cancel:hover { border-color: #f0a48f; color: #ffc5bc; }
+.pt-fine { color: #8ea3c4; font-size: .76rem; line-height: 1.45; }
+.pt-muted { color: var(--pt-soft); font-size: .92rem; line-height: 1.55; }
+.pt-error { padding: .5rem .8rem; border-radius: 10px; background: rgb(240 164 143 / 14%); color: #ffb4a6; font-size: .9rem; }
+.pt-link { min-height: 44px; color: #cbdcff; text-decoration: underline; text-underline-offset: .2em; }
+.pt-primary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 52px; width: 100%; border-radius: 14px; background: var(--pt-blue); color: #102342; font-weight: 650; font-size: 1.02rem; transition: filter .15s, transform .15s; }
+.pt-primary:hover { filter: brightness(.94); }
+.pt-primary:active { transform: scale(.985); }
+.pt-primary:disabled { opacity: .4; cursor: not-allowed; filter: none; transform: none; }
+
+/* Keypad */
+.pt-entry { display: grid; gap: .9rem; width: 100%; margin-inline: auto; }
+.pt-quick { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pt-quick button { min-height: 40px; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--pt-line); color: #d2e2ff; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.pt-quick button:hover { border-color: var(--pt-blue); color: white; }
+/* Mobile single-column layout: the 5,000 chip is hidden so the remaining three fit on one row. */
+@media (max-width: 899px) { .pt-quick button:first-child { display: none; } }
+.pt-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.pt-keys button { display: grid; place-items: center; min-height: 58px; border-radius: 14px; background: var(--pt-card); color: white; font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: background .12s, transform .12s; }
+.pt-keys button:hover { background: #1d3358; }
+.pt-keys button:active { background: #24406b; transform: scale(.97); }
+.pt-keys button:disabled { opacity: .4; }
+
+/* Merchant picker */
+.pt-picker { display: grid; gap: 1rem; width: 100%; max-width: 640px; margin-inline: auto; }
+.pt-merchants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.pt-merchants button { position: relative; display: grid; gap: .15rem; align-content: start; min-height: 104px; padding: .85rem .9rem; border-radius: 16px; border: 1px solid var(--pt-line); background: var(--pt-card); text-align: start; color: white; transition: border-color .15s, background .15s; }
+.pt-merchants button > svg:first-child { color: var(--pt-blue); margin-bottom: .35rem; }
+.pt-merchants button:hover { border-color: #5878ad; }
+.pt-merchants button.is-on { border-color: var(--pt-blue); background: #1b2f52; }
+.pt-merchants strong { font-size: .98rem; }
+.pt-merchants small { color: var(--pt-soft); font-size: .8rem; }
+.pt-merchant-check { position: absolute; top: .75rem; inset-inline-end: .75rem; color: var(--pt-blue); }
+.pt-custom { display: grid; gap: .8rem; padding: .9rem; border-radius: 16px; border: 1px dashed #47618c; }
+.pt-custom label, .pt-custom legend { display: grid; gap: .35rem; font-size: .84rem; color: var(--pt-soft); }
+.pt-custom input { min-height: 46px; padding: 0 .8rem; border-radius: 10px; border: 1px solid #47618c; background: #0b1528; color: white; font-size: 1rem; }
+.pt-custom fieldset { margin: 0; padding: 0; border: 0; }
+.pt-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+.pt-chips button { min-height: 40px; padding: 0 .85rem; border-radius: 999px; border: 1px solid var(--pt-line); color: #d2e2ff; font-size: .86rem; }
+.pt-chips button[aria-pressed="true"] { background: var(--pt-blue); border-color: var(--pt-blue); color: #102342; font-weight: 600; }
+
+/* Review, camera, PIN, result */
+.pt-ready { display: grid; gap: .9rem; max-width: 460px; width: 100%; margin-inline: auto; text-align: center; justify-items: center; }
+.pt-flow { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; padding: .55rem 1rem; border-radius: 999px; background: var(--pt-card); font-size: .9rem; }
+.pt-scan { display: grid; gap: .8rem; }
+.pt-camera { min-height: min(46vh, 420px); }
+.pt-camera.pos-viewfinder { max-height: none; aspect-ratio: 4 / 3; }
+.pt-pinstage { display: grid; gap: .8rem; justify-items: center; text-align: center; }
+.pt-pin { display: grid; gap: .7rem; justify-items: center; width: 100%; max-width: 340px; }
+.pt-pin-dots { display: flex; gap: .9rem; }
+.pt-pin-dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #a9cbff88; transition: background .15s, transform .15s; }
+.pt-pin-dots span.is-on { background: var(--pt-blue); border-color: var(--pt-blue); transform: scale(1.12); }
+.pt-pin-error { color: #ffb4a6; font-size: .92rem; font-weight: 600; }
+.pt-keys-pin { width: 100%; }
+.pt-paying { display: grid; justify-items: center; gap: .9rem; padding: 3rem 0; }
+.pt-paying .pos-spinner { width: 34px; height: 34px; border-width: 3px; }
+.pt-result { display: grid; justify-items: center; gap: .8rem; text-align: center; }
+.pt-result .pos-receipt { max-width: 420px; }
+.pt-result .pt-primary { max-width: 360px; }
+.pt-history { max-width: none; padding: 1.1rem 1.25rem 1.25rem; }
+.pt-history h2 { margin-bottom: .9rem; font-size: 1.05rem; }
+.pth-head, .pth-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; }
+.pth-head span:last-child, .pth-amount { text-align: end; justify-items: end; }
+.pth-head { padding-bottom: .5rem; color: var(--muted); font-size: .82rem; font-weight: 500; }
+.pth-list { display: grid; list-style: none; margin: 0; padding: 0; }
+.pth-row { min-height: 4.4rem; border-top: 1px solid var(--line); }
+.pth-empty { padding: 1rem 0; color: var(--muted); font-size: .92rem; border-top: 1px solid var(--line); }
+.pth-user { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.pth-user > span:last-child, .pth-amount { display: grid; gap: .1rem; min-width: 0; }
+.pth-avatar { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: #eef2ff; color: #3b5bdb; font-weight: 700; }
+.pth-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .98rem; font-variant-numeric: tabular-nums; }
+.pth-row small { color: var(--muted); font-size: .84rem; }
+.pth-row time { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+/* Wide screens: the terminal on the left, this merchant's recent payments on the right (stacked below on tablets and phones). */
+@media (min-width: 1180px) {
+  .pt-wrap:has(.pt-history) { grid-template-columns: minmax(0, 520px) minmax(300px, 26rem); justify-content: center; align-items: start; }
+  .pt-wrap:has(.pt-history) .pt { justify-self: start; }
+}
+
+/* One column at every width. */
+.pt { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; grid-template-areas: "top" "stage" "bottom"; min-height: 0; border-radius: 22px;
+  width: 100%; max-width: 520px; justify-self: center; }
+.pt-stage { border-inline-start: 0; border-block: 1px solid var(--pt-line); align-content: start; padding-inline: clamp(1rem, 2.2vw, 1.6rem); }
+.pt-bottom { align-content: start; padding-block: .8rem; gap: .5rem; text-align: center; }
+.pt-bottom .pt-fine { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; color: #7f94b8; font-size: .74rem; letter-spacing: .01em; }
+.pt-bottom .pt-fine::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #3f8f6b; flex: none; }
+.pt-amount strong { font-size: clamp(2.8rem, 13vw, 3.6rem); }
+.pt-keys button { min-height: 50px; font-size: 1.25rem; }
+.pt-camera { min-height: min(52vh, 440px); }
+@media (max-width: 420px) {
+  .pt-merchants { gap: .5rem; }
+  .pt-merchants button { min-height: 96px; padding: .75rem; }
+  .pt-keys button { min-height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .pt-primary, .pt-keys button { transition: none; } }
+
+/* The page heading lines up with the terminal and the payments list: same width, same left edge. */
+.pos-page .b1pay-bank-head, .pos-page .pt-wrap { width: min(100%, 520px); margin-inline: auto; }
+.pos-page .b1pay-bank-head h1 { font-size: clamp(1.9rem, 4vw, 2.5rem); }
+@media (min-width: 1180px) {
+  .pos-page .b1pay-bank-head, .pos-page .pt-wrap:has(.pt-history) { width: min(100%, calc(520px + 26rem + clamp(1rem, 2.5vw, 1.6rem))); }
+}

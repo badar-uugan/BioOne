@@ -9,6 +9,7 @@ import { FaceCapture } from './FaceCapture'
 import { PalmCapture } from './PalmCapture'
 import { say } from '../b1pay/pos/voice'
 import { programGroups, programs } from './programs'
+import { PinInput } from './PinInput'
 import { PasswordInput } from '../../shared/PasswordInput'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
 import { refreshB1attendSession } from '../b1attend/data/auth'
@@ -284,9 +285,11 @@ export function Register() {
           <motion.div key="b1pay" className="form-section form-b1pay" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <h3>B1Pay <span>{t('Wallet')}</span></h3>
             <p className="form-note">{t('A demo wallet with fictional money is created. Payments need your palm, your face and your confirmation at the POS.')}</p>
-            <div className="form-row">
-              {field('pin', 'Wallet PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off', pattern: '[0-9]*' }, 'Asked at the POS for large payments.')}
-              {field('pinConfirm', 'Confirm PIN', { type: 'password', inputMode: 'numeric', maxLength: 4, autoComplete: 'off', pattern: '[0-9]*' })}
+            <div className="form-row pin-pair">
+              <PinInput label="Wallet PIN" value={form.pin} onChange={v => setForm(f => ({ ...f, pin: v }))} onBlur={() => markBlurred('pin')}
+                error={touched || blurred.pin ? errors.pin : undefined} hint="4 digits. Asked at the POS for large payments." />
+              <PinInput label="Confirm PIN" value={form.pinConfirm} onChange={v => setForm(f => ({ ...f, pinConfirm: v }))} onBlur={() => markBlurred('pinConfirm')}
+                error={touched || blurred.pinConfirm ? errors.pinConfirm : undefined} enterKeyHint="done" />
             </div>
           </motion.div>
         )}

@@ -6,15 +6,18 @@ who the customer is, which checks passed or how much to charge. Demo wallet, fic
 State machine (payment_sessions.status):
     created -> palm_identified -> verified -> paid
     created | palm_identified | verified -> cancelled | expired | failed
-Authorization to debit: palm_ok AND face_ok AND customer confirmed AND session open AND sufficient balance.
+Authorization to debit: palm_ok AND face_ok AND customer confirmed AND session open AND sufficient balance
+AND biometric payment switched on AND not PIN-locked AND (PIN correct when the server says a PIN is needed).
 """
 import json
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
+from bioone_ai.face import infer as face_infer
 from bioone_ai.palm import infer as palm_infer
 
 from .api import easy_pin, ensure_wallet, event, mask_name, palm_search, session_user_id
@@ -25,8 +28,11 @@ from .security import check_password, hash_password, rate_limit
 
 router = APIRouter(prefix="/api/payments")
 wallet_router = APIRouter(prefix="/api/wallet")
-MERCHANT = "Campus café"
 MAX_AMOUNT = 10_000_000
+TZ = "Asia/Ulaanbaatar"  # "today", "this week" and "this month" follow the customer's clock, not UTC
+CATEGORIES = ("coffee", "grocery", "restaurant", "retail", "service", "other")
+# The finance page shows five groups; groceries and restaurants share one.
+FINANCE_GROUP = {"coffee": "coffee", "grocery": "food", "restaurant": "food", "retail": "retail", "service": "service", "other": "other"}
 OPEN = ("created", "palm_identified", "verified")
 
 
@@ -38,6 +44,7 @@ def terminal_guard(request: Request) -> None:
 class SessionBody(BaseModel):
     terminal_id: str = Field(min_length=1, max_length=64)
     amount: int = Field(ge=1, le=MAX_AMOUNT)
+    merchant_id: UUID
 
 
 class PalmBody(BaseModel):
@@ -56,13 +63,32 @@ class PayConfirmBody(ConfirmBody):
     pin: str | None = Field(default=None, max_length=8)
 
 
-def view(row) -> dict:
+def pin_needed(conn, user_id, amount: int) -> bool:
+    """The one place that decides whether a PIN is asked. At or above the threshold, or when recent PIN-less payments
+    add up to it (so many small payments cannot walk around the limit)."""
+    if amount >= settings.pin_threshold:
+        return True
+    if user_id is None or settings.pin_cumulative_window_seconds <= 0:
+        return False
+    recent = conn.execute(text(
+        "select coalesce(sum(-amount), 0) from b1pay.transactions where user_id = :u and transaction_type = 'payment' "
+        "and status = 'completed' and not pin_verified and created_at > now() - make_interval(secs => :w) "
+        # A payment that did use the PIN starts the count again: the customer has just proven it.
+        "and created_at > coalesce((select max(created_at) from b1pay.transactions where user_id = :u "
+        "and transaction_type = 'payment' and status = 'completed' and pin_verified), '-infinity')"),
+        {"u": str(user_id), "w": settings.pin_cumulative_window_seconds}).scalar_one()
+    return recent + amount >= settings.pin_threshold
+
+
+def view(conn, row) -> dict:
     return {"session_id": str(row.id), "status": row.status, "amount": row.amount, "currency": row.currency,
-            "merchant": row.merchant, "terminal_id": row.terminal_id, "palm_ok": row.palm_ok, "face_ok": row.face_ok,
+            "merchant": row.merchant, "merchant_id": str(row.merchant_id) if row.merchant_id else None,
+            "merchant_category": row.merchant_category, "terminal_id": row.terminal_id,
+            "palm_ok": row.palm_ok, "face_ok": row.face_ok,
             # The identified customer sees their full name on the terminal to confirm it is really them.
             "customer": row.full_name if getattr(row, "full_name", None) else None,
             "expires_at": row.expires_epoch, "failure_reason": row.failure_reason,
-            "pin_required": row.amount >= settings.pin_threshold}
+            "pin_required": pin_needed(conn, row.user_id, row.amount)}
 
 
 SELECT = ("select s.*, extract(epoch from s.expires_at) as expires_epoch, (s.expires_at < now()) as is_expired, "
@@ -90,23 +116,60 @@ def fail(conn, session_id, reason: str) -> None:
                       "and status in ('created','palm_identified','verified')"), {"i": str(session_id), "r": reason})
 
 
+def merchant_snapshot(conn, body: SessionBody) -> tuple[str, str, str]:
+    """(merchant_id, display name, category) from the server's merchant list. The browser never sends a price or a name
+    for a real demo merchant; only "Other" takes typed text."""
+    m = conn.execute(text("select id, slug, name, category from b1pay.merchants where id = :i and is_active"),
+                     {"i": str(body.merchant_id)}).first()
+    if m is None:
+        raise HTTPException(404, "merchant_not_found")
+    return str(m.id), m.name, m.category
+
+
+@router.get("/config")
+def config(request: Request):
+    """What the POS needs to start: the demo merchants and the PIN threshold (so the limit lives only on the server)."""
+    terminal_guard(request)
+    with engine.connect() as conn:
+        rows = conn.execute(text("select id, slug, name, category, logo_url from b1pay.merchants "
+                                 "where is_active order by sort_order, name")).all()
+    return {"pin_threshold": settings.pin_threshold, "max_amount": MAX_AMOUNT, "categories": list(CATEGORIES),
+            "merchants": [{"id": str(r.id), "slug": r.slug, "name": r.name, "category": r.category,
+                           "logo_url": r.logo_url} for r in rows]}
+
+
 @router.post("", status_code=201)
 def create_session(body: SessionBody, request: Request):
     terminal_guard(request)
     rate_limit("pay-create:" + (request.client.host if request.client else "?"), 60)
     with engine.begin() as conn:
+        merchant_id, name, category = merchant_snapshot(conn, body)
         row = conn.execute(text(
-            "insert into b1pay.payment_sessions (terminal_id, merchant, amount, expires_at) "
-            "values (:t, :m, :a, now() + make_interval(secs => :ttl)) returning id"),
-            {"t": body.terminal_id, "m": MERCHANT, "a": body.amount, "ttl": settings.payment_session_ttl_seconds}).one()
-        return view(load(conn, row.id))
+            "insert into b1pay.payment_sessions (terminal_id, merchant, merchant_id, merchant_category, amount, expires_at) "
+            "values (:t, :m, :mi, :mc, :a, now() + make_interval(secs => :ttl)) returning id"),
+            {"t": body.terminal_id, "m": name, "mi": merchant_id, "mc": category, "a": body.amount,
+             "ttl": settings.payment_session_ttl_seconds}).one()
+        return view(conn, load(conn, row.id))
 
 
 @router.get("/{session_id}")
 def session_status(session_id: UUID, request: Request, terminal_id: str):
     terminal_guard(request)
     with engine.begin() as conn:
-        return view(expire(conn, load(conn, session_id, terminal_id)))
+        return view(conn, expire(conn, load(conn, session_id, terminal_id)))
+
+
+def blocked_reason(conn, user_id: str) -> str | None:
+    """Why this customer cannot pay by biometrics right now: switched off by them, or locked after wrong PINs."""
+    sec = conn.execute(text("select biometric_payment_enabled as on_, locked_until > now() as locked "
+                            "from b1pay.payment_security where user_id = :u"), {"u": user_id}).first()
+    if sec is None:
+        return None
+    if not sec.on_:
+        return "biometric_payment_disabled"
+    if sec.locked:
+        return "pin_locked"
+    return None
 
 
 @router.post("/{session_id}/palm")
@@ -123,9 +186,16 @@ def palm_step(session_id: UUID, body: PalmBody, request: Request, terminal_id: s
             raise HTTPException(429, "too_many_attempts")
     found = palm_search(body.samples, "b1pay")  # 422 poor_quality does not count as an attempt
     best = found["best"]
+    blocked = None
     with engine.begin() as conn:
         load(conn, session_id, lock=True)
         if found["matched"]:
+            blocked = blocked_reason(conn, str(best[1].user_id))
+        if found["matched"] and blocked:
+            # The customer paused biometric payment (or is PIN-locked): end the checkout and show no name.
+            fail(conn, session_id, blocked)
+            event(conn, str(best[1].user_id), "pay_blocked", "failure", {"session": str(session_id), "reason": blocked})
+        elif found["matched"]:
             conn.execute(text(
                 "update b1pay.payment_sessions set user_id = :u, palm_ok = true, face_ok = false, palm_score = :s, "
                 "palm_attempts = palm_attempts + 1, face_attempts = 0, status = 'palm_identified' where id = :i"),
@@ -139,10 +209,13 @@ def palm_step(session_id: UUID, body: PalmBody, request: Request, terminal_id: s
                               "('pay_palm_identify', 'failure', cast(:d as jsonb))"),
                          {"d": json.dumps({"best": best[0] if best else None, "runner_up": found["runner_up"],
                                            "threshold": found["threshold"], "gallery": found["gallery_size"]})})
-        row = load(conn, session_id)
-    out = {"matched": found["matched"], "gallery_size": found["gallery_size"], "threshold": found["threshold"],
-           "score": round(best[0], 4) if best else None, "session": view(row)}
-    return out if found["matched"] else {**out, "reason": "unknown_user" if (best and best[0] < found["threshold"]) or not best else "ambiguous_match"}
+        out_session = view(conn, load(conn, session_id))
+    matched = bool(found["matched"]) and not blocked
+    out = {"matched": matched, "gallery_size": found["gallery_size"], "threshold": found["threshold"],
+           "score": round(best[0], 4) if best else None, "session": out_session}
+    if blocked:
+        return {**out, "reason": blocked}
+    return out if matched else {**out, "reason": "unknown_user" if (best and best[0] < found["threshold"]) or not best else "ambiguous_match"}
 
 
 @router.post("/{session_id}/face")
@@ -172,9 +245,15 @@ def face_step(session_id: UUID, body: FaceBody, request: Request, terminal_id: s
             "status = case when :ok then 'verified' else 'palm_identified' end where id = :i"),
             {"ok": bool(matched), "s": similarity, "i": str(session_id)})
         event(conn, user_id, "pay_face_verify", "success" if matched else "failure", {"session": str(session_id)})
-        row = load(conn, session_id)
-    out = {"matched": bool(matched), "score": round(similarity, 4), "session": view(row)}
+        out_session = view(conn, load(conn, session_id))
+    out = {"matched": bool(matched), "score": round(similarity, 4), "session": out_session}
     return out if matched else {**out, "reason": "face_mismatch"}
+
+
+def receipt(row, tx_id, balance_after: int, pin_used: bool, duplicate: bool) -> dict:
+    return {"status": "paid", "transaction_id": str(tx_id), "amount": row.amount, "customer": row.full_name,
+            "merchant": row.merchant, "merchant_category": row.merchant_category, "pin_verified": pin_used,
+            "balance_after": balance_after, "duplicate": duplicate}
 
 
 @router.post("/{session_id}/confirm")
@@ -185,51 +264,69 @@ def confirm(session_id: UUID, body: PayConfirmBody, request: Request, idempotenc
     with engine.begin() as conn:
         row = load(conn, session_id, body.terminal_id, lock=True)
         if row.status == "paid":
-            tx = conn.execute(text("select id, balance_after, idempotency_key from b1pay.transactions where session_id = :i"),
-                              {"i": str(session_id)}).one()
+            tx = conn.execute(text("select id, balance_after, idempotency_key, pin_verified from b1pay.transactions "
+                                   "where session_id = :i"), {"i": str(session_id)}).one()
             if tx.idempotency_key != idempotency_key:
                 raise HTTPException(409, "already_paid")
             # Same key again (network retry): hand back the original result, never debit twice.
-            return {"status": "paid", "transaction_id": str(tx.id), "amount": row.amount, "customer": row.full_name,
-                    "balance_after": tx.balance_after, "duplicate": True}
+            return receipt(row, tx.id, tx.balance_after, tx.pin_verified, True)
         row = expire(conn, row)
         if row.status != "verified" or not (row.palm_ok and row.face_ok and row.user_id):
             reason = row.failure_reason or ("verification_incomplete" if row.status in OPEN else row.status)
             return {"status": "failed", "reason": reason}
-        ensure_wallet(conn, str(row.user_id))
-        wallet_row = conn.execute(text("select balance, pin_hash from b1pay.wallets where user_id = :u for update"),
-                                  {"u": str(row.user_id)}).one()
-        balance = wallet_row.balance
-        if row.amount >= settings.pin_threshold:
-            # Step-up for large payments: the customer's own 4-digit PIN, checked here, never in the browser.
-            if not wallet_row.pin_hash:
+        user_id = str(row.user_id)
+        ensure_wallet(conn, user_id)
+        wallet_row = conn.execute(text("select id, balance from b1pay.wallets where user_id = :u for update"), {"u": user_id}).one()
+        sec = conn.execute(text("select pin_hash, biometric_payment_enabled as on_, locked_until > now() as locked "
+                                "from b1pay.payment_security where user_id = :u for update"), {"u": user_id}).one()
+        # Checked again here: the customer may have paused biometric payment since the palm step.
+        if not sec.on_ or sec.locked:
+            reason = "biometric_payment_disabled" if not sec.on_ else "pin_locked"
+            fail(conn, session_id, reason)
+            return {"status": "failed", "reason": reason}
+        pin_used = pin_needed(conn, user_id, row.amount)
+        if pin_used:
+            # Step-up: the customer's own 4-digit PIN, checked here, never in the browser.
+            if not sec.pin_hash:
                 fail(conn, session_id, "pin_not_set")
                 return {"status": "failed", "reason": "pin_not_set"}
             if not body.pin:
                 return {"status": "failed", "reason": "pin_required"}
-            if not check_password(wallet_row.pin_hash, body.pin):
-                attempts = conn.execute(text("update b1pay.payment_sessions set pin_attempts = pin_attempts + 1 "
-                                             "where id = :i returning pin_attempts"), {"i": str(session_id)}).scalar_one()
-                event(conn, str(row.user_id), "pay_pin", "failure", {"session": str(session_id)})
-                if attempts >= settings.max_pin_attempts:
+            if not check_password(sec.pin_hash, body.pin):
+                conn.execute(text("update b1pay.payment_sessions set pin_attempts = pin_attempts + 1 where id = :i"),
+                             {"i": str(session_id)})
+                # The counter lives on the customer, so opening a new checkout does not reset the guesses.
+                wrong = conn.execute(text("update b1pay.payment_security set failed_pin_attempts = failed_pin_attempts + 1, "
+                                          "updated_at = now() where user_id = :u returning failed_pin_attempts"),
+                                     {"u": user_id}).scalar_one()
+                event(conn, user_id, "pay_pin", "failure", {"session": str(session_id)})
+                if wrong >= settings.max_pin_attempts:
+                    conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, "
+                                      "locked_until = now() + make_interval(secs => :l) where user_id = :u"),
+                                 {"u": user_id, "l": settings.pin_lock_seconds})
                     fail(conn, session_id, "too_many_pin_attempts")
-                    return {"status": "failed", "reason": "too_many_pin_attempts"}
-                return {"status": "failed", "reason": "pin_incorrect", "attempts_left": settings.max_pin_attempts - attempts}
-        if balance < row.amount:
+                    event(conn, user_id, "pay_locked", "failure", {"seconds": settings.pin_lock_seconds})
+                    return {"status": "failed", "reason": "too_many_pin_attempts", "locked_seconds": settings.pin_lock_seconds}
+                return {"status": "failed", "reason": "pin_incorrect", "attempts_left": settings.max_pin_attempts - wrong}
+        if wallet_row.balance < row.amount:
             fail(conn, session_id, "insufficient_balance")
             return {"status": "failed", "reason": "insufficient_balance"}
-        after = conn.execute(text("update b1pay.wallets set balance = balance - :a where user_id = :u returning balance"),
-                             {"a": row.amount, "u": str(row.user_id)}).scalar_one()
+        after = conn.execute(text("update b1pay.wallets set balance = balance - :a, updated_at = now() where user_id = :u "
+                                  "returning balance"), {"a": row.amount, "u": user_id}).scalar_one()
+        conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, locked_until = null where user_id = :u"),
+                     {"u": user_id})
         tx_id = conn.execute(text(
-            "insert into b1pay.transactions (user_id, kind, amount, balance_after, session_id, terminal_id, idempotency_key) "
-            "values (:u, 'payment', :a, :b, :s, :t, :k) returning id"),
-            {"u": str(row.user_id), "a": -row.amount, "b": after, "s": str(session_id), "t": row.terminal_id,
-             "k": idempotency_key}).scalar_one()
+            "insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, session_id, terminal_id, "
+            "idempotency_key, merchant_id, merchant_name, merchant_category, authentication_method, palm_verified, "
+            "face_verified, pin_verified, status, completed_at) "
+            "values (:u, :w, 'payment', :a, :b, :s, :t, :k, :mi, :mn, :mc, :am, true, true, :pin, 'completed', now()) returning id"),
+            {"u": user_id, "w": str(wallet_row.id), "a": -row.amount, "b": after, "s": str(session_id), "t": row.terminal_id,
+             "k": idempotency_key, "mi": str(row.merchant_id) if row.merchant_id else None, "mn": row.merchant,
+             "mc": row.merchant_category, "am": "palm_face_pin" if pin_used else "palm_face", "pin": pin_used}).scalar_one()
         conn.execute(text("update b1pay.payment_sessions set status = 'paid', confirmed_at = now() where id = :i"),
                      {"i": str(session_id)})
-        event(conn, str(row.user_id), "pay_confirmed", "success", {"session": str(session_id), "amount": row.amount})
-        return {"status": "paid", "transaction_id": str(tx_id), "amount": row.amount, "customer": row.full_name,
-                "balance_after": after, "duplicate": False}
+        event(conn, user_id, "pay_confirmed", "success", {"session": str(session_id), "amount": row.amount})
+        return receipt(row, tx_id, after, pin_used, False)
 
 
 @router.post("/{session_id}/cancel")
@@ -240,18 +337,23 @@ def cancel(session_id: UUID, body: ConfirmBody, request: Request):
         if row.status in OPEN:
             conn.execute(text("update b1pay.payment_sessions set status = 'cancelled', failure_reason = 'cancelled' "
                               "where id = :i"), {"i": str(session_id)})
-        return view(load(conn, session_id))
+        return view(conn, load(conn, session_id))
 
 
 @router.get("/terminal/{terminal_id}/recent")
-def recent(terminal_id: str, request: Request):
+def recent(terminal_id: str, request: Request, merchant_id: UUID | None = None):
+    """The terminal's latest payments, optionally for one merchant ."""
     terminal_guard(request)
     with engine.connect() as conn:
         rows = conn.execute(text(
-            "select t.id, -t.amount as amount, extract(epoch from t.created_at) as at, u.full_name "
+            "select t.id, -t.amount as amount, extract(epoch from t.created_at) as at, u.full_name, t.merchant_name "
             "from b1pay.transactions t join core.users u on u.id = t.user_id "
-            "where t.kind = 'payment' and t.terminal_id = :t order by t.created_at desc limit 20"), {"t": terminal_id}).all()
-    return [{"id": str(r.id), "amount": r.amount, "customer": mask_name(r.full_name), "created_at": r.at} for r in rows]
+            "where t.transaction_type = 'payment' and t.terminal_id = :t "
+            "and (cast(:m as uuid) is null or t.merchant_id = :m)"
+            "order by t.created_at desc limit 20"),
+            {"t": terminal_id, "m": str(merchant_id) if merchant_id else None}).all()
+    return [{"id": str(r.id), "amount": r.amount, "customer": mask_name(r.full_name), "merchant": r.merchant_name,
+             "created_at": r.at} for r in rows]
 
 
 # --- Signed-in customer: wallet dashboard (demo money) ---------------------------------------------
@@ -269,20 +371,136 @@ def member(conn, request: Request) -> str:
     return user_id
 
 
+TX_COLUMNS = ("select id, transaction_type, amount, balance_after, merchant_id, merchant_name, merchant_category, status, "
+              "authentication_method, palm_verified, face_verified, pin_verified, terminal_id, "
+              "extract(epoch from created_at) as at, extract(epoch from completed_at) as done from b1pay.transactions ")
+
+
+def tx_view(r) -> dict:
+    """What a customer may see about a payment. No scores, vectors or other model internals."""
+    return {"id": str(r.id), "type": r.transaction_type, "amount": r.amount, "balance_after": r.balance_after,
+            "merchant": {"id": str(r.merchant_id) if r.merchant_id else None, "name": r.merchant_name,
+                         "category": r.merchant_category} if r.merchant_name else None,
+            "status": r.status, "created_at": r.at, "completed_at": r.done,
+            "verification": {"method": r.authentication_method, "palm": r.palm_verified, "face": r.face_verified,
+                             "pin": r.pin_verified}}
+
+
+def biometric_status(conn, user_id: str) -> dict:
+    out = {}
+    for modality, name in (("palm", palm_infer.MODEL_NAME), ("face", face_infer.MODEL_NAME)):
+        at = conn.execute(text("select max(extract(epoch from created_at)) from core.biometric_templates where user_id = :u "
+                               "and modality = :m and state = 'active' and model_name = :n"),
+                          {"u": user_id, "m": modality, "n": name}).scalar()
+        out[modality] = {"enrolled": at is not None, "updated_at": at}
+    return out
+
+
+def security_view(conn, user_id: str) -> dict:
+    sec = conn.execute(text("select pin_hash is not null as pin_set, biometric_payment_enabled as enabled, "
+                            "extract(epoch from locked_until) as locked_until, locked_until > now() as locked, "
+                            "extract(epoch from updated_at) as at from b1pay.payment_security where user_id = :u"),
+                       {"u": user_id}).one()
+    return {"pin_set": sec.pin_set, "biometric_payment_enabled": sec.enabled,
+            "locked_until": sec.locked_until if sec.locked else None, "pin_threshold": settings.pin_threshold,
+            "updated_at": sec.at, "biometrics": biometric_status(conn, user_id)}
+
+
 @wallet_router.get("")
 def wallet(request: Request):
     with engine.begin() as conn:
         user_id = member(conn, request)
         ensure_wallet(conn, user_id)
-        wallet_row = conn.execute(text("select balance, pin_hash from b1pay.wallets where user_id = :u"), {"u": user_id}).one()
-        balance = wallet_row.balance
-        rows = conn.execute(text(
-            "select id, kind, amount, balance_after, terminal_id, extract(epoch from created_at) as at "
-            "from b1pay.transactions where user_id = :u order by created_at desc limit 50"), {"u": user_id}).all()
-    return {"balance": balance, "currency": "MNT", "demo": True, "pin_set": bool(wallet_row.pin_hash),
-            "pin_threshold": settings.pin_threshold,
-            "transactions": [{"id": str(r.id), "kind": r.kind, "amount": r.amount, "balance_after": r.balance_after,
-                              "terminal_id": r.terminal_id, "created_at": r.at} for r in rows]}
+        w = conn.execute(text("select balance, currency from b1pay.wallets where user_id = :u"), {"u": user_id}).one()
+        month = conn.execute(text(
+            "select coalesce(sum(amount) filter (where amount > 0), 0) as income, coalesce(sum(-amount) filter (where amount < 0), 0) as spent "
+            "from b1pay.transactions where user_id = :u and status = 'completed' "
+            "and date_trunc('month', created_at at time zone :tz) = date_trunc('month', now() at time zone :tz)"),
+            {"u": user_id, "tz": TZ}).one()
+        rows = conn.execute(text(TX_COLUMNS + "where user_id = :u order by created_at desc limit 20"), {"u": user_id}).all()
+        security = security_view(conn, user_id)
+    return {"balance": w.balance, "currency": w.currency, "demo": True, "month_income": month.income,
+            "month_expense": month.spent, "security": security, "transactions": [tx_view(r) for r in rows]}
+
+
+@wallet_router.get("/transactions")
+def transactions(request: Request, type: str | None = None, q: str | None = None, date_from: date | None = None,
+                 date_to: date | None = None, limit: int = 50, offset: int = 0):
+    """The customer's full history. type: income | expense. q matches the merchant name. Dates are the customer's local days."""
+    with engine.connect() as conn:
+        user_id = member(conn, request)
+        where = "where user_id = :u and status = 'completed'"
+        args: dict = {"u": user_id, "tz": TZ, "lim": max(1, min(limit, 100)), "off": max(0, offset)}
+        if type == "income":
+            where += " and amount > 0"
+        elif type == "expense":
+            where += " and amount < 0"
+        if date_from:
+            where += " and (created_at at time zone :tz)::date >= :df"
+            args["df"] = date_from
+        if date_to:
+            where += " and (created_at at time zone :tz)::date <= :dt"
+            args["dt"] = date_to
+        rows = conn.execute(text(TX_COLUMNS + where + " order by created_at desc limit 1000"), args).all()
+    # Name search in Python: ILIKE does not fold Cyrillic case in a C-locale database.
+    needle = (q or "").strip().casefold()
+    if needle:
+        rows = [r for r in rows if r.merchant_name and needle in r.merchant_name.casefold()]
+    page = rows[args["off"]:args["off"] + args["lim"]]
+    return {"transactions": [tx_view(r) for r in page], "has_more": len(rows) > args["off"] + args["lim"]}
+
+
+@wallet_router.get("/transactions/{transaction_id}")
+def transaction_detail(transaction_id: UUID, request: Request):
+    with engine.connect() as conn:
+        user_id = member(conn, request)
+        r = conn.execute(text(TX_COLUMNS + "where id = :i and user_id = :u"), {"i": str(transaction_id), "u": user_id}).first()
+    if r is None:
+        raise HTTPException(404, "transaction_not_found")  # also the answer for someone else's transaction
+    return tx_view(r)
+
+
+@wallet_router.get("/finance")
+def finance(request: Request):
+    """Spending and income, all computed from the customer's own ledger."""
+    with engine.connect() as conn:
+        user_id = member(conn, request)
+        a = {"u": user_id, "tz": TZ}
+        day = "(created_at at time zone :tz)"
+        now = "(now() at time zone :tz)"
+        totals = conn.execute(text(
+            f"select coalesce(sum(-amount) filter (where amount < 0 and {day}::date = {now}::date), 0) as today, "
+            f"coalesce(sum(-amount) filter (where amount < 0 and date_trunc('week', {day}) = date_trunc('week', {now})), 0) as week, "
+            f"coalesce(sum(-amount) filter (where amount < 0 and date_trunc('month', {day}) = date_trunc('month', {now})), 0) as month, "
+            "coalesce(sum(amount) filter (where amount > 0), 0) as income_total, "
+            "coalesce(sum(-amount) filter (where amount < 0), 0) as expense_total, "
+            f"coalesce(sum(amount) filter (where amount > 0 and date_trunc('month', {day}) = date_trunc('month', {now})), 0) as income_month "
+            "from b1pay.transactions where user_id = :u and status = 'completed'"), a).one()
+        series = conn.execute(text(
+            f"select d::date as day, coalesce(sum(-t.amount), 0) as spent from generate_series({now}::date - 13, {now}::date, interval '1 day') d "
+            f"left join b1pay.transactions t on t.user_id = :u and t.status = 'completed' and t.amount < 0 and {day.replace('created_at', 't.created_at')}::date = d::date "
+            "group by d order by d"), a).all()
+        cats = conn.execute(text(
+            "select coalesce(merchant_category, 'other') as category, sum(-amount) as spent, count(*) as n from b1pay.transactions "
+            f"where user_id = :u and status = 'completed' and amount < 0 and date_trunc('month', {day}) = date_trunc('month', {now}) "
+            "group by 1"), a).all()
+    groups: dict[str, dict] = {g: {"group": g, "spent": 0, "count": 0} for g in ("food", "retail", "coffee", "service", "other")}
+    for c in cats:
+        g = groups[FINANCE_GROUP.get(c.category, "other")]
+        g["spent"] += c.spent
+        g["count"] += c.n
+    return {"spent_today": totals.today, "spent_week": totals.week, "spent_month": totals.month,
+            "income_month": totals.income_month, "income_total": totals.income_total, "expense_total": totals.expense_total,
+            "daily": [{"day": r.day.isoformat(), "spent": r.spent} for r in series],
+            "categories": sorted((g for g in groups.values() if g["spent"]), key=lambda g: -g["spent"])}
+
+
+@wallet_router.get("/security")
+def security(request: Request):
+    with engine.begin() as conn:
+        user_id = member(conn, request)
+        ensure_wallet(conn, user_id)
+        return security_view(conn, user_id)
 
 
 @wallet_router.post("/topup")
@@ -292,12 +510,13 @@ def top_up(body: TopUpBody, request: Request):
         user_id = member(conn, request)
         rate_limit("topup:" + user_id, 10)
         ensure_wallet(conn, user_id)
-        after = conn.execute(text("update b1pay.wallets set balance = balance + :a where user_id = :u returning balance"),
-                             {"a": body.amount, "u": user_id}).scalar_one()
-        conn.execute(text("insert into b1pay.transactions (user_id, kind, amount, balance_after) values (:u, 'topup', :a, :b)"),
-                     {"u": user_id, "a": body.amount, "b": after})
+        w = conn.execute(text("update b1pay.wallets set balance = balance + :a, updated_at = now() where user_id = :u "
+                              "returning id, balance"), {"a": body.amount, "u": user_id}).one()
+        conn.execute(text("insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, "
+                          "authentication_method, completed_at) values (:u, :w, 'topup', :a, :b, 'account_session', now())"),
+                     {"u": user_id, "w": str(w.id), "a": body.amount, "b": w.balance})
         event(conn, user_id, "wallet_topup", "success", {"amount": body.amount})
-    return {"balance": after}
+    return {"balance": w.balance}
 
 
 class PinBody(BaseModel):
@@ -305,20 +524,44 @@ class PinBody(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+def reauthenticate(conn, user_id: str, password: str, action: str) -> None:
+    """Security settings need the account password again, so a stolen session cannot change them."""
+    password_hash = conn.execute(text("select password_hash from core.users where id = :u"), {"u": user_id}).scalar_one()
+    if not check_password(password_hash, password):
+        event(conn, user_id, action, "failure")
+        raise HTTPException(401, "bad_credentials")
+
+
 @wallet_router.post("/pin")
 def set_pin(body: PinBody, request: Request):
-    """Set or change the 4-digit payment PIN. Needs the account password, so a stolen session cannot change it."""
+    """Set or change the 4-digit payment PIN. Needs the account password."""
     with engine.begin() as conn:
         user_id = member(conn, request)
         rate_limit("pin:" + user_id, 5)
-        password_hash = conn.execute(text("select password_hash from core.users where id = :u"), {"u": user_id}).scalar_one()
-        if not check_password(password_hash, body.password):
-            event(conn, user_id, "wallet_pin_set", "failure")
-            raise HTTPException(401, "bad_credentials")
+        reauthenticate(conn, user_id, body.password, "wallet_pin_set")
         if easy_pin(body.pin):
             raise HTTPException(422, "pin_too_easy")
         ensure_wallet(conn, user_id)
-        conn.execute(text("update b1pay.wallets set pin_hash = :h where user_id = :u"),
-                     {"h": hash_password(body.pin), "u": user_id})
+        conn.execute(text("update b1pay.payment_security set pin_hash = :h, failed_pin_attempts = 0, locked_until = null, "
+                          "updated_at = now() where user_id = :u"), {"h": hash_password(body.pin), "u": user_id})
         event(conn, user_id, "wallet_pin_set", "success")
     return {"pin_set": True}
+
+
+class BiometricSwitchBody(BaseModel):
+    enabled: bool
+    password: str = Field(min_length=1, max_length=128)
+
+
+@wallet_router.post("/biometric-payment")
+def biometric_switch(body: BiometricSwitchBody, request: Request):
+    """Pause or resume payments by palm and face. Pausing takes effect on the next scan, even mid-checkout."""
+    with engine.begin() as conn:
+        user_id = member(conn, request)
+        rate_limit("bio-switch:" + user_id, 10)
+        reauthenticate(conn, user_id, body.password, "wallet_biometric_switch")
+        ensure_wallet(conn, user_id)
+        conn.execute(text("update b1pay.payment_security set biometric_payment_enabled = :e, updated_at = now() where user_id = :u"),
+                     {"e": body.enabled, "u": user_id})
+        event(conn, user_id, "wallet_biometric_switch", "success", {"enabled": body.enabled})
+        return security_view(conn, user_id)

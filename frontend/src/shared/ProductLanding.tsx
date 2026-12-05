@@ -5,8 +5,10 @@ import { registrationLink } from '../features/account/registration'
 import type { Product } from './product'
 import './product-pages.css'
 
-export function ProductLanding({ product }: { product: Product }) {
-  const { t } = useLanguage()
+/** `translate` lets a product bring its own dictionary; it falls back to the site-wide one. */
+export function ProductLanding({ product, translate }: { product: Product; translate?: (message: string) => string }) {
+  const { t: siteT } = useLanguage()
+  const t = translate ?? siteT
   return (
     <article className="service-page" data-product={product.name}>
       <div className="container service-layout">

@@ -13,7 +13,7 @@ export function PosPage() {
   const mode = useBackendMode()
   return (
     <article className="service-page b1pay-app" data-product="B1Pay">
-      <div className="container b1pay-shell">
+      <div className="container b1pay-shell pos-page">
         <header className="b1pay-bank-head">
           <div>
             <Link className="service-back" to="/b1pay"><ArrowLeft size={16} />B1Pay</Link>

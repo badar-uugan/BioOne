@@ -1,5 +1,6 @@
 // Mongolian strings for the registration flow. Merged into the main catalogue by LanguageProvider.
 export const accountMongolian: Record<string, string> = {
+  '4 digits. Asked at the POS for large payments.': '4 оронтой тоо. Их дүнтэй төлбөр төлөхөд POS дээр асууна.',
   'Asked at the POS for large payments.': 'Их дүнтэй төлбөр төлөхөд POS дээр асууна.',
   'Adds: demo wallet, PIN': 'Нэмэгдэх: demo хэтэвч, PIN код',
   'Adds: university, student ID, program': 'Нэмэгдэх: их сургууль, оюутны код, хөтөлбөр',
@@ -164,6 +165,9 @@ export const accountMongolian: Record<string, string> = {
   'Aligned face crop': 'Тэгшилсэн нүүрний хэсэг',
   'Only one face may be in view.': 'Камерт зөвхөн нэг нүүр харагдах ёстой.',
   'Move closer to the camera.': 'Камерт ойртоно уу.',
+  'Too dark. Face a window or a lamp.': 'Хэт харанхуй байна. Цонх эсвэл дэнлүү рүү нүүрлээрэй.',
+  'Too bright. Avoid strong light behind or on your face.': 'Хэт гэрэлтэй байна. Нүүрийн ард эсвэл нүүр рүү шууд тусах хүчтэй гэрлээс зайлсхийнэ үү.',
+  'Image is blurry. Hold still and clean the lens.': 'Зураг бүдэг байна. Хөдөлгөөнгүй байж, камерын линзийг арчина уу.',
   'Face the camera straight on.': 'Камер руу эгц харна уу.',
   'Keep your head level.': 'Толгойгоо тэгш барина уу.',
   'Improve the lighting and hold still. Remove sunglasses or a mask.': 'Гэрлээ сайжруулж хөдөлгөөнгүй байна уу. Нарны шил эсвэл маскаа авна уу.',

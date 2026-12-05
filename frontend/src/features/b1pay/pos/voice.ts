@@ -18,6 +18,8 @@ export const VOICE_LINES = {
   too_close: { mn: 'Гараа арай холдуулна уу.', en: 'Move your hand back a little.' },
   cancelled: { mn: 'Төлбөр цуцлагдлаа.', en: 'Payment cancelled.' },
   camera_denied: { mn: 'Камерын зөвшөөрөл өгнө үү.', en: 'Please allow camera access.' },
+  pin_locked: { mn: 'ПИН буруу байсан тул төлбөр түр хаагдлаа.', en: 'Payments are locked for a few minutes after wrong PINs.' },
+  biometric_disabled: { mn: 'Биометр төлбөр түр хаалттай байна.', en: 'Biometric payment is paused.' },
   expired: { mn: 'Хугацаа дууслаа. Дахин эхлүүлнэ үү.', en: 'Time is up. Please start again.' },
 } as const
 
@@ -28,6 +30,8 @@ export function lineForReason(reason: string): VoiceLine {
   if (reason === 'insufficient_balance') return 'insufficient'
   if (['no_match', 'unknown_user', 'ambiguous_match', 'face_mismatch'].includes(reason)) return 'not_recognized'
   if (['session_expired', 'intent_not_open'].includes(reason)) return 'expired'
+  if (['pin_locked', 'too_many_pin_attempts'].includes(reason)) return 'pin_locked'
+  if (reason === 'biometric_payment_disabled') return 'biometric_disabled'
   return 'failed'
 }
 

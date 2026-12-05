@@ -152,7 +152,7 @@ def register(body: RegisterBody, request: Request, response: Response):
                         {"u": user_id, "s": service, "v": settings.consent_version})
             if "b1pay" in services:
                 ensure_wallet(conn, user_id)
-                conn.execute(text("update b1pay.wallets set pin_hash = :h where user_id = :u"),
+                conn.execute(text("update b1pay.payment_security set pin_hash = :h, updated_at = now() where user_id = :u"),
                              {"h": hash_password(body.pin), "u": user_id})
             if "b1attend" in services:
                 profile = body.b1attend
@@ -171,11 +171,14 @@ def register(body: RegisterBody, request: Request, response: Response):
 def ensure_wallet(conn, user_id: str) -> None:
     """Demo wallet with the configured fictional starting balance, created once when B1Pay is activated."""
     created = conn.execute(text(
-        "insert into b1pay.wallets (user_id, balance) values (:u, :b) on conflict do nothing returning user_id"),
+        "insert into b1pay.wallets (user_id, balance) values (:u, :b) on conflict do nothing returning id"),
         {"u": user_id, "b": settings.demo_starting_balance}).first()
+    conn.execute(text("insert into b1pay.payment_security (user_id) values (:u) on conflict do nothing"), {"u": user_id})
     if created and settings.demo_starting_balance:
-        conn.execute(text("insert into b1pay.transactions (user_id, kind, amount, balance_after, idempotency_key) "
-                          "values (:u, 'topup', :a, :a, 'welcome')"), {"u": user_id, "a": settings.demo_starting_balance})
+        conn.execute(text("insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, "
+                          "idempotency_key, authentication_method, completed_at) "
+                          "values (:u, :w, 'topup', :a, :a, 'welcome', 'system', now())"),
+                     {"u": user_id, "w": str(created.id), "a": settings.demo_starting_balance})
 
 
 def usable_rois(samples: list[str]) -> tuple[list[np.ndarray], str | None]:
@@ -356,6 +359,29 @@ def enroll_session(body: ReauthBody, request: Request, response: Response):
         raise HTTPException(401, "bad_credentials")
     response.set_cookie(COOKIE, issue_enroll_token(user_id), max_age=COOKIE_MAX_AGE, httponly=True,
                         samesite="lax", secure=settings.cookie_secure)
+    return {"ok": True}
+
+
+class PasswordBody(BaseModel):
+    current: str = Field(min_length=1, max_length=128)
+    new: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/auth/password")
+def change_password(body: PasswordBody, request: Request):
+    """Signed-in user changes the password. Needs the current one; every other session is signed out."""
+    data = read_session_token(request)
+    user_id = session_user_id(request)
+    rate_limit("password:" + user_id, 5)
+    with engine.begin() as conn:
+        old = conn.execute(text("select password_hash from core.users where id = :u"), {"u": user_id}).scalar_one()
+        if not check_password(old, body.current):
+            event(conn, user_id, "password_change", "failure")
+            raise HTTPException(401, "bad_credentials")
+        conn.execute(text("update core.users set password_hash = :h where id = :u"), {"h": hash_password(body.new), "u": user_id})
+        conn.execute(text("update core.sessions set revoked_at = now() where user_id = :u and id <> :s and revoked_at is null"),
+                     {"u": user_id, "s": data["sid"]})
+        event(conn, user_id, "password_change", "success")
     return {"ok": True}
 
 

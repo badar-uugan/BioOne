@@ -18,6 +18,7 @@ const titles: Record<string, string> = {
   '/': 'One identity. Endless possibilities.',
   '/register': 'Register',
   '/demo-pos': 'B1Pay POS',
+  '/b1pay/demo-pos': 'B1Pay POS',
 }
 
 function Navigation() {

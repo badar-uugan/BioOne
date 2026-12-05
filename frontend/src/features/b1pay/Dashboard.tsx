@@ -19,7 +19,12 @@ export function Dashboard() {
     return (
       <article className="service-page b1pay-app" data-product="B1Pay">
         <div className="container b1pay-shell"><p className="b1pay-notice">{t('B1Pay is not activated for this account.')}</p>
-          <button className="b1pay-ghost" onClick={() => void signOut()}><LogOut size={15} />{t('Sign out')}</button></div>
+          <div className="b1pay-notice-actions">
+            {session.account.services.includes('b1attend') && <Link className="b1pay-btn" to="/b1attend/dashboard">{t('Go to B1Attend')}</Link>}
+            {/* A full page load: the admin console has its own styles and sign-in check. */}
+            {session.account.admin && <a className="b1pay-btn" href="/admin">{t('Open admin console')}</a>}
+            <button className="b1pay-ghost" onClick={() => void signOut()}><LogOut size={15} />{t('Sign out')}</button>
+          </div></div>
       </article>
     )
   }

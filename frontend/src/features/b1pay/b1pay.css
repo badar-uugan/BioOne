@@ -295,3 +295,6 @@
   border-radius: 12px; border: 1px solid #47618c; background: #0b1528; color: #f3f7ff; }
 .pos-pin input[aria-invalid="true"] { border-color: #ff8f7a; }
 .pos-pin-error { color: #ffb4a6; font-size: .9rem; margin: 0; }
+
+.b1pay-notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .8rem; }
+.b1pay-notice-actions .b1pay-btn { text-decoration: none; }

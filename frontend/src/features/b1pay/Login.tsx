@@ -39,7 +39,8 @@ export function Login() {
             setBusy(true)
             const result = await signIn(email, password)
             setBusy(false)
-            if (result.ok) navigate('/b1pay/dashboard')
+            // An account without B1Pay but with B1Attend goes to its own dashboard instead of a dead end.
+            if (result.ok) navigate(!result.account.services.includes('b1pay') && result.account.services.includes('b1attend') ? '/b1attend/dashboard' : '/b1pay/dashboard')
             else setError(result.reason)
           }}>
             <label className="b1pay-field">{t('Username')}

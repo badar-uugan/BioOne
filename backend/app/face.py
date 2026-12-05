@@ -80,13 +80,11 @@ def verify_user_face(user_id: str, encoded: str) -> tuple[bool, float]:
     return similarity >= face_verify_threshold(), similarity
 
 
-@router.post("/enroll")
-def enroll_face(body: FaceEnrollBody, request: Request):
-    user_id = current_user_id(request)
-    rate_limit("face-enroll:" + user_id, 10)
+def store_face_template(user_id: str, samples: list[str], actor: str | None = None) -> dict:
+    """Embed, check consistency and store a new face template (replaces the active one). `actor`: admin id, for the audit."""
     model = load_model()
     # Enrollment is the reference for every later payment: one unusable frame rejects the whole attempt.
-    vectors = np.stack([frame_vector(s, model) for s in body.samples])
+    vectors = np.stack([frame_vector(s, model) for s in samples])
     similarity = vectors @ vectors.T
     if float(similarity.min()) < infer.ENROLL_CONSISTENCY:
         raise HTTPException(422, "inconsistent_samples")
@@ -108,8 +106,16 @@ def enroll_face(body: FaceEnrollBody, request: Request):
         for service in services:
             conn.execute(text("insert into core.user_services (user_id, service_id) values (:u, :s) "
                               "on conflict do nothing"), {"u": user_id, "s": service})
-        event(conn, user_id, "face_enroll", "success", {"samples": len(vectors), "model_version": model.version})
+        event(conn, user_id, "face_enroll", "success",
+              {"samples": len(vectors), "model_version": model.version, **({"by_admin": actor} if actor else {})})
     return {"enrolled": True, "services": sorted(services), "samples_used": len(vectors), "model_version": model.version}
+
+
+@router.post("/enroll")
+def enroll_face(body: FaceEnrollBody, request: Request):
+    user_id = current_user_id(request)
+    rate_limit("face-enroll:" + user_id, 10)
+    return store_face_template(user_id, body.samples)
 
 
 @router.post("/verify")

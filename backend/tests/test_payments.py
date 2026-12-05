@@ -97,7 +97,7 @@ def test_correct_palm_and_correct_face_pays_once(customers):
     set_balance(customers["a"], 50_000)
     c, sid = new_session(8500)
     p = palm(c, sid, PALM_A).json()
-    assert p["matched"] is True and p["session"]["status"] == "palm_identified" and p["session"]["customer"].endswith("***")
+    assert p["matched"] is True and p["session"]["status"] == "palm_identified" and p["session"]["customer"] and not p["session"]["customer"].endswith("***")
     assert "user_id" not in p and "user_id" not in p["session"]
     f = face(c, sid, BUSH).json()
     assert f["matched"] is True and f["session"]["status"] == "verified"

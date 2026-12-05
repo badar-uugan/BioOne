@@ -8,6 +8,7 @@ import { ApiError, MERCHANT, type HistoryRow, type PaySession } from '../data/ty
 import { money, useFormat } from '../format'
 import { useB1payLanguage } from '../i18n'
 import { feedback } from './feedback'
+import { RecognitionWave, type WaveMode } from './RecognitionWave'
 
 /**
  * B1Pay POS. Payment authorisation (decided on the server, never here):
@@ -18,6 +19,7 @@ type Paid = { amount: number; customer: string; balance: number; txId: string; a
 type Phase =
   | { name: 'amount' }
   | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string }
+  | { name: 'recognized'; session: PaySession } // palm matched: who it is, shown on its own before any payment step
   | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string }
   | { name: 'confirm'; session: PaySession; pinError?: string }
   | { name: 'paying'; session: PaySession }
@@ -26,9 +28,11 @@ type Phase =
   | { name: 'cancelled' }
 
 const STEPS = ['Amount', 'Palm', 'Face', 'Confirm', 'Receipt'] as const
-const stepOf: Record<Phase['name'], number> = { amount: 0, palm: 1, face: 2, confirm: 3, paying: 3, success: 4, failed: 4, cancelled: 4 }
+const stepOf: Record<Phase['name'], number> = { amount: 0, palm: 1, recognized: 2, face: 2, confirm: 3, paying: 3, success: 4, failed: 4, cancelled: 4 }
 const QUICK = [3_500, 8_500, 15_000, 120_000]
 const IDLE_AFTER_MS = 15_000 // receipt returns to the amount screen on its own
+const RECOGNIZED_MS = 2_200 // how long the recognized customer's name stays before the face step
+const COVER_FALLBACK_MS = 1_600 // never wait longer than this for the wave, even if the animation is skipped
 // Reasons where the customer can simply try again (image problems or a non-match); everything else ends the payment.
 const RETRY = new Set(['poor_quality', 'flat', 'no_face', 'multiple_faces', 'face_too_small', 'too_dark', 'too_bright', 'blurry',
   'invalid_sample', 'unknown_user', 'ambiguous_match', 'face_mismatch', 'network'])
@@ -44,6 +48,8 @@ export function PosTerminal() {
   const [history, setHistory] = useState<HistoryRow[]>([])
   const [offline, setOffline] = useState(false)
   const [gallery, setGallery] = useState(0)
+  const [wave, setWave] = useState<WaveMode>('off')
+  const covered = useRef<(() => void) | null>(null)
   const idemKey = useRef<{ session: string; key: string } | null>(null) // a retry of the same confirm reuses it
   const live = useRef({ language })
   useEffect(() => { live.current = { language } })
@@ -69,6 +75,8 @@ export function PosTerminal() {
       feedback.prompt('cancelled', live.current.language)
     }
     phaseRef.current = { name: 'amount' }
+    covered.current?.()
+    setWave('off')
     setPhase({ name: 'amount' })
     idemKey.current = null
   }, [])
@@ -104,16 +112,26 @@ export function PosTerminal() {
   const palmDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
     feedback.scan()
     setPhase({ name: 'palm', session: current, busy: true, attempt })
+    setWave('search') // keeps rolling until the server answers
     try {
       const r = await pay.palm(current.session_id, samples)
       setGallery(r.gallery_size ?? 0)
       if (r.matched) {
-        feedback.matched()
-        feedback.prompt('look_camera', live.current.language)
-        return setPhase({ name: 'face', session: r.session, busy: false, attempt: Date.now() })
+        // Sweep the wave across the terminal, then swap to the recognized state underneath it.
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, COVER_FALLBACK_MS)
+          covered.current = () => { clearTimeout(timer); covered.current = null; resolve() }
+          setWave('cover')
+        })
+        if (phaseRef.current.name !== 'palm') return // cancelled during the sweep
+        feedback.recognized()
+        setPhase({ name: 'recognized', session: r.session })
+        setWave('off')
+        return
       }
       throw new ApiError(200, r.reason)
     } catch (e) {
+      setWave('off')
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
@@ -125,8 +143,10 @@ export function PosTerminal() {
   const faceDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
     feedback.scan()
     setPhase({ name: 'face', session: current, busy: true, attempt })
+    setWave('search')
     try {
       const r = await pay.face(current.session_id, samples[0])
+      setWave('off')
       if (r.matched) {
         feedback.matched()
         feedback.prompt(r.session.pin_required ? 'pin_required' : 'confirm', live.current.language)
@@ -134,6 +154,7 @@ export function PosTerminal() {
       }
       throw new ApiError(200, r.reason)
     } catch (e) {
+      setWave('off')
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
@@ -160,6 +181,17 @@ export function PosTerminal() {
     } catch (e) { fail(reasonOf(e)) }
     finally { void refresh() }
   }, [fail, refresh, t])
+
+  // Recognition and payment stay apart: the name shows on its own, then the face check starts.
+  useEffect(() => {
+    if (phase.name !== 'recognized') return
+    const current = phase.session
+    const timer = setTimeout(() => {
+      feedback.prompt('look_camera', live.current.language)
+      setPhase({ name: 'face', session: current, busy: false, attempt: Date.now() })
+    }, RECOGNIZED_MS)
+    return () => clearTimeout(timer)
+  }, [phase])
 
   // Receipt goes back to idle by itself, like a real terminal.
   useEffect(() => {
@@ -245,6 +277,16 @@ export function PosTerminal() {
                   </div>
                 )}
 
+                {phase.name === 'recognized' && (
+                  <div className="pos-recognized" role="status">
+                    <span className="pos-recognized-mark" aria-hidden="true"><Check size={34} strokeWidth={2.6} /></span>
+                    <p className="pos-recognized-hello">{t('Hello')}</p>
+                    <h2 id="pos-title" className="pos-recognized-name">{phase.session.customer}</h2>
+                    <p className="pos-copy">{t('Palm recognised')}{gallery ? ` · 1:${gallery}` : ''}</p>
+                    <p className="pos-recognized-next">{t('Next: verify your face')}</p>
+                  </div>
+                )}
+
                 {(phase.name === 'confirm' || phase.name === 'paying') && (
                   <div className="pos-match">
                     <div className="pos-match-card">
@@ -302,6 +344,7 @@ export function PosTerminal() {
               </motion.div>
             </AnimatePresence>
           </div>
+          <RecognitionWave mode={wave} onCovered={() => covered.current?.()} />
         </section>
       </div>
 

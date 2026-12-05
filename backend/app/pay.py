@@ -59,7 +59,8 @@ class PayConfirmBody(ConfirmBody):
 def view(row) -> dict:
     return {"session_id": str(row.id), "status": row.status, "amount": row.amount, "currency": row.currency,
             "merchant": row.merchant, "terminal_id": row.terminal_id, "palm_ok": row.palm_ok, "face_ok": row.face_ok,
-            "customer": mask_name(row.full_name) if getattr(row, "full_name", None) else None,
+            # The identified customer sees their full name on the terminal to confirm it is really them.
+            "customer": row.full_name if getattr(row, "full_name", None) else None,
             "expires_at": row.expires_epoch, "failure_reason": row.failure_reason,
             "pin_required": row.amount >= settings.pin_threshold}
 
@@ -189,7 +190,7 @@ def confirm(session_id: UUID, body: PayConfirmBody, request: Request, idempotenc
             if tx.idempotency_key != idempotency_key:
                 raise HTTPException(409, "already_paid")
             # Same key again (network retry): hand back the original result, never debit twice.
-            return {"status": "paid", "transaction_id": str(tx.id), "amount": row.amount, "customer": mask_name(row.full_name),
+            return {"status": "paid", "transaction_id": str(tx.id), "amount": row.amount, "customer": row.full_name,
                     "balance_after": tx.balance_after, "duplicate": True}
         row = expire(conn, row)
         if row.status != "verified" or not (row.palm_ok and row.face_ok and row.user_id):
@@ -227,7 +228,7 @@ def confirm(session_id: UUID, body: PayConfirmBody, request: Request, idempotenc
         conn.execute(text("update b1pay.payment_sessions set status = 'paid', confirmed_at = now() where id = :i"),
                      {"i": str(session_id)})
         event(conn, str(row.user_id), "pay_confirmed", "success", {"session": str(session_id), "amount": row.amount})
-        return {"status": "paid", "transaction_id": str(tx_id), "amount": row.amount, "customer": mask_name(row.full_name),
+        return {"status": "paid", "transaction_id": str(tx_id), "amount": row.amount, "customer": row.full_name,
                 "balance_after": after, "duplicate": False}
 
 

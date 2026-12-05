@@ -298,3 +298,30 @@
 
 .b1pay-notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .8rem; }
 .b1pay-notice-actions .b1pay-btn { text-decoration: none; }
+
+
+/* Recognition wave (pos/RecognitionWave.tsx): a vivid blue gradient over the whole terminal, clipped to its corners. */
+.pos-terminal { position: relative; isolation: isolate; }
+.pos-wave { position: absolute; inset: 0; z-index: 5; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.pos-wave-body { position: absolute; top: -8%; bottom: -8%; left: 0; opacity: 0; will-change: transform, opacity; filter: saturate(1.25); }
+.pos-wave-body svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pos-wave-glow { filter: blur(22px); opacity: .75; transform: translateX(-2%); }
+.pos-wave-shape { filter: blur(3px) drop-shadow(0 0 18px rgb(74 168 255 / .55)); }
+
+/* Recognized customer, shown on its own between the palm match and the face check. */
+.pos-recognized { display: grid; justify-items: center; gap: .35rem; padding: 2.4rem 1rem 1.8rem; text-align: center; }
+.pos-recognized-mark {
+  display: grid; place-items: center; width: 88px; height: 88px; margin-bottom: .9rem; border-radius: 50%;
+  background: linear-gradient(145deg, #5ab4ff, #1f5bff); color: #fff;
+  box-shadow: 0 0 0 12px rgb(74 168 255 / .13), 0 20px 50px -14px rgb(31 107 255 / .75);
+}
+.pos-recognized-hello { margin: 0; color: rgb(207 224 255 / .72); font-size: 1rem; font-weight: 500; }
+.pos-recognized-name { margin: 0; font-size: clamp(1.8rem, 4.2vw, 2.5rem); font-weight: 650; letter-spacing: -.025em; line-height: 1.1; overflow-wrap: anywhere; }
+.pos-recognized-next { margin: .9rem 0 0; color: #8fd3ff; font-size: .88rem; font-weight: 550; }
+@media (prefers-reduced-motion: no-preference) {
+  .pos-recognized-mark { animation: pos-recognized-pop .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .pos-recognized-name { animation: pos-recognized-rise .5s .12s cubic-bezier(.16, 1, .3, 1) both; }
+}
+@keyframes pos-recognized-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pos-recognized-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+

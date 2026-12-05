@@ -112,6 +112,8 @@ export const b1payMongolian: Record<string, string> = {
   bad_credentials: "Имэйл эсвэл нууц үг буруу байна.",
   "B1Pay is not activated for this account.": "Энэ бүртгэлд B1Pay идэвхжээгүй байна.",
   "Go to B1Attend": "B1Attend руу орох",
+  "Hello": "Сайн байна уу",
+  "Next: verify your face": "Дараа нь нүүрээ баталгаажуулна",
   "Open admin console": "Админ самбар нээх",
   "Sign out": "Гарах",
   "B1Pay account": "B1Pay данс",

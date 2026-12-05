@@ -31,7 +31,9 @@ function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     setBusy(false)
     if (!result.ok) return setError(reason(result.code))
     const me = await call<Me>('GET', '/me')
+    // The password was right but the session cookie did not come back: say so instead of staying silent.
     if (me.ok) onSignedIn(me.data)
+    else setError(`${reason(me.code)} (${me.status})`)
   }
 
   return (

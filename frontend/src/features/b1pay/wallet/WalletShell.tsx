@@ -1,10 +1,14 @@
+import { forwardRef, type AnchorHTMLAttributes } from 'react'
 import { ArrowLeftRight, ChartColumn, House, LogOut, Moon, ScanFace, ScanLine, Settings as SettingsIcon, Sun } from 'lucide-react'
+import { TabBar } from 'glisse'
+import 'glisse/styles.css'
 import { motion, useReducedMotion } from 'motion/react'
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { signOut, useSession } from '../data/accounts'
 import { useWallet } from '../data/wallet'
 import { useB1payLanguage } from '../i18n'
-import { usePayTheme } from './theme'
+import Aurora from '../../../shared/Aurora'
+import { AURORA, useAurora, usePayTheme } from './theme'
 import './wallet.css'
 
 const NAV = [
@@ -14,6 +18,12 @@ const NAV = [
   { to: '/b1pay/biometrics', label: 'Biometrics', icon: ScanFace },
   { to: '/b1pay/settings', label: 'Settings', icon: SettingsIcon },
 ] as const
+
+/** Glisse renders link tabs as plain anchors with an href; this hands them to the router so navigation stays client-side. */
+const RouterLink = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { href?: string }>(({ href, ...rest }, ref) => (
+  <Link ref={ref} to={href ?? '#'} {...rest} />
+))
+RouterLink.displayName = 'RouterLink'
 
 /** Signed-in B1Pay area: auth guard, sidebar (desktop), bottom navigation (mobile) and the shared wallet data. */
 export function WalletShell() {
@@ -43,43 +53,38 @@ export function WalletShell() {
 function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession>> }) {
   const { t } = useB1payLanguage()
   const [theme, setTheme] = usePayTheme()
+  const [aurora] = useAurora()
   const wallet = useWallet(session)
   const location = useLocation()
   const reduce = useReducedMotion()
+  const current = NAV.find(({ to }) => location.pathname === to || location.pathname.startsWith(`${to}/`))?.to ?? null
+  const textTabs = NAV.map(({ to, label }) => ({ value: to, href: to, label: t(label) }))
+  const iconTabs = NAV.map(({ to, label, icon: Icon }) => ({ value: to, href: to, label: t(label), icon: <Icon size={22} aria-hidden="true" /> }))
   const initials = session.account.name.split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase()
   return (
     <div className="pw" data-theme={theme}>
-      <aside className="pw-side" aria-label={t('B1Pay navigation')}>
-        <div className="pw-brand"><span>B1<b>Pay</b></span><small>{t('PERSONAL WALLET')}</small></div>
-        <nav>
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'is-active' : undefined)}><Icon size={19} aria-hidden="true" />{t(label)}</NavLink>
-          ))}
-        </nav>
-        <div className="pw-side-foot">
-          <Link to="/b1pay/demo-pos" className="pw-posmini"><ScanLine size={16} aria-hidden="true" />{t('Try the demo POS')}</Link>
-          <small>Powered by BioOne</small>
+      {aurora !== 'off' && (
+        <div className="pw-aurora" aria-hidden="true">
+          <Aurora key={aurora} colorStops={AURORA[aurora].stops} lightMode={theme === 'light'} height={0.62} amplitude={1.1} blend={0.65}
+            glow={0.8} speed={1.1} layers={2} brightness={theme === 'light' ? 1 : 1.05} mouseInteraction={false} />
         </div>
-      </aside>
-      <div className="pw-main">
-        <header className="pw-top">
-          <div className="pw-brand is-mobile"><span>B1<b>Pay</b></span></div>
-          <span className="pw-demo">{t('DEMO ACCOUNT')}</span>
-          <button type="button" className="pw-theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      )}
+      <header className="pw-top">
+        <Link to="/b1pay/dashboard" className="pw-brand" aria-label="B1Pay"><span>B1<b>Pay</b></span></Link>
+        <TabBar className="pw-tabs" aria-label={t('B1Pay navigation')} items={textTabs} value={current} link={RouterLink} />
+        <div className="pw-top-end">
+          <Link to="/b1pay/demo-pos" className="pw-chip"><ScanLine size={16} aria-hidden="true" /><span>{t('Try the demo POS')}</span></Link>
+          <button type="button" className="pw-round" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             aria-label={`${t('Appearance')}: ${t(theme === 'dark' ? 'Light' : 'Dark')}`} title={t(theme === 'dark' ? 'Light' : 'Dark')}>
             {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
-          <Link to="/b1pay/settings" className="pw-avatar" aria-label={t('Settings')}>{initials || '·'}</Link>
-        </header>
-        <motion.main key={location.pathname} className="pw-page" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
-          <Outlet context={{ session, wallet }} />
-        </motion.main>
-      </div>
-      <nav className="pw-bottom" aria-label={t('B1Pay navigation')}>
-        {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'is-active' : undefined)}><Icon size={22} aria-hidden="true" /><span>{t(label)}</span></NavLink>
-        ))}
-      </nav>
+          <Link to="/b1pay/settings" className="pw-round pw-avatar" aria-label={t('Settings')}>{initials || '·'}</Link>
+        </div>
+      </header>
+      <motion.main key={location.pathname} className="pw-page" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+        <Outlet context={{ session, wallet }} />
+      </motion.main>
+      <TabBar className="pw-bottom" aria-label={t('B1Pay navigation')} items={iconTabs} value={current} link={RouterLink} />
     </div>
   )
 }

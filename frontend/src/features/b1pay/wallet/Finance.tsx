@@ -3,7 +3,7 @@ import { useFinance } from '../data/wallet'
 import type { FinanceGroup } from '../data/types'
 import { useB1payLanguage } from '../i18n'
 import { plainMoney } from './format'
-import { Empty } from './ui'
+import { Empty, GlassCard } from './ui'
 
 const GROUPS: Record<FinanceGroup, { label: string; icon: LucideIcon }> = {
   food: { label: 'Food and groceries', icon: Utensils }, retail: { label: 'Retail', icon: ShoppingBag },
@@ -23,15 +23,15 @@ export function Finance() {
       {error && <p className="pw-error" role="alert">{t('The statistics could not be loaded. Is the B1Pay API running?')}</p>}
       <div className="pw-three">
         {([['Today', view?.spent_today], ['This week', view?.spent_week], ['This month', view?.spent_month]] as const).map(([label, value]) => (
-          <div key={label} className="pw-mini"><span>{t(label)}</span><strong>{value == null ? <i className="pw-skel pw-skel-line" /> : plainMoney(value)}</strong></div>
+          <GlassCard key={label} className="pw-mini"><span>{t(label)}</span><strong>{value == null ? <i className="pw-skel pw-skel-line" /> : plainMoney(value)}</strong></GlassCard>
         ))}
       </div>
       <div className="pw-two">
-        <div className="pw-mini"><span>{t('Total income')}</span><strong className="is-in">{view ? `+${plainMoney(view.income_total)}` : <i className="pw-skel pw-skel-line" />}</strong></div>
-        <div className="pw-mini"><span>{t('Total spending')}</span><strong>{view ? `−${plainMoney(view.expense_total)}` : <i className="pw-skel pw-skel-line" />}</strong></div>
+        <GlassCard className="pw-mini"><span>{t('Total income')}</span><strong className="is-in">{view ? `+${plainMoney(view.income_total)}` : <i className="pw-skel pw-skel-line" />}</strong></GlassCard>
+        <GlassCard className="pw-mini"><span>{t('Total spending')}</span><strong>{view ? `−${plainMoney(view.expense_total)}` : <i className="pw-skel pw-skel-line" />}</strong></GlassCard>
       </div>
 
-      <section className="pw-card" aria-labelledby="daily-title">
+      <GlassCard className="pw-card" aria-labelledby="daily-title">
         <h2 id="daily-title">{t('Spending, last 14 days')}</h2>
         {!view ? <i className="pw-skel pw-skel-chart" /> : (
           <div className="pw-bars" role="img" aria-label={t('Daily spending chart')}>
@@ -42,9 +42,9 @@ export function Finance() {
             ))}
           </div>
         )}
-      </section>
+      </GlassCard>
 
-      <section className="pw-card" aria-labelledby="cat-title">
+      <GlassCard className="pw-card" aria-labelledby="cat-title">
         <h2 id="cat-title">{t('This month by category')}</h2>
         {view && view.categories.length === 0 && <Empty>{t('No spending this month yet.')}</Empty>}
         {!view && <i className="pw-skel pw-skel-chart" />}
@@ -55,7 +55,7 @@ export function Finance() {
               const share = total ? Math.round((c.spent / total) * 100) : 0
               return (
                 <li key={c.group}>
-                  <span className="pw-txicon"><Icon size={17} aria-hidden="true" /></span>
+                  <GlassCard className="pw-txicon"><Icon size={17} aria-hidden="true" /></GlassCard>
                   <span className="pw-cat-main"><span><strong>{t(label)}</strong><em>{plainMoney(c.spent)}</em></span><i role="presentation"><b style={{ width: `${share}%` }} /></i></span>
                   <small>{share}%</small>
                 </li>
@@ -63,7 +63,7 @@ export function Finance() {
             })}
           </ul>
         )}
-      </section>
+      </GlassCard>
     </div>
   )
 }

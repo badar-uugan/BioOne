@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useB1payLanguage } from '../i18n'
 import { useWalletContext } from './context'
 import { plainMoney } from './format'
+import { GlassCard } from './ui'
 
 const QUICK = [10_000, 50_000, 100_000, 200_000]
 const MAX = 500_000
@@ -24,7 +25,7 @@ export function TopUp() {
   return (
     <div className="pw-stack pw-narrow">
       <header className="pw-head"><h1>{t('Top up wallet')}</h1><p>{t('Add demo money to your wallet. No card or bank is connected.')}</p></header>
-      <form className="pw-card pw-form" onSubmit={e => void submit(e)}>
+      <GlassCard className="pw-card"><form className="pw-form" onSubmit={e => void submit(e)}>
         <p className="pw-label">{t('Current balance')}</p>
         <strong className="pw-bigmoney">{wallet.view ? plainMoney(wallet.view.balance) : '—'}</strong>
         <label className="pw-field">{t('Amount')}
@@ -37,7 +38,7 @@ export function TopUp() {
         {state === 'bad' && <p className="pw-error" role="alert">{t('The top-up failed. Try again.')}</p>}
         <button className="pw-btn" disabled={!valid || state === 'busy'}>{state === 'busy' ? t('Adding…') : t('Top up')}</button>
         <Link className="pw-link" to="/b1pay/dashboard">{t('Back to home')}</Link>
-      </form>
+      </form></GlassCard>
     </div>
   )
 }

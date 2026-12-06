@@ -1,13 +1,20 @@
 import { ArrowDownLeft, ArrowUpRight, Check, Minus } from 'lucide-react'
+import { Glass, type GlassProps } from 'glisse'
 import { Link } from 'react-router-dom'
 import { MerchantGlyph } from '../data/MerchantGlyph'
 import type { WalletTx } from '../data/types'
 import { useB1payLanguage } from '../i18n'
 import { signedMoney, txTitle, useWhen } from './format'
 
+/** A wallet card made of Glisse's liquid glass: it frosts and bends the animated background behind it. */
+export function GlassCard({ className, ...props }: GlassProps) {
+  const named = props['aria-labelledby'] || props['aria-label']
+  return <Glass role={named ? 'region' : undefined} className={className} {...props} />
+}
+
 export function TxIcon({ tx }: { tx: WalletTx }) {
-  if (tx.type === 'topup') return <span className="pw-txicon is-in"><ArrowDownLeft size={18} aria-hidden="true" /></span>
-  return <span className="pw-txicon">{tx.merchant ? <MerchantGlyph category={tx.merchant.category} size={18} /> : <ArrowUpRight size={18} aria-hidden="true" />}</span>
+  if (tx.type === 'topup') return <GlassCard className="pw-txicon is-in"><ArrowDownLeft size={18} aria-hidden="true" /></GlassCard>
+  return <GlassCard className="pw-txicon">{tx.merchant ? <MerchantGlyph category={tx.merchant.category} size={18} /> : <ArrowUpRight size={18} aria-hidden="true" />}</GlassCard>
 }
 
 export function TxRow({ tx }: { tx: WalletTx }) {
@@ -18,7 +25,7 @@ export function TxRow({ tx }: { tx: WalletTx }) {
       <Link className="pw-tx" to={`/b1pay/transactions/${tx.id}`}>
         <TxIcon tx={tx} />
         <span className="pw-tx-main"><strong>{t(txTitle(tx))}</strong><small>{when(tx.created_at)}</small></span>
-        <span className={`pw-tx-amt${tx.amount > 0 ? ' is-in' : ''}`}>{signedMoney(tx.amount)}</span>
+        <span className={`pw-tx-amt${tx.amount > 0 ? ' is-in' : tx.amount < 0 ? ' is-out' : ''}`}>{signedMoney(tx.amount)}</span>
       </Link>
     </li>
   )

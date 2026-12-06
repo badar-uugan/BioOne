@@ -6,6 +6,11 @@ export const pay2Mongolian: Record<string, string> = {
   // shell and navigation
   'B1Pay navigation': 'B1Pay цэс', 'PERSONAL WALLET': 'ХУВИЙН ХЭТЭВЧ', 'DEMO ACCOUNT': 'ТУРШИЛТЫН ДАНС',
   Home: 'Нүүр', Transactions: 'Гүйлгээ', Finance: 'Санхүү', Biometrics: 'Биометр', Settings: 'Тохиргоо',
+  // dashboard layout and background animation
+  'Good day': 'Өдрийн мэнд', Demo: 'Туршилт', Wallet: 'Хэтэвч', 'Background animation': 'Дэвсгэр анимаци',
+  'Pick the colour of the animated background, or turn it off.': 'Дэвсгэр анимацийн өнгийг сонгох эсвэл унтраана.',
+  'Pause it while you are not using it.': 'Ашиглахгүй үедээ түр хаагаарай.',
+  Blue: 'Цэнхэр', Green: 'Ногоон', Red: 'Улаан', Orange: 'Улбар шар', Purple: 'Ягаан', Off: 'Унтраах',
   // home
   Welcome: 'Тавтай морил', 'Available balance': 'Боломжит үлдэгдэл', 'Show balance': 'Үлдэгдэл харуулах', 'Hide balance': 'Үлдэгдэл нуух',
   'Demo money. Not a real bank account.': 'Туршилтын мөнгө. Бодит банкны данс биш.',

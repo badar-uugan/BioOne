@@ -5,6 +5,7 @@ import { FaceCapture } from '../../account/FaceCapture'
 import { PalmCapture } from '../../account/PalmCapture'
 import { PasswordInput } from '../../../shared/PasswordInput'
 import { useB1payLanguage } from '../i18n'
+import { GlassCard } from './ui'
 
 /**
  * Replaces the palm or face template of the signed-in customer. Asks for the password first (same short enrollment
@@ -28,7 +29,7 @@ export function EnrollFlow({ modality, onClose, onDone }: { modality: 'palm' | '
     if (r.ok) { setStep('done'); onDone() } else { setError(r.code); setAttempt(a => a + 1); setStep('capture') }
   }
   return (
-    <section className="pw-card pw-enroll" aria-labelledby="enroll-title">
+    <GlassCard className="pw-card pw-enroll" aria-labelledby="enroll-title">
       <div className="pw-card-head"><h2 id="enroll-title">{t(modality === 'palm' ? 'Update palm' : 'Update face')}</h2>
         <button type="button" className="pw-iconbtn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button></div>
       {step === 'password' && (
@@ -49,6 +50,6 @@ export function EnrollFlow({ modality, onClose, onDone }: { modality: 'palm' | '
       )}
       {step === 'saving' && <p className="pw-muted" role="status">{t('Saving…')}</p>}
       {step === 'done' && (<><p className="pw-note is-ok" role="status">{t('Biometrics updated.')}</p><button className="pw-btn" onClick={onClose}>{t('Done')}</button></>)}
-    </section>
+    </GlassCard>
   )
 }

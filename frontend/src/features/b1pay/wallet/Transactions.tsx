@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { useTransactions, type TxFilter } from '../data/wallet'
 import { useB1payLanguage } from '../i18n'
-import { Empty, TxRow } from './ui'
+import { Empty, TxRow, GlassCard } from './ui'
 
 const TYPES: { value: TxFilter['type']; label: string }[] = [{ value: '', label: 'All' }, { value: 'income', label: 'Income' }, { value: 'expense', label: 'Expense' }]
 
@@ -23,13 +23,13 @@ export function Transactions() {
         <label className="pw-date">{t('From')}<input type="date" value={filter.from} max={filter.to || undefined} onChange={e => set({ from: e.target.value })} /></label>
         <label className="pw-date">{t('To')}<input type="date" value={filter.to} min={filter.from || undefined} onChange={e => set({ to: e.target.value })} /></label>
       </div>
-      <section className="pw-card" aria-live="polite">
+      <GlassCard className="pw-card" aria-live="polite">
         {error ? <p className="pw-error" role="alert">{t('The history could not be loaded. Is the B1Pay API running?')}</p>
           : rows === null ? <ul className="pw-list">{[0, 1, 2, 3, 4].map(i => <li key={i}><i className="pw-skel pw-skel-row" /></li>)}</ul>
             : rows.length === 0 ? <Empty>{t('No transactions match these filters.')}</Empty>
               : <ul className="pw-list">{rows.map(tx => <TxRow key={tx.id} tx={tx} />)}</ul>}
         {more && <button type="button" className="pw-btn is-ghost pw-more" onClick={() => void loadMore()}>{t('Show more')}</button>}
-      </section>
+      </GlassCard>
     </div>
   )
 }

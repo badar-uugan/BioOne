@@ -1,4 +1,4 @@
-import { forwardRef, type AnchorHTMLAttributes } from 'react'
+import { forwardRef, useEffect, type AnchorHTMLAttributes } from 'react'
 import { ArrowLeftRight, ChartColumn, House, LogOut, Moon, ScanFace, ScanLine, Settings as SettingsIcon, Sun } from 'lucide-react'
 import { TabBar } from 'glisse'
 import 'glisse/styles.css'
@@ -60,6 +60,21 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
   const current = NAV.find(({ to }) => location.pathname === to || location.pathname.startsWith(`${to}/`))?.to ?? null
   const textTabs = NAV.map(({ to, label }) => ({ value: to, href: to, label: t(label) }))
   const iconTabs = NAV.map(({ to, label, icon: Icon }) => ({ value: to, href: to, label: t(label), icon: <Icon size={22} aria-hidden="true" /> }))
+  // Paint the page and the browser's top and bottom bars with the wallet colour, so no black strip shows on phones.
+  const barColour = theme === 'light' ? '#f3f5f9' : aurora === 'off' ? '#0a0d14' : AURORA[aurora].stops[0]
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const before = { meta: meta?.content, html: document.documentElement.style.backgroundColor, body: document.body.style.backgroundColor }
+    const page = theme === 'light' ? '#f3f5f9' : '#0a0d14'
+    if (meta) meta.content = barColour
+    document.documentElement.style.backgroundColor = page
+    document.body.style.backgroundColor = page
+    return () => {
+      if (meta && before.meta !== undefined) meta.content = before.meta
+      document.documentElement.style.backgroundColor = before.html
+      document.body.style.backgroundColor = before.body
+    }
+  }, [barColour, theme])
   const initials = session.account.name.split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase()
   return (
     <div className="pw" data-theme={theme}>

@@ -263,7 +263,9 @@
 @media (max-width: 1099px) {
   .pw-top { grid-template-columns: auto 1fr; }
   .pw-tabs { display: none; }
-  .pw-bottom { position: fixed; inset-inline: 0; bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); z-index: 10; display: flex; width: fit-content; max-width: calc(100vw - 1.2rem); margin-inline: auto; }
+  /* The bottom bar is as wide as the page content (same gutters as .pw-page) and its five tabs share that width. */
+  .pw-bottom.lg-tab-bar { --pw-gutter: clamp(1rem, 3vw, 2.4rem); --pw-bar: min(100vw - 2 * var(--pw-gutter), 1080px - 2 * var(--pw-gutter)); --lg-tab-width: calc((var(--pw-bar) - 8px) / 5);
+    position: fixed; inset-inline: 0; bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); z-index: 10; display: flex; width: var(--pw-bar); margin-inline: auto; }
   .pw-page { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
   .pw-chip span { display: none; }
   .pw-chip { width: 44px; padding: 0; justify-content: center; }

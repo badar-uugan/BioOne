@@ -3116,20 +3116,29 @@ h3 {
   box-shadow: none;
 }
 
-.bio-card-nav .card-nav__label { color: var(--cn-muted); font-size: 12px; }
+.bio-card-nav .card-nav__label { color: var(--cn-muted); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 .bio-card-nav .card-nav__links { gap: 0; margin-top: 0; }
-.bio-card-nav .card-nav__link { min-height: 37px; opacity: 1; }
+.bio-card-nav .card-nav__link {
+  min-height: 38px; margin-inline: -10px; padding-inline: 10px; border-radius: 10px;
+  color: #c4d3ee; opacity: 1; font-size: 15px; font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.bio-card-nav .card-nav__link:hover { color: #fff; background: rgb(255 255 255 / 6%); }
 .bio-card-nav .card-nav__arrow { color: var(--cn-detail); }
 
 .bio-card-nav .card-nav__link[aria-current="page"] {
-  color: var(--cn-current);
-  font-size: 16px;
-  font-weight: 600;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  background: rgb(46 108 255 / 30%);
+  box-shadow: inset 0 0 0 1px rgb(120 165 255 / 55%);
 }
 
 .bio-card-nav .card-nav__link[aria-current="page"]::after {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
+  background: #8fb8ff;
+  box-shadow: 0 0 8px rgb(143 184 255 / 80%);
   opacity: 1;
 }
 

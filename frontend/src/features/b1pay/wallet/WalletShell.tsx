@@ -10,6 +10,7 @@ import { useB1payLanguage } from '../i18n'
 import Aurora from '../../../shared/Aurora'
 import { AURORA, useAurora, usePayTheme } from './theme'
 import './wallet.css'
+import { ProductName } from '../../../shared/ProductName'
 
 const NAV = [
   { to: '/b1pay/dashboard', label: 'Home', icon: House },
@@ -35,7 +36,7 @@ export function WalletShell() {
     return (
       <div className="pw" data-theme={theme}>
         <div className="pw-blocked">
-          <h1>B1<b>Pay</b></h1>
+          <h1><ProductName name="B1Pay" /></h1>
           <p>{t('B1Pay is not activated for this account.')}</p>
           <div className="pw-actions">
             {session.account.services.includes('b1attend') && <Link className="pw-btn" to="/b1attend/dashboard">{t('Go to B1Attend')}</Link>}
@@ -86,7 +87,7 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
         </div>
       )}
       <header className="pw-top">
-        <Link to="/b1pay/dashboard" className="pw-brand" aria-label="B1Pay"><span>B1<b>Pay</b></span></Link>
+        <Link to="/b1pay/dashboard" className="pw-brand" aria-label="B1Pay"><span><ProductName name="B1Pay" /></span></Link>
         <TabBar className="pw-tabs" aria-label={t('B1Pay navigation')} items={textTabs} value={current} link={RouterLink} />
         <div className="pw-top-end">
           <Link to="/b1pay/demo-pos" className="pw-chip"><ScanLine size={16} aria-hidden="true" /><span>{t('Try the demo POS')}</span></Link>

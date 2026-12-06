@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Hand, ImageOff, ScanFace } from 'lucide-react'
 import { useInView } from 'motion/react'
 import { useLanguage } from '../../../app/language'
@@ -20,7 +20,7 @@ const faceNumbers = ['−0.38', '0.91', '0.08', '−0.52', '0.27']
 
 const at = ([x, y]: [number, number]): CSSProperties => ({ left: `${x}%`, top: `${y}%` })
 
-export function VectorExplainer() {
+export function VectorExplainer({ background }: { background?: ReactNode }) {
   const { t } = useLanguage()
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -54,7 +54,8 @@ export function VectorExplainer() {
 
   return (
     <section className="vx" id="how-it-works" tabIndex={-1} aria-labelledby="vx-heading">
-      <div className="container">
+      {background && <div className="section-ascii" aria-hidden="true">{background}</div>}
+      <div className="container section-foreground">
         <Reveal>
           <div className="vx-head">
             <h2 id="vx-heading">{t('How a palm or face becomes numbers')}</h2>
@@ -62,7 +63,7 @@ export function VectorExplainer() {
           </div>
         </Reveal>
 
-        <div ref={stageRef} className={`vx-stage${layout?.vertical ? ' is-tall' : ''}${mode === 'fallback' ? ' is-static' : ''}`}>
+        <div ref={stageRef} className={`vx-stage glass-card${layout?.vertical ? ' is-tall' : ''}${mode === 'fallback' ? ' is-static' : ''}`}>
           <canvas ref={canvasRef} className="vx-canvas" aria-hidden="true" />
           {shown && anchors && (
             <div className="vx-nodes">
@@ -72,7 +73,7 @@ export function VectorExplainer() {
               <span className={`vx-pill is-gone${stage === 2 ? ' is-on' : ''}`} style={at(anchors.palmGone)}><ImageOff size={15} aria-hidden="true" />{t('Photo not saved')}</span>
               <span className={`vx-pill is-gone${stage === 2 ? ' is-on' : ''}`} style={at(anchors.faceGone)}><ImageOff size={15} aria-hidden="true" />{t('Photo not saved')}</span>
 
-              <span className="vx-hub" style={at(anchors.hub)} aria-hidden="true">AI</span>
+              <span className="vx-hub" style={at(anchors.hub)} aria-hidden="true">BioOne</span>
               <span className="vx-caption" style={at(anchors.hubTag)} role="status" key={stage}>{t(captions[stage] ?? captions[0])}</span>
 
               {([['palmVector', 'Palm numbers', palmNumbers], ['faceVector', 'Face numbers', faceNumbers]] as const).map(([key, label, values]) => (
@@ -90,7 +91,7 @@ export function VectorExplainer() {
 
         <ol className="vx-steps">
           {steps.map(([title, text], index) => (
-            <li key={title} className={index === active ? 'is-active' : undefined} aria-current={index === active && mode === 'ready' ? 'step' : undefined}>
+            <li key={title} className={`glass-card${index === active ? ' is-active' : ''}`} aria-current={index === active && mode === 'ready' ? 'step' : undefined}>
               <span className="vx-index" aria-hidden="true">{index + 1}</span>
               <h3>{t(title)}</h3>
               <p>{t(text)}</p>

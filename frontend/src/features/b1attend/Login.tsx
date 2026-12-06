@@ -7,6 +7,7 @@ import { signIn, signOut, useB1attendSession } from './data/auth'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import '../../shared/product-pages.css'
 import './b1attend.css'
+import { ProductName } from '../../shared/ProductName'
 
 const errorText: Record<string, string> = {
   bad_credentials: 'Wrong username or password.',
@@ -32,7 +33,7 @@ export function Login() {
   return (
     <article className="service-page b1attend-app" data-product="B1Attend">
       <div className="container b1attend-auth">
-        <Link className="service-back" to="/b1attend"><ArrowLeft size={16} />B1Attend</Link>
+        <Link className="service-back" to="/b1attend"><ArrowLeft size={16} /><ProductName name="B1Attend" /></Link>
         <section className="b1attend-card b1attend-login" aria-labelledby="login-title">
           <h1 id="login-title">{t('Sign in to B1Attend')}</h1>
           <p className="b1attend-muted">{t('Students: sign in with the BioOne username and password you registered with to see your classes and attendance.')}</p>

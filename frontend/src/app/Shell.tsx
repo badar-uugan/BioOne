@@ -6,6 +6,9 @@ import CardNav, { type CardNavItem } from '../components/CardNav'
 import { BrandContent, Logo } from '../shared/Logo'
 import { registrationLink } from '../features/account/registration'
 import { activeProducts, products } from './products'
+import { useSession } from '../features/b1pay/data/accounts'
+import { useB1attendSession } from '../features/b1attend/data/auth'
+import { ProductName } from '../shared/ProductName'
 
 function NavLinkAdapter({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href?: string }) {
   if (!href || /^(?:[a-z]+:)?\/\//i.test(href) || href.startsWith('mailto:') || href.startsWith('tel:')) {
@@ -15,7 +18,7 @@ function NavLinkAdapter({ href, children, ...props }: AnchorHTMLAttributes<HTMLA
 }
 
 const titles: Record<string, string> = {
-  '/': 'One identity. Endless possibilities.',
+  '/': 'Payments and attendance with your palm or face',
   '/register': 'Register',
   '/demo-pos': 'B1Pay POS',
   '/b1pay/demo-pos': 'B1Pay POS',
@@ -40,22 +43,56 @@ function Navigation() {
   const currentPath = pathname.toLowerCase().replace(/\/$/, '') || '/'
   const currentLink = currentPath === '/' && hash === '#solutions' ? '/#solutions' : currentPath
 
+  const paySession = useSession()
+  const attendSession = useB1attendSession()
+  const hasPay = Boolean(paySession?.account.services.includes('b1pay'))
+  const hasAttend = Boolean(attendSession) || Boolean(paySession?.account.services.includes('b1attend'))
+  const dashboards = [
+    ...(hasPay ? [{ name: 'B1Pay', href: '/b1pay/dashboard' }] : []),
+    ...(hasAttend ? [{ name: 'B1Attend', href: '/b1attend/dashboard' }] : []),
+  ]
+
+  const ownEntries = [...activeProducts.map(product => `${product.path}/login`), '/b1pay/demo-pos']
+
   const items: CardNavItem[] = [
     {
       label: t('Explore'),
       links: [
         { label: t('Home'), href: '/', active: currentLink === '/' },
         { label: t('Solutions'), href: '/#solutions', active: currentLink === '/#solutions' },
+        { label: t('Demo POS'), href: '/b1pay/demo-pos', active: currentLink === '/b1pay/demo-pos' },
       ],
     },
     {
       label: t('Products'),
       links: activeProducts.map((product) => ({
         label: product.name,
+        content: <ProductName name={product.name} />,
         href: product.path,
-        active: currentLink === product.path || currentLink.startsWith(product.path + '/'),
+        // Pages that have their own menu entry (sign in, demo POS) are highlighted there, not under "Products" as well.
+        active: (currentLink === product.path || currentLink.startsWith(product.path + '/'))
+          && !ownEntries.includes(currentLink),
       })),
     },
+    dashboards.length
+      ? {
+        label: t('My account'),
+        links: dashboards.map(({ name, href }) => ({
+          label: name,
+          content: <ProductName name={name} />,
+          href,
+          active: currentLink === href,
+        })),
+      }
+      : {
+        label: t('Sign in'),
+        links: activeProducts.map((product) => ({
+          label: product.name,
+          content: <ProductName name={product.name} />,
+          href: `${product.path}/login`,
+          active: currentLink === `${product.path}/login`,
+        })),
+      },
   ]
 
   const languageSwitch = (
@@ -76,10 +113,12 @@ function Navigation() {
         logoAlt={t('BioOne home')}
         logoHref="/"
         items={items}
-        cta={pathname === '/register' ? undefined : {
-          label: t('Register'),
-          href: registrationLink(pathname),
-        }}
+        cta={dashboards.length
+          ? { label: t('Dashboard'), href: dashboards[0].href }
+          : pathname === '/register' ? undefined : {
+            label: t('Register'),
+            href: registrationLink(pathname),
+          }}
         theme="dark"
         surface="glass"
         openOn="hover"
@@ -121,7 +160,7 @@ function Footer() {
             <p className="footer-label">{t("Products")}</p>
             {activeProducts.map((product) => (
               <Link key={product.path} to={product.path}>
-                {product.name}
+                <ProductName name={product.name} />
               </Link>
             ))}
           </div>

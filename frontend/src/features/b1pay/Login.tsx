@@ -9,6 +9,7 @@ import { ModeBadge } from './ModeBadge'
 import { useBackendMode } from './data/mode'
 import '../../shared/product-pages.css'
 import './b1pay.css'
+import { ProductName } from '../../shared/ProductName'
 
 export function Login() {
   const { t } = useB1payLanguage()
@@ -27,7 +28,7 @@ export function Login() {
   return (
     <article className="service-page b1pay-app" data-product="B1Pay">
       <div className="container b1pay-auth">
-        <Link className="service-back" to="/b1pay"><ArrowLeft size={16} />B1Pay</Link>
+        <Link className="service-back" to="/b1pay"><ArrowLeft size={16} /><ProductName name="B1Pay" /></Link>
         <section className="b1pay-card b1pay-login" aria-labelledby="login-title">
           <div className="b1pay-login-head">
             <h1 id="login-title">{t('Sign in to B1Pay')}</h1>

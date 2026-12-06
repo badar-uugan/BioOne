@@ -8,6 +8,7 @@ import { Teacher } from './Teacher'
 import { Avatar } from './ui'
 import '../../shared/product-pages.css'
 import './b1attend.css'
+import { ProductName } from '../../shared/ProductName'
 
 /** /b1attend/dashboard: one route, the signed-in account's role picks the view. */
 export function Dashboard() {
@@ -22,7 +23,7 @@ export function Dashboard() {
     <article className="service-page b1attend-app" data-product="B1Attend">
       <div className="container b1attend-shell">
         <header className="b1attend-head">
-          <Link className="service-back" to="/b1attend"><ArrowLeft size={16} />B1Attend</Link>
+          <Link className="service-back" to="/b1attend"><ArrowLeft size={16} /><ProductName name="B1Attend" /></Link>
           <div className="b1attend-head-row">
             <div className="b1attend-whoami">
               <Avatar name={session.name} />

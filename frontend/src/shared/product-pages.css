@@ -19,7 +19,9 @@
 }
 .service-back { min-height: 44px; color: var(--muted); font-size: .9rem; }
 .service-back:hover { color: var(--service-accent); }
-.service-name { display: flex; margin: clamp(1.5rem, 4vw, 4rem) 0 .8rem; color: var(--service-accent); font-weight: 700; }
+.service-page { --pname-blue: var(--service-accent); }
+.service-name { display: flex; margin: clamp(1.5rem, 4vw, 4rem) 0 .8rem; color: inherit; font-weight: 700; }
+.service-name > svg { color: var(--service-accent); }
 .service-intro h1 {
   max-width: 15ch;
   font-size: clamp(2.6rem, 5vw, 5.4rem);

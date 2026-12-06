@@ -16,6 +16,7 @@ import { categoryLabel } from './labels'
 import { MerchantPicker } from './MerchantPicker'
 import { PinPad } from './PinPad'
 import './pos.css'
+import { ProductName } from '../../../shared/ProductName'
 
 /**
  * B1Pay POS. Payment authorisation (decided on the server, never here):
@@ -249,7 +250,7 @@ export function PosTerminal() {
     <div className="pt-wrap">
       <section className={`service-panel pay-panel pos-terminal pt is-${phase.name}`} aria-labelledby="pos-title">
         <div className="pt-top">
-          <div className="pt-brand"><span>B1<b>Pay</b></span><small>{t('Demo POS')}</small></div>
+          <div className="pt-brand"><span><ProductName name="B1Pay" /></span><small>{t('Demo POS')}</small></div>
           {choice && (
             <div className="pt-merchant">
               <span className="pt-merchant-icon"><MerchantGlyph slug={merchant?.slug} category={merchantCategory} /></span>

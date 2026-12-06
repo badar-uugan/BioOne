@@ -75,6 +75,7 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
       document.body.style.backgroundColor = before.body
     }
   }, [barColour, theme])
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
   const initials = session.account.name.split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase()
   return (
     <div className="pw" data-theme={theme}>

@@ -1,8 +1,8 @@
-/* B1Pay personal wallet. Scoped to .pw; dark by default, [data-theme="light"] for the light mode. */
+/* B1Pay personal wallet. The page scrolls with the document (like the landing page), so phone browsers can slide their bars away and draw the page under them. Scoped to .pw; dark by default, [data-theme="light"] for the light mode. */
 .pw { --bg: #0a0d14; --panel: #121823; --panel2: #1a2233; --line: #232d42; --text: #f2f5fb; --muted: #8d9bb5; --accent: #4f8cff; --accent-ink: #fff;
   --card-a: #1f3a73; --card-b: #1b2f5e; --ok: #5fd39b; --out: #e58f86; --bad: #ff8f7a; --skel: rgb(255 255 255 / 8%);
   --fill: rgb(255 255 255 / 7%); --fill-line: rgb(255 255 255 / 14%); --glass: rgb(255 255 255 / 11%); --glass-line: rgb(255 255 255 / 18%); --tab-on-bg: #fff; --tab-on-ink: #0a0d14; --hero-ink: #fff; --hero-soft: rgb(255 255 255 / 72%);
-  position: fixed; inset: 0; background: var(--bg); color: var(--text); overflow: auto; font-family: inherit; }
+  position: relative; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); overflow-x: clip; font-family: inherit; }
 .pw[data-theme="light"] { --bg: #f3f5f9; --panel: #fff; --panel2: #eef2f8; --line: #dde3ee; --text: #0f1a2e; --muted: #5d6b85; --accent: #1b57d6;
   --card-a: #1f4fc8; --card-b: #2f6bff; --ok: #0a7a52; --out: #c2574d; --bad: #b3402b; --skel: rgb(15 26 46 / 7%); color-scheme: light;
   --fill: rgb(15 26 46 / 5%); --fill-line: rgb(15 26 46 / 12%); --glass: rgb(255 255 255 / 62%); --glass-line: rgb(15 26 46 / 10%); --tab-on-bg: #0f1a2e; --tab-on-ink: #fff; --hero-ink: #0f1a2e; --hero-soft: rgb(15 26 46 / 64%); }

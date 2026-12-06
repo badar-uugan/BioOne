@@ -9,6 +9,7 @@ import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
 import { HeroBiometrics } from './HeroBiometrics'
 import { ResearchCards } from './ResearchCards'
+import { VectorExplainer } from './sections/VectorExplainer'
 import './home.css'
 
 const asciiStyle = {
@@ -152,6 +153,7 @@ export function Home() {
         </AnimatedContent>
       </div>
     </section>
+    <VectorExplainer />
     <ResearchCards background={<GradientASCII {...asciiStyle} shape="rise" dpr={1.25} />} />
   </div>
 }

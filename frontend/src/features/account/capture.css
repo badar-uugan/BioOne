@@ -1,7 +1,7 @@
 /* Palm and face capture (CaptureFrame.tsx). Text and the unlit ring follow the surrounding colour (currentColor),
    so the same component reads on the light registration card and on the dark POS terminal. */
 .cap {
-  --cap-size: min(72vw, 300px);
+  --cap-size: min(84vw, 360px, 50vh);
   --cap-lit: #30d158;
   --cap-track: color-mix(in srgb, currentColor 16%, transparent);
   --cap-soft: color-mix(in srgb, currentColor 62%, transparent);

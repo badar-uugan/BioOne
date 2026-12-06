@@ -6,6 +6,8 @@ import { usePosMerchants } from '../data/merchants'
 import { MerchantGlyph } from '../data/MerchantGlyph'
 import { PalmCapture } from '../../account/PalmCapture'
 import { FaceCapture } from '../../account/FaceCapture'
+import { ScanVerify } from './ScanVerify'
+import { shotUrl } from './shotUrl'
 import { ApiError, type HistoryRow, type PaySession } from '../data/types'
 import { money, useFormat } from '../format'
 import { useB1payLanguage } from '../i18n'
@@ -13,7 +15,6 @@ import { feedback } from './feedback'
 import { categoryLabel } from './labels'
 import { MerchantPicker } from './MerchantPicker'
 import { PinPad } from './PinPad'
-import { RecognitionWave, type WaveMode } from './RecognitionWave'
 import './pos.css'
 
 /**
@@ -27,9 +28,9 @@ type Paid = { amount: number; customer: string; merchant: string; pin: boolean; 
 type Phase =
   | { name: 'amount' }
   | { name: 'ready' } // the customer reviews merchant and amount and starts the payment
-  | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string }
+  | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string; shot?: string }
   | { name: 'recognized'; session: PaySession } // palm matched: who it is, shown on its own before the face step
-  | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string }
+  | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string; shot?: string }
   | { name: 'pin'; session: PaySession; error?: string }
   | { name: 'paying'; session: PaySession }
   | { name: 'success'; paid: Paid }
@@ -38,7 +39,6 @@ type Phase =
 const QUICK = [5_000, 10_000, 20_000, 100_000] // 100,000 is exactly the PIN threshold, so the last chip shows the PIN flow
 const IDLE_AFTER_MS = 15_000 // the receipt returns to the amount screen on its own
 const RECOGNIZED_MS = 2_200 // how long the recognized customer's name stays before the face step
-const COVER_FALLBACK_MS = 1_600 // never wait longer than this for the wave, even if the animation is skipped
 // Reasons where the customer can simply try again (image problems or a non-match); everything else ends the payment.
 const RETRY = new Set(['poor_quality', 'flat', 'no_face', 'multiple_faces', 'face_too_small', 'too_dark', 'too_bright', 'blurry',
   'invalid_sample', 'unknown_user', 'ambiguous_match', 'face_mismatch', 'network'])
@@ -60,8 +60,6 @@ export function PosTerminal() {
   const [history, setHistory] = useState<HistoryRow[]>([])
   const [offline, setOffline] = useState(false)
   const [gallery, setGallery] = useState(0)
-  const [wave, setWave] = useState<WaveMode>('off')
-  const covered = useRef<(() => void) | null>(null)
   const idemKey = useRef<{ session: string; key: string } | null>(null) // a retry of the same confirm reuses it
   const live = useRef({ language })
   useEffect(() => { live.current = { language } })
@@ -94,8 +92,6 @@ export function PosTerminal() {
       feedback.prompt('cancelled', live.current.language)
     }
     phaseRef.current = { name: 'amount' }
-    covered.current?.()
-    setWave('off')
     setPhase({ name: 'amount' })
     setAmount('')
     idemKey.current = null
@@ -157,31 +153,23 @@ export function PosTerminal() {
   /** Step 1: palm 1:N. The server stores who was identified; nothing is charged. */
   const palmDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
     feedback.scan()
-    setPhase({ name: 'palm', session: current, busy: true, attempt })
-    setWave('search') // keeps rolling until the server answers
+    const shot = shotUrl('palm', samples[0])
+    setPhase({ name: 'palm', session: current, busy: true, attempt, shot })
     try {
       const r = await pay.palm(current.session_id, samples)
       setGallery(r.gallery_size ?? 0)
       if (r.matched) {
-        // Sweep the wave across the terminal, then swap to the recognized state underneath it.
-        await new Promise<void>(resolve => {
-          const timer = setTimeout(resolve, COVER_FALLBACK_MS)
-          covered.current = () => { clearTimeout(timer); covered.current = null; resolve() }
-          setWave('cover')
-        })
-        if (phaseRef.current.name !== 'palm') return // cancelled during the sweep
+        if (phaseRef.current.name !== 'palm') return // cancelled while the server was answering
         feedback.recognized()
         setPhase({ name: 'recognized', session: r.session })
-        setWave('off')
         return
       }
       throw new ApiError(200, r.reason)
     } catch (e) {
-      setWave('off')
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
-      setPhase({ name: 'palm', session: current, busy: false, attempt, reason })
+      setPhase({ name: 'palm', session: current, busy: false, attempt, reason, shot })
     }
   }, [fail])
 
@@ -208,11 +196,10 @@ export function PosTerminal() {
   /** Step 2: face 1:1 against the customer the palm identified. Then either a PIN or the automatic payment. */
   const faceDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
     feedback.scan()
-    setPhase({ name: 'face', session: current, busy: true, attempt })
-    setWave('search')
+    const shot = shotUrl('face', samples[0])
+    setPhase({ name: 'face', session: current, busy: true, attempt, shot })
     try {
       const r = await pay.face(current.session_id, samples[0])
-      setWave('off')
       if (r.matched) {
         feedback.matched()
         if (r.session.pin_required) {
@@ -223,11 +210,10 @@ export function PosTerminal() {
       }
       throw new ApiError(200, r.reason)
     } catch (e) {
-      setWave('off')
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
-      setPhase({ name: 'face', session: current, busy: false, attempt, reason })
+      setPhase({ name: 'face', session: current, busy: false, attempt, reason, shot })
     }
   }, [fail, confirm])
 
@@ -349,14 +335,11 @@ export function PosTerminal() {
                       ? <PalmCapture key={phase.attempt} needed={2} onDone={samples => void palmDone(phase.session, samples, phase.attempt)} onCancel={reset} onSignal={onSignal} />
                       : <FaceCapture key={phase.attempt} needed={1} onDone={samples => void faceDone(phase.session, samples, phase.attempt)} onCancel={reset} />}</div>
                   ) : (
-                    <div className={`pos-viewfinder pt-camera is-${phase.name}`} data-busy={phase.busy} data-miss={Boolean(phase.reason)}>
-                      <div className="pos-guide" aria-hidden="true">{phase.name === 'palm' ? <Hand size={56} strokeWidth={1.2} /> : <ScanFace size={56} strokeWidth={1.2} />}</div>
-                      {!reduce && <div className="pos-scanline" aria-hidden="true" />}
-                      <p className="pos-vf-status">
-                        {phase.busy
+                    <div className="pt-camera pt-verify">
+                      <ScanVerify kind={phase.name} state={phase.busy ? 'busy' : 'miss'} shot={phase.shot}
+                        label={phase.busy
                           ? phase.name === 'palm' ? t('1:N palm search across B1Pay customers…') : t('Verifying your face…')
-                          : phase.reason ? t(phase.reason) : ''}
-                      </p>
+                          : t(phase.reason ?? '')} />
                     </div>
                   )}
                   {phase.reason && (
@@ -425,7 +408,6 @@ export function PosTerminal() {
             </motion.div>
           </AnimatePresence>
         </div>
-        <RecognitionWave mode={wave} onCovered={() => covered.current?.()} />
       </section>
 
       {choice && (

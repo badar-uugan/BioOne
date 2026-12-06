@@ -147,3 +147,4 @@
 @media (min-width: 1180px) {
   .pos-page .b1pay-bank-head, .pos-page .pt-wrap:has(.pt-history) { width: min(100%, calc(520px + 26rem + clamp(1rem, 2.5vw, 1.6rem))); }
 }
+.pt-verify { display: grid; align-content: center; }

@@ -267,7 +267,7 @@
 /* Real palm recognition on the POS (BioOne backend) */
 .pos-sim-badge.is-real { background: rgb(143 227 192 / 18%); color: #8fe3c0; }
 .pos-palmcap { border-radius: 20px; background: #0a1324; padding: 1rem .8rem; color: #e8f0ff; }
-.pos-palmcap .cap { --cap-size: min(38vh, 250px); gap: .8rem; }
+.pos-palmcap .cap { gap: .8rem; }
 .pos-palmcap .cap-hint { font-size: 1rem; }
 .pos-recog { display: inline-flex; gap: .3rem; margin: .4rem 0 .6rem; padding: .25rem; border-radius: 999px; background: #fff3d6; }
 .pos-recog button { min-height: 34px; padding: .3rem .8rem; border-radius: 999px; font-size: .82rem; color: #7a5a17; }
@@ -300,13 +300,7 @@
 .b1pay-notice-actions .b1pay-btn { text-decoration: none; }
 
 
-/* Recognition wave (pos/RecognitionWave.tsx): a vivid blue gradient over the whole terminal, clipped to its corners. */
 .pos-terminal { position: relative; isolation: isolate; }
-.pos-wave { position: absolute; inset: 0; z-index: 5; overflow: hidden; border-radius: inherit; pointer-events: none; }
-.pos-wave-body { position: absolute; top: -8%; bottom: -8%; left: 0; opacity: 0; will-change: transform, opacity; filter: saturate(1.25); }
-.pos-wave-body svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pos-wave-glow { filter: blur(22px); opacity: .75; transform: translateX(-2%); }
-.pos-wave-shape { filter: blur(3px) drop-shadow(0 0 18px rgb(74 168 255 / .55)); }
 
 /* Recognized customer, shown on its own between the palm match and the face check. */
 .pos-recognized { display: grid; justify-items: center; gap: .35rem; padding: 2.4rem 1rem 1.8rem; text-align: center; }

@@ -276,7 +276,7 @@ def client_ip(request: Request) -> str:
 
 
 def account_summary(conn, user_id: str) -> dict:
-    user = conn.execute(text("select id, full_name, email, username, role from core.users where id = :u"),
+    user = conn.execute(text("select id, full_name, email, username, role, avatar from core.users where id = :u"),
                         {"u": user_id}).one()
     services = [r[0] for r in conn.execute(text(
         "select service_id from core.user_services where user_id = :u and status = 'active' order by service_id"),
@@ -289,7 +289,7 @@ def account_summary(conn, user_id: str) -> dict:
                         {"u": user_id, "m": face_infer.MODEL_NAME}).scalar_one()
     profile = conn.execute(text("select university, student_id, program from b1attend.profiles where user_id = :u"),
                            {"u": user_id}).first()
-    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username, "role": user.role,
+    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username, "role": user.role, "avatar": user.avatar,
             "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face),
             "student": {"university": profile.university, "student_id": profile.student_id, "program": profile.program}
             if profile else None}

@@ -9,5 +9,5 @@ import { MissingPage } from './MissingPage'
 
 export const routes: RouteObject[] = [adminRoute, walletRoute, {
   Component: Shell,
-  children: [{ path: '/index.html', loader: () => redirect('/') }, home, { path: '/register', lazy: async () => ({ Component: (await import('../features/account/Register')).Register }) }, ...productRoutes, legacyPosRoute, { path: '/demo-checkin', loader: () => redirect('/b1attend') }, { path: '*', Component: MissingPage }],
+  children: [{ path: '/index.html', loader: () => redirect('/') }, home, { path: '/forgot-password', lazy: async () => ({ Component: (await import('../features/account/ForgotPassword')).ForgotPassword }) }, { path: '/profile', lazy: async () => ({ Component: (await import('../features/account/Profile')).Profile }) }, { path: '/register', lazy: async () => ({ Component: (await import('../features/account/Register')).Register }) }, ...productRoutes, legacyPosRoute, { path: '/demo-checkin', loader: () => redirect('/b1attend') }, { path: '*', Component: MissingPage }],
 }]

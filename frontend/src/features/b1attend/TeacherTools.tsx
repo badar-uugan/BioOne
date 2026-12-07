@@ -8,6 +8,7 @@ import {
 import { statusLabels, useFormat } from './format'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import { Avatar } from './ui'
+import { decideRequest, usePendingRequests, type PendingRequest } from './data/requests'
 
 /** GUESS: below this attendance rate, or after this many absences in a row, a student needs attention. */
 export const AT_RISK_RATE = 70
@@ -203,3 +204,40 @@ export function AttendanceMatrix({ course, sessions }: { course: Course; session
   )
 }
 
+
+/** Teacher: students who asked to join these classes. Approving adds them to the roster at once. */
+export function RequestInbox({ courseIds }: { courseIds: string[] }) {
+  const { t } = useLanguage()
+  const { byCourse, refresh } = usePendingRequests(courseIds)
+  const [busy, setBusy] = useState('')
+  const all = courseIds.flatMap(id => (byCourse[id] ?? []).map(item => ({ id, item })))
+
+  async function decide(item: PendingRequest, approve: boolean) {
+    setBusy(item.id)
+    await decideRequest(item, approve)
+    setBusy('')
+    await refresh()
+  }
+
+  return (
+    <section className="b1attend-card" aria-labelledby="enroll-inbox">
+      <h2 id="enroll-inbox"><UserPlus size={18} aria-hidden="true" />{t('Enrollment requests')}</h2>
+      {all.length ? (
+        <ul className="b1attend-requests">
+          {all.map(({ id, item }) => (
+            <li key={item.id}>
+              <span>
+                <strong>{item.full_name}</strong>
+                <small>{item.student_id ?? '—'} · {id}{item.program ? ` · ${t(item.program)}` : ''}</small>
+              </span>
+              <span className="b1attend-request-actions">
+                <button type="button" className="b1attend-btn" disabled={busy === item.id} onClick={() => void decide(item, true)}><Check size={15} aria-hidden="true" />{t('Approve')}</button>
+                <button type="button" className="b1attend-btn is-outline" disabled={busy === item.id} onClick={() => void decide(item, false)}><X size={15} aria-hidden="true" />{t('Reject')}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="roster-note">{t('No pending requests.')}</p>}
+    </section>
+  )
+}

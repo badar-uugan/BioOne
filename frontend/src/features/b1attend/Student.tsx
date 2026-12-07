@@ -8,6 +8,7 @@ import { useFormat } from './format'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import { MethodTag, Schedule, StatusPill } from './ui'
 import { StudentExcuse } from './StudentExcuse'
+import { StudentRequests } from './StudentRequests'
 import { findUniversity } from '../account/universities'
 
 /** Student dashboard: information only. Check-in happens at the classroom terminal, not on the phone. */
@@ -85,6 +86,8 @@ export function Student({ session }: { session: B1attendSession }) {
           {session.mode === 'demo' && <p className="b1attend-muted b1attend-small">{t('Demo account: enrollment status is fictional.')}</p>}
         </section>
       </div>
+
+      {session.mode === 'api' && <StudentRequests studentId={studentId} />}
 
       {myCourses.length > 0 && <StudentExcuse studentId={studentId} courses={myCourses} />}
 

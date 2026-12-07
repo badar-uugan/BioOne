@@ -18,6 +18,7 @@ export type B1attendSession = {
   studentId?: string // roster id (e.g. 23B1NUM1047 … or a linked real account)
   userId?: string // backend user id, real accounts only
   enrolled: Modality[]
+  avatar?: string | null // profile picture (data URL) of a real account
   b1attendActive: boolean // the account joined B1Attend (backend user_services), or a demo account
 }
 
@@ -59,14 +60,14 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export const useB1attendSession = () => useSyncExternalStore(subscribe, () => session)
 
 type ApiAccount = {
-  id: string; full_name: string; email: string | null; username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean
+  id: string; full_name: string; email: string | null; avatar?: string | null; username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean
   student?: { university: string; student_id: string; program: string } | null // b1attend.profiles
 }
 
 function fromApi(me: ApiAccount): B1attendSession {
   const teacher = teacherLogins.includes((me.email ?? '').toLowerCase()) || teacherLogins.includes(me.username.toLowerCase())
   const enrolled: Modality[] = [...(me.palm_enrolled ? ['palm' as const] : []), ...(me.face_enrolled ? ['face' as const] : [])]
-  const base = { mode: 'api' as const, name: me.full_name, email: me.email ?? me.username, userId: me.id, enrolled, b1attendActive: me.services.includes('b1attend') }
+  const base = { mode: 'api' as const, name: me.full_name, email: me.email ?? me.username, userId: me.id, avatar: me.avatar, enrolled, b1attendActive: me.services.includes('b1attend') }
   if (teacher) return { ...base, role: 'teacher', teacherId: 'T-01' }
   // Student ID, university and program from registration (server), or the old browser-only copy for older accounts.
   const old = readServiceProfiles()[me.id]?.b1attend
@@ -160,3 +161,9 @@ export async function refreshB1attendSession() {
 
 // A stored backend session may have expired or been revoked: check once per page load.
 void refreshB1attendSession()
+
+/** Demo teachers have no backend account: their profile edits only change this browser tab's session. */
+export function updateDemoProfile(input: { name: string; email: string }) {
+  if (session?.mode !== 'demo') return
+  setSession({ ...session, name: input.name.trim() || session.name, email: input.email.trim() || session.email })
+}

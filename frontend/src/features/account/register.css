@@ -182,3 +182,8 @@
   .pin-boxes { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
   .pin-cell { height: 50px; font-size: 1.1rem; }
 }
+
+/* Profile photo (account/Profile.tsx) */
+.profile-photo { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.profile-photo > img, .profile-photo > span { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: var(--rg-soft); display: grid; place-items: center; font-size: 2rem; font-weight: 600; color: var(--rg-muted); }
+.profile-photo > div { display: flex; gap: .5rem; flex-wrap: wrap; }

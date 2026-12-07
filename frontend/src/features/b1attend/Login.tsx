@@ -56,6 +56,7 @@ export function Login() {
             {error && <p className="b1attend-error" role="alert">{t(errorText[error] ?? errorText.network)}</p>}
             <button className="b1attend-btn" disabled={busy}><LogIn size={16} aria-hidden="true" />{busy ? t('Signing in…') : t('Sign in')}</button>
           </form>
+          <p className="b1attend-muted"><Link className="b1attend-link" to="/forgot-password?from=b1attend">{t('Forgot your password?')}</Link></p>
           <p className="b1attend-muted">{t('No account yet?')} <Link className="b1attend-link" to={registrationLink('/b1attend')}>{t('Create an account')}</Link></p>
         </section>
       </div>

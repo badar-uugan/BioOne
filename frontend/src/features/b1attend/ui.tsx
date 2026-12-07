@@ -35,7 +35,8 @@ export function EnrolledBadges({ enrolled, real }: { enrolled: Modality[]; real?
   )
 }
 
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, src }: { name: string; src?: string | null }) {
+  if (src) return <img className="b1attend-avatar is-photo" src={src} alt="" />
   return <span className="b1attend-avatar" aria-hidden="true">{initials(name)}</span>
 }
 

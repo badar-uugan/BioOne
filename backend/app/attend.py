@@ -233,6 +233,88 @@ def identify_and_check_in(session_id: UUID, body: IdentifyBody, request: Request
             "status": record.status, "at": ms(record.at), "score": score, "gallery_size": found["gallery_size"]}
 
 
+# --- Enrollment requests: a student asks to join a class, the teacher decides ------------------------------------
+
+class RequestBody(BaseModel):
+    course_id: str = Field(max_length=20)
+
+
+def request_view(row) -> dict:
+    return {"id": str(row.id), "course_id": row.course_id, "status": row.status,
+            "created_at": ms(row.created_at), "decided_at": ms(row.decided_at)}
+
+
+@router.post("/requests", status_code=201)
+def request_enrollment(body: RequestBody, request: Request):
+    """Signed-in student asks to join a class. One request per class: a pending/approved one blocks a duplicate;
+    after a rejection the student may ask again."""
+    user_id = session_user_id(request)
+    rate_limit("attend-request:" + user_id, 20)
+    course_id = course_or_404(body.course_id)
+    with engine.begin() as conn:
+        member = conn.execute(text("select 1 from b1attend.profiles p join core.user_services s on s.user_id = p.user_id "
+                                   "and s.service_id = 'b1attend' and s.status = 'active' where p.user_id = :u"), {"u": user_id}).first()
+        if not member:
+            raise HTTPException(403, "not_a_student")
+        if conn.execute(text("select 1 from b1attend.roster where course_id = :c and user_id = :u"), {"c": course_id, "u": user_id}).first():
+            raise HTTPException(409, "already_enrolled")
+        row = conn.execute(text(
+            "insert into b1attend.enroll_requests (course_id, user_id) values (:c, :u) "
+            "on conflict (course_id, user_id) do update set status = 'pending', created_at = now(), decided_at = null "
+            "where b1attend.enroll_requests.status = 'rejected' returning id, course_id, status, created_at, decided_at"),
+            {"c": course_id, "u": user_id}).first()
+        if row is None:
+            raise HTTPException(409, "request_exists")
+        return request_view(row)
+
+
+@router.get("/requests/mine")
+def my_requests(request: Request):
+    user_id = session_user_id(request)
+    with engine.connect() as conn:
+        rows = conn.execute(text("select id, course_id, status, created_at, decided_at from b1attend.enroll_requests "
+                                 "where user_id = :u order by created_at desc"), {"u": user_id})
+        return {"requests": [request_view(r) for r in rows]}
+
+
+@router.get("/courses/{course_id}/requests")
+def course_requests(course_id: str, request: Request):
+    """Teacher view: pending requests for the class, with the student's details."""
+    rate_limit("attend-read:" + client_ip(request), 240)
+    course_or_404(course_id)
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "select q.id, q.course_id, q.status, q.created_at, q.decided_at, u.full_name, p.student_id, p.program, p.university "
+            "from b1attend.enroll_requests q join core.users u on u.id = q.user_id "
+            "left join b1attend.profiles p on p.user_id = q.user_id where q.course_id = :c and q.status = 'pending' "
+            "order by q.created_at"), {"c": course_id})
+        return {"requests": [{**request_view(r), "full_name": r.full_name, "student_id": r.student_id,
+                              "program": r.program, "university": r.university} for r in rows]}
+
+
+class DecideBody(BaseModel):
+    approve: bool
+
+
+@router.post("/requests/{request_id}/decide")
+def decide_request(request_id: UUID, body: DecideBody, request: Request):
+    """Approve adds the student to the class roster in the same transaction; reject only closes the request."""
+    rate_limit("attend-write:" + client_ip(request), 120)
+    with engine.begin() as conn:
+        row = conn.execute(text("select id, course_id, user_id, status from b1attend.enroll_requests where id = :i for update"),
+                           {"i": str(request_id)}).first()
+        if row is None:
+            raise HTTPException(404, "request_not_found")
+        if row.status != "pending":
+            raise HTTPException(409, "already_decided")
+        conn.execute(text("update b1attend.enroll_requests set status = :s, decided_at = now() where id = :i"),
+                     {"s": "approved" if body.approve else "rejected", "i": str(request_id)})
+        if body.approve:
+            conn.execute(text("insert into b1attend.roster (course_id, user_id) values (:c, :u) on conflict do nothing"),
+                         {"c": row.course_id, "u": str(row.user_id)})
+        return course_state(conn, row.course_id)
+
+
 @router.get("/me")
 def my_attendance(request: Request):
     """Signed-in student: the classes they were added to and their own record in each session (no classmates)."""

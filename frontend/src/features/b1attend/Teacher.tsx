@@ -9,7 +9,7 @@ import {
   summarize, useBackendError, useCourseSync, useExcuses, useLinked, useRosterEdits, useSessions,
 } from './data/store'
 import { Scanner } from './checkin/Terminal'
-import { AddStudent, AtRisk, AttendanceMatrix, ExcuseInbox } from './TeacherTools'
+import { AddStudent, AtRisk, AttendanceMatrix, ExcuseInbox, RequestInbox } from './TeacherTools'
 import { statusLabels, useFormat } from './format'
 import { Avatar, EnrolledBadges, MethodTag, Schedule, StatusPill } from './ui'
 
@@ -191,6 +191,8 @@ export function Teacher({ teacherId }: { teacherId: string }) {
           </div>
           <p className="panel-foot">{t('Students registered on BioOne. Palm and face badges show who has enrolled a biometric template.')}</p>
         </section>
+
+        <RequestInbox courseIds={myCourses.map(item => item.id)} />
 
         <div className="b1attend-two">
           <AtRisk course={course} sessions={sessions} />

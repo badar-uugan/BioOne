@@ -617,3 +617,11 @@ p.b1attend-ok { color: var(--b1attend-present); font-size: .88rem; }
 .b1attend-demo-teachers button:hover { border-color: #8fe3c0; }
 .b1attend-demo-teachers small { grid-column: 1; color: #b7d8d1; }
 .b1attend-demo-teachers svg { grid-column: 2; grid-row: 1 / span 2; }
+
+/* Profile photo, enrollment requests (2026-12-07) */
+.b1attend-avatar.is-photo { object-fit: cover; }
+.b1attend-req-end { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; }
+.b1attend-req-list .b1attend-pill svg { margin-right: .25rem; vertical-align: -2px; }
+.b1attend-pill.is-req-pending { color: var(--b1attend-late); background: var(--b1attend-late-bg); }
+.b1attend-pill.is-req-approved { color: var(--b1attend-present); background: var(--b1attend-present-bg); }
+.b1attend-pill.is-req-rejected { color: var(--b1attend-absent); background: var(--b1attend-absent-bg); }

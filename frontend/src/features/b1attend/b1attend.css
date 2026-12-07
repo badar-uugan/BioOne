@@ -625,3 +625,95 @@ p.b1attend-ok { color: var(--b1attend-present); font-size: .88rem; }
 .b1attend-pill.is-req-pending { color: var(--b1attend-late); background: var(--b1attend-late-bg); }
 .b1attend-pill.is-req-approved { color: var(--b1attend-present); background: var(--b1attend-present-bg); }
 .b1attend-pill.is-req-rejected { color: var(--b1attend-absent); background: var(--b1attend-absent-bg); }
+
+/* Per-class attendance page, session kind, university (2026-12-07) */
+.b1attend-course-title { font-size: clamp(1.3rem, 3vw, 1.8rem); margin: .4rem 0 .2rem; }
+.b1attend-class-link { display: grid; gap: .15rem; color: inherit; text-decoration: none; }
+.b1attend-class-link:hover strong { color: var(--service-accent); }
+.b1attend-class-more { display: inline-flex; align-items: center; gap: .2rem; margin-top: .3rem; color: var(--service-accent); font-size: .82rem; font-weight: 600; }
+.b1attend-kind select { min-height: 40px; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: white; }
+
+/* 16-week attendance table (student course page) */
+.b1attend-auth-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.b1attend-legend-row { display: flex; gap: .5rem 1.2rem; flex-wrap: wrap; list-style: none; margin: 0 0 1rem; padding: 0; font-size: .85rem; }
+.b1attend-legend-row li { display: inline-flex; align-items: center; gap: .35rem; }
+.b1attend-legend-row .is-present, .b1attend-weeks-table td.is-present { color: var(--b1attend-present); }
+.b1attend-legend-row .is-late, .b1attend-weeks-table td.is-late { color: #d89a1c; }
+.b1attend-legend-row .is-absent, .b1attend-weeks-table td.is-absent { color: var(--b1attend-absent); }
+.b1attend-legend-row .is-excused, .b1attend-weeks-table td.is-excused { color: var(--b1attend-excused); }
+.b1attend-weeks { margin-bottom: 1.2rem; }
+.b1attend-weeks-teacher { font-size: .85rem; font-weight: 400; margin-left: .4rem; }
+.b1attend-weeks-scroll { overflow-x: auto; }
+.b1attend-weeks-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.b1attend-weeks-table th, .b1attend-weeks-table td { border: 1px solid var(--line); padding: .55rem .2rem; font-weight: 500; font-size: .85rem; }
+.b1attend-weeks-table thead tr:first-child th { font-weight: 600; font-size: .9rem; padding-block: .7rem; }
+.b1attend-weeks-table td { height: 44px; }
+.b1attend-weeks-table td svg { display: inline-block; vertical-align: middle; }
+.b1attend-week-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px dashed var(--muted); }
+.b1attend-theme-toggle { min-height: 36px; }
+
+/* ---- Dark mode: B1Attend pages only (data-theme set by ThemeToggle, kept in localStorage) ---- */
+.b1attend-app[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e8eef5;
+  --muted: #9aa8ba;
+  --line: #2a3747;
+  --service-accent: #3fcfb4;
+  --service-tint: #12302f;
+  --b1attend-ink: #8fe3c0;
+  --b1attend-present: #5fd8a4;
+  --b1attend-present-bg: #123a2e;
+  --b1attend-late: #f0c36a;
+  --b1attend-late-bg: #3d3014;
+  --b1attend-absent: #f08a78;
+  --b1attend-absent-bg: #43211c;
+  --b1attend-excused: #9cb8f0;
+  --b1attend-excused-bg: #1d2b47;
+  --b1attend-ring: 0 0 0 3px #3fcfb455;
+  background: linear-gradient(125deg, #0d141c 32%, #10231f 130%);
+  color: var(--text);
+}
+.b1attend-app[data-theme="dark"] :is(h1, h2, h3, strong) { color: var(--text); }
+.b1attend-app[data-theme="dark"] :is(.b1attend-card, .service-panel, .b1attend-modal, .b1attend-roles, .b1attend-course, .b1attend-identity, .b1attend-matrix tbody th) { background: #16202b; }
+.b1attend-app[data-theme="dark"] :is(.b1attend-btn.is-outline, .b1attend-row-end select, .b1attend-identity select, .b1attend-add select, .b1attend-excuse select, .b1attend-kind select, .b1attend-field input, .b1attend-field select, .b1attend-search) { background: #0f1822; color: var(--text); border-color: var(--line); }
+.b1attend-app[data-theme="dark"] .b1attend-btn:not(.is-outline) { color: #06201c; }
+.b1attend-app[data-theme="dark"] :is(.b1attend-stats div, .b1attend-pill, .b1attend-rate, .b1attend-enrolled > span.is-none, .b1attend-request-state, .b1attend-matrix thead th, .b1attend-demo-accounts, .b1attend-add, .b1attend-join) { background: #1c2836; color: var(--muted); }
+.b1attend-app[data-theme="dark"] .b1attend-pill.is-present { background: var(--b1attend-present-bg); color: var(--b1attend-present); }
+.b1attend-app[data-theme="dark"] .b1attend-pill.is-late { background: var(--b1attend-late-bg); color: var(--b1attend-late); }
+.b1attend-app[data-theme="dark"] .b1attend-pill.is-absent { background: var(--b1attend-absent-bg); color: var(--b1attend-absent); }
+.b1attend-app[data-theme="dark"] .b1attend-pill.is-excused { background: var(--b1attend-excused-bg); color: var(--b1attend-excused); }
+.b1attend-app[data-theme="dark"] .b1attend-requests li.is-pending { background: #2b2414; }
+.b1attend-app[data-theme="dark"] .b1attend-notice { background: var(--b1attend-late-bg); color: var(--b1attend-late); }
+.b1attend-app[data-theme="dark"] .b1attend-modal-icon { background: var(--b1attend-absent-bg); }
+.b1attend-app[data-theme="dark"] .b1attend-weeks-table th, .b1attend-app[data-theme="dark"] .b1attend-weeks-table td { border-color: var(--line); }
+.b1attend-app[data-theme="dark"] .b1attend-weeks-table thead th { background: #1c2836; }
+.b1attend-app[data-theme="dark"] .b1attend-legend-row .is-late, .b1attend-app[data-theme="dark"] .b1attend-weeks-table td.is-late { color: #f0c36a; }
+.b1attend-app[data-theme="dark"] .attendance-panel .panel-bar { background: #0f2b29; }
+.b1attend-app[data-theme="dark"] :is(.b1attend-ghost, .b1attend-link, .service-back) { color: var(--muted); }
+.b1attend-app[data-theme="dark"] :is(.b1attend-ghost:hover, .b1attend-link, .service-back:hover) { color: var(--service-accent); }
+.b1attend-app[data-theme="dark"] input::placeholder { color: #6f7f92; }
+
+/* Teacher: type + week picker (same 16 weeks as the student's table) */
+.b1attend-datepick { display: grid; gap: .7rem; margin: 1rem 0; }
+.b1attend-weekpick-scroll { overflow-x: auto; }
+.b1attend-weekpick { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.b1attend-weekpick th, .b1attend-weekpick td { border: 1px solid var(--line); padding: .3rem .15rem; font-size: .8rem; }
+.b1attend-weekpick th { font-weight: 600; color: var(--muted); padding-block: .45rem; }
+.b1attend-weekpick button { position: relative; width: 100%; min-height: 38px; border-radius: 8px; font-weight: 500; color: var(--text); cursor: pointer; }
+.b1attend-weekpick button:disabled { color: var(--muted); opacity: .45; cursor: not-allowed; }
+.b1attend-weekpick button[aria-pressed="true"] { background: var(--service-accent); color: white; }
+.b1attend-weekpick button.has-session::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--service-accent); transform: translateX(-50%); }
+.b1attend-weekpick button[aria-pressed="true"].has-session::after { background: white; }
+.b1attend-app[data-theme="dark"] .b1attend-weekpick button[aria-pressed="true"] { color: #06201c; }
+.b1attend-datepick-top { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.b1attend-datefield { display: inline-flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--muted); }
+.b1attend-datefield input { min-height: 40px; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--text); font: inherit; }
+.b1attend-app[data-theme="dark"] .b1attend-datefield input { background: #0f1822; }
+.b1attend-weekpick button:disabled { opacity: 1; }
+
+.b1attend-candidates { display: grid; gap: .5rem; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.b1attend-candidates input { min-height: 40px; padding: .3rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--text); font: inherit; }
+.b1attend-app[data-theme="dark"] .b1attend-candidates input { background: #0f1822; }
+.b1attend-candidates ul { list-style: none; margin: 0; padding: 0; display: grid; max-height: 260px; overflow-y: auto; }
+.b1attend-candidates li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.b1attend-candidates li small { display: block; color: var(--muted); font-size: .78rem; }

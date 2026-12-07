@@ -6,6 +6,7 @@ import {
   type DisplayStatus,
   type Modality,
   type Session,
+  type SessionKind,
   type Status,
   type Student,
 } from './mock'
@@ -85,7 +86,7 @@ export const useBackendError = () => useSyncExternalStore(subscribe, () => state
 
 type ApiStudent = { user_id: string; full_name: string; university: string; student_id: string; program: string; enrolled: Modality[] }
 type ApiRecord = { status: Status; method: 'palm' | 'face' | 'manual'; score: number | null; edited: boolean; at: number }
-type ApiSession = { id: string; opened_at: number; closed_at: number | null; records: Record<string, ApiRecord> }
+type ApiSession = { id: string; opened_at: number; closed_at: number | null; kind?: SessionKind; records: Record<string, ApiRecord> }
 type ApiCourse = { course_id: string; roster: (ApiStudent & { added_at: number })[]; sessions: ApiSession[] }
 
 const entryOf = (s: ApiStudent & { added_at: number }): RosterEntry =>
@@ -99,7 +100,7 @@ function sessionsOf(courseId: string, list: ApiSession[], studentIdOf: (userId: 
       const id = studentIdOf(userId)
       if (id) records[id] = { status: r.status, method: r.method, at: r.at, edited: r.edited || undefined }
     })
-    return { id: item.id, courseId, openedAt: item.opened_at, closedAt: item.closed_at ?? undefined, records }
+    return { id: item.id, courseId, openedAt: item.opened_at, closedAt: item.closed_at ?? undefined, kind: item.kind ?? 'lecture', records }
   })
 }
 
@@ -225,11 +226,18 @@ export async function removeFromRoster(courseId: string, studentId: string) {
 const courseOfSession = (sessionId: string) => state.sessions.find(item => item.id === sessionId)?.courseId
 
 /** Opens check-in (or returns the one already open). */
-export async function openSession(courseId: string): Promise<Session | null> {
-  const result = await call<ApiCourse>(`/courses/${courseId}/sessions`, { method: 'POST' })
+export async function openSession(courseId: string, kind: SessionKind = 'lecture'): Promise<Session | null> {
+  const result = await call<ApiCourse>(`/courses/${courseId}/sessions`, { method: 'POST', body: JSON.stringify({ kind }) })
   if (!result.ok) return null
   storeCourse(result.data)
   return openSessionFor(state.sessions, courseId) ?? null
+}
+
+/** Records a class that already took place (one closed session in that week) for the teacher to fill in. */
+export async function addSessionOn(courseId: string, kind: SessionKind, date: string): Promise<boolean> {
+  const result = await call<ApiCourse>(`/courses/${courseId}/sessions`, { method: 'POST', body: JSON.stringify({ kind, date }) })
+  if (result.ok) storeCourse(result.data)
+  return result.ok
 }
 
 export async function closeSession(sessionId: string) {

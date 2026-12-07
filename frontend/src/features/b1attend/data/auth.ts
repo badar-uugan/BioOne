@@ -15,6 +15,7 @@ export type B1attendSession = {
   name: string
   email: string
   teacherId?: string // demo teacher id (T-01 …) whose classes are shown
+  university?: string // student's university (num / muls / must): decides which classes they see
   studentId?: string // roster id (e.g. 23B1NUM1047 … or a linked real account)
   userId?: string // backend user id, real accounts only
   enrolled: Modality[]
@@ -29,6 +30,10 @@ export const demoAccounts: DemoAccount[] = [
   { email: 'oyunchimeg.teacher@example.com', role: 'teacher', name: 'Д. Оюунчимэг', teacherId: 'T-01', enrolled: [] },
   { email: 'ganbat.teacher@example.com', role: 'teacher', name: 'Б. Ганбат', teacherId: 'T-02', enrolled: [] },
   { email: 'sarangerel.teacher@example.com', role: 'teacher', name: 'С. Сарангэрэл', teacherId: 'T-03', enrolled: [] },
+  { email: 'enkhtuya.teacher@example.com', role: 'teacher', name: 'Н. Энхтуяа', teacherId: 'T-04', enrolled: [] },
+  { email: 'baatar.teacher@example.com', role: 'teacher', name: 'Ц. Баатар', teacherId: 'T-05', enrolled: [] },
+  { email: 'sarnai.teacher@example.com', role: 'teacher', name: 'Д. Сарнай', teacherId: 'T-06', enrolled: [] },
+  { email: 'munkhbat.teacher@example.com', role: 'teacher', name: 'Б. Мөнхбат', teacherId: 'T-07', enrolled: [] },
 ]
 
 const teacherLogins = String(import.meta.env.VITE_B1ATTEND_TEACHERS ?? '')
@@ -72,7 +77,7 @@ function fromApi(me: ApiAccount): B1attendSession {
   // Student ID, university and program from registration (server), or the old browser-only copy for older accounts.
   const old = readServiceProfiles()[me.id]?.b1attend
   const profile = me.student ? { studentId: me.student.student_id, program: me.student.program, university: me.student.university } : old
-  return { ...base, role: 'student', studentId: profile?.studentId }
+  return { ...base, role: 'student', studentId: profile?.studentId, university: profile?.university }
 }
 
 type Result = { ok: true } | { ok: false; reason: string }

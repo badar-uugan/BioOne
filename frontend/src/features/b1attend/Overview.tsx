@@ -5,6 +5,7 @@ import { registrationLink } from '../account/registration'
 import { startTeacherDemo, useB1attendSession } from './data/auth'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import { coursesOfTeacher, teachers } from './data/mock'
+import { universities } from '../account/universities'
 import './b1attend.css'
 
 const benefits = [
@@ -43,20 +44,27 @@ export function Overview() {
           <ChevronDown size={16} aria-hidden="true" />
         </button>
         {demoOpen && (
-          <ul className="b1attend-demo-teachers">
-            {teachers.map(teacher => {
-              const classes = coursesOfTeacher(teacher.id)
-              return (
-                <li key={teacher.id}>
-                  <button type="button" onClick={() => { startTeacherDemo(teacher.id); navigate('/b1attend/dashboard') }}>
-                    <strong>{teacher.name}</strong>
-                    <small>{classes.map(item => t(item.title)).join(' · ')}</small>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          <div className="b1attend-demo-groups">
+            {universities.map(uni => (
+              <div key={uni.id}>
+                <p className="b1attend-label">{uni.short}</p>
+                <ul className="b1attend-demo-teachers">
+                  {teachers.filter(item => item.university === uni.id).map(teacher => {
+                    const classes = coursesOfTeacher(teacher.id)
+                    return (
+                      <li key={teacher.id}>
+                        <button type="button" onClick={() => { startTeacherDemo(teacher.id); navigate('/b1attend/dashboard') }}>
+                          <strong>{teacher.name}</strong>
+                          <small>{classes.map(item => t(item.title)).join(' · ')}</small>
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
       </div>
       <p className="panel-foot">{t('Demo accounts, fictional classes. Recognition searches only people registered for B1Attend.')}</p>

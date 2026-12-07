@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BarChart3, ClipboardList, Download, History, Lock, LockOpen, Camera, Search, UserMinus, UserPlus } from 'lucide-react'
+import { BarChart3, CalendarDays, ClipboardList, Download, Lock, LockOpen, Camera, Search, UserMinus, UserPlus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useB1attendLanguage as useLanguage } from './i18n'
-import { coursesOfTeacher, findTeacher, isToday, type Course, type DisplayStatus, type Session, type Status } from './data/mock'
+import { coursesOfTeacher, findTeacher, isToday, SESSION_KINDS, type Course, type DisplayStatus, type Session, type SessionKind, type Status } from './data/mock'
 import {
-  closeSession, findStudent, joinedAt, openSession, openSessionFor, removeFromRoster, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
+  addSessionOn, closeSession, findStudent, joinedAt, openSession, openSessionFor, removeFromRoster, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
   summarize, useBackendError, useCourseSync, useExcuses, useLinked, useRosterEdits, useSessions,
 } from './data/store'
 import { Scanner } from './checkin/Terminal'
+import { buildTerm, dateKey, monthGroups, sessionInWeek, weekKeyOf, type Term } from './data/term'
+import { findUniversity } from '../account/universities'
 import { AddStudent, AtRisk, AttendanceMatrix, ExcuseInbox, RequestInbox } from './TeacherTools'
-import { statusLabels, useFormat } from './format'
+import { kindLabels, statusLabels, useFormat } from './format'
 import { Avatar, EnrolledBadges, MethodTag, Schedule, StatusPill } from './ui'
 
 const filters: (DisplayStatus | 'all')[] = ['all', 'waiting', 'present', 'late', 'absent', 'excused']
@@ -26,6 +28,7 @@ export function Teacher({ teacherId }: { teacherId: string }) {
   const [filter, setFilter] = useState<DisplayStatus | 'all'>('all')
   const [editing, setEditing] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
+  const [now] = useState(() => Date.now())
   useExcuses() // re-render when excuse decisions change statuses
   useRosterEdits()
   const offline = useBackendError()
@@ -34,13 +37,25 @@ export function Teacher({ teacherId }: { teacherId: string }) {
   useCourseSync(myCourses.map(item => item.id)) // rosters and attendance live on the server
   const teacher = findTeacher(teacherId)
   const course = myCourses.find(item => item.id === params.get('course')) ?? myCourses.find(item => isToday(item)) ?? myCourses[0]
-  const history = course ? sessionsFor(sessions, course.id) : []
+  const mine = course ? sessionsFor(sessions, course.id) : []
   if (!course) return <p className="roster-note">{t('No classes are assigned to this account yet.')}</p>
 
+  // What the teacher is looking at: one type (lecture / lab / seminar) in one of the 16 term weeks.
+  // The student's table reads the very same rows with the same week rule (data/term.ts).
   const open = openSessionFor(sessions, course.id)
-  const session = history.find(item => item.id === params.get('session')) ?? open ?? history[0]
-  const viewingPast = Boolean(session && session !== open && params.get('session'))
-  const roster = rosterOf(course, linked, session)
+  const kindParam = params.get('kind') as SessionKind | null
+  const viewKind: SessionKind = kindParam && SESSION_KINDS.includes(kindParam) ? kindParam : open?.kind ?? mine[0]?.kind ?? 'lecture'
+  const dateParam = params.get('date')
+  const picked = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? new Date(Number(dateParam.slice(0, 4)), Number(dateParam.slice(5, 7)) - 1, Number(dateParam.slice(8, 10))).getTime() : null
+  const latestOfKind = mine.find(item => item.kind === viewKind)
+  // Any calendar day can be chosen: nothing here depends on the timetable, the term or today's date.
+  const viewMs = picked !== null && !Number.isNaN(picked) ? picked : open && open.kind === viewKind ? open.openedAt : latestOfKind?.openedAt ?? now
+  const viewDate = dateKey(new Date(viewMs))
+  const viewWeek = weekKeyOf(viewMs)
+  const term = buildTerm([...mine.map(item => item.openedAt), viewMs]) // the student's table builds its weeks the same way
+  const session = sessionInWeek(mine, viewKind, viewWeek)
+  const viewingPast = Boolean(session && session !== open)
+  const roster = rosterOf(course, linked) // everyone on the class: a student with no record that day shows as absent, as in their own table
   const { counts, attended, total } = summarize(session, roster)
 
   const visible = roster
@@ -80,7 +95,7 @@ export function Teacher({ teacherId }: { teacherId: string }) {
             )
           })}
         </ul>
-        {teacher && <p className="b1attend-muted b1attend-side-note">{t(teacher.department)}</p>}
+        {teacher && <p className="b1attend-muted b1attend-side-note">{findUniversity(teacher.university)?.short} · {t(teacher.department)}</p>}
       </aside>
 
       <div className="b1attend-main">
@@ -101,11 +116,16 @@ export function Teacher({ teacherId }: { teacherId: string }) {
               </button>
               {open && session === open
                 ? <button type="button" className="b1attend-btn is-outline" onClick={() => closeSession(open.id)}><Lock size={16} aria-hidden="true" />{t('Close check-in')}</button>
-                : <button type="button" className="b1attend-btn" onClick={async () => { const opened = await openSession(course.id); if (opened) { go({ session: opened.id }); setCameraOpen(true) } }}><LockOpen size={16} aria-hidden="true" />{t(open ? 'Back to open session' : 'Open check-in')}</button>}
+                : <>
+                  <button type="button" className="b1attend-btn" onClick={async () => { const opened = await openSession(course.id, viewKind); if (opened) { go({ kind: opened.kind, date: dateKey(new Date(opened.openedAt)) }); setCameraOpen(true) } }}><LockOpen size={16} aria-hidden="true" />{t('Open check-in')}</button>
+                </>}
               </div>
             </div>
             {offline && <p className="b1attend-error" role="alert">{t('Cannot reach the BioOne backend.')}</p>}
             {(editing || total === 0) && <AddStudent key={course.id} course={course} onDone={() => setEditing(false)} onAdded={() => setEditing(true)} />}
+
+            <DatePicker term={term} viewKind={viewKind} viewWeek={viewWeek} viewDate={viewDate} mine={mine}
+              onPick={next => go({ kind: next.kind, date: next.date })} />
 
             <div className="session-status" aria-live="polite">
               <span>{statusText}</span>
@@ -187,7 +207,14 @@ export function Teacher({ teacherId }: { teacherId: string }) {
               </AnimatePresence>
               {!visible.length && <li className="roster-note">{t('No students match this filter.')}</li>}
             </ul>
-            {!session && <p className="b1attend-hint">{t('Open check-in to start recording attendance for this class.')}</p>}
+            {!session && (
+              <div className="b1attend-hint">
+                <p>{t('No {type} was recorded on this date.').replace('{type}', t(kindLabels[viewKind]).toLowerCase())}</p>
+                <button type="button" className="b1attend-btn is-outline" onClick={() => void addSessionOn(course.id, viewKind, viewDate)}>
+                  <CalendarDays size={16} aria-hidden="true" />{t('Record this date')} · {viewDate}
+                </button>
+              </div>
+            )}
           </div>
           <p className="panel-foot">{t('Students registered on BioOne. Palm and face badges show who has enrolled a biometric template.')}</p>
         </section>
@@ -199,33 +226,52 @@ export function Teacher({ teacherId }: { teacherId: string }) {
           <ExcuseInbox courseIds={myCourses.map(item => item.id)} />
         </div>
 
-        <section className="b1attend-card" aria-labelledby="history-title">
-          <h2 id="history-title"><History size={18} aria-hidden="true" />{t('Session history')}</h2>
-          {history.length ? (
-            <ul className="b1attend-history">
-              {history.map(item => {
-                const result = summarize(item, rosterOf(course, linked, item))
-                const rate = result.total ? Math.round((result.attended / result.total) * 100) : 0
-                const active = item.id === session?.id
+        <Report course={course} session={session} sessions={sessions} />
+      </div>
+    </div>
+  )
+}
+
+/** Pick what to look at: a type (lecture / lab / seminar) and ANY date, by typing it or tapping a week. A dot marks weeks with a recorded session. */
+function DatePicker({ term, viewKind, viewWeek, viewDate, mine, onPick }: { term: Term; viewKind: SessionKind; viewWeek: string; viewDate: string; mine: Session[]; onPick: (next: { kind: SessionKind; date: string }) => void }) {
+  const { t, language } = useLanguage()
+  const months = monthGroups(term, language)
+  return (
+    <div className="b1attend-datepick">
+      <div className="b1attend-datepick-top">
+        <div className="b1attend-chips" role="radiogroup" aria-label={t('Session type')}>
+          {SESSION_KINDS.map(item => (
+            <button key={item} type="button" role="radio" aria-checked={viewKind === item} aria-pressed={viewKind === item} onClick={() => onPick({ kind: item, date: viewDate })}>
+              {t(kindLabels[item])}
+            </button>
+          ))}
+        </div>
+        <label className="b1attend-datefield">{t('Any date')}
+          <input type="date" value={viewDate} onChange={event => { if (event.target.value) onPick({ kind: viewKind, date: event.target.value }) }} />
+        </label>
+      </div>
+      <div className="b1attend-weekpick-scroll">
+        <table className="b1attend-weekpick">
+          <thead>
+            <tr>{months.map(month => <th key={month.key} colSpan={month.span} scope="colgroup">{month.label}</th>)}</tr>
+          </thead>
+          <tbody>
+            <tr>
+              {term.weeks.map((week, index) => {
+                const key = term.keys[index]
+                const has = Boolean(sessionInWeek(mine, viewKind, key))
                 return (
-                  <li key={item.id} className={active ? 'is-active' : undefined}>
-                    <span>
-                      <strong>{format.date(item.openedAt)}</strong>
-                      <small>{format.time(item.openedAt)}{item.closedAt ? ` – ${format.time(item.closedAt)}` : ` · ${t('Check-in open')}`}</small>
-                    </span>
-                    <span className="b1attend-rate" aria-label={`${rate}%`}><span style={{ width: `${rate}%` }} /></span>
-                    <span className="b1attend-rate-text">{result.attended}/{result.total}</span>
-                    <button type="button" className="b1attend-link" aria-current={active || undefined} onClick={() => go({ session: item.id })}>
-                      {t(active ? 'Viewing' : 'View')}
+                  <td key={key}>
+                    <button type="button" aria-pressed={viewWeek === key} className={has ? 'has-session' : undefined}
+                      aria-label={`${week.getMonth() + 1}/${week.getDate()}`} onClick={() => onPick({ kind: viewKind, date: key })}>
+                      {week.getDate()}
                     </button>
-                  </li>
+                  </td>
                 )
               })}
-            </ul>
-          ) : <p className="roster-note">{t('No sessions yet.')}</p>}
-        </section>
-
-        <Report course={course} session={session} sessions={sessions} />
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   )

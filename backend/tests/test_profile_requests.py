@@ -101,3 +101,28 @@ def test_enrollment_request_flow():
     finally:
         with engine.begin() as conn:
             conn.execute(text("delete from core.users where id = :u"), {"u": uid})
+
+
+@needs_data
+def test_universities_do_not_mix():
+    """A МУИС class refuses ШУТИС students and their requests; a session records its kind."""
+    security._hits.clear()
+    teacher = TestClient(app)
+    c = TestClient(app)
+    data = body(services=["b1attend"])
+    data["b1attend"]["university"] = "must"
+    data["b1attend"]["student_id"] = "B123456"
+    uid = c.post("/api/auth/register", json=data).json()["user_id"]
+    try:
+        assert c.post("/api/biometric/palm/enroll", json={"samples": [roi("session1", 72, k) for k in range(4)]}).status_code == 200
+        assert c.post("/api/auth/login", json={"login": data["username"], "password": data["password"]}).status_code == 200
+        assert c.post("/api/b1attend/requests", json={"course_id": "CS-101"}).status_code == 403  # МУИС class
+        assert teacher.post("/api/b1attend/courses/CS-101/roster", json={"university": "must", "student_id": "B123456"}).status_code == 422
+        assert c.post("/api/b1attend/requests", json={"course_id": "ICSI253"}).status_code == 201  # own university
+        opened = teacher.post("/api/b1attend/courses/ICSI253/sessions", json={"kind": "lab"}).json()
+        assert opened["university"] == "must" and opened["sessions"][0]["kind"] == "lab"
+        assert teacher.post("/api/b1attend/courses/ICSI262/sessions", json={"kind": "exam"}).status_code == 422
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("delete from b1attend.class_sessions where course_id in ('ICSI253','ICSI262')"))
+            conn.execute(text("delete from core.users where id = :u"), {"u": uid})

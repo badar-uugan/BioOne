@@ -1,9 +1,9 @@
-import { CalendarDays, CheckCircle2, CircleAlert, Fingerprint, GraduationCap, Hand, History, ScanFace, ScanLine } from 'lucide-react'
+import { CheckCircle2, ChevronRight, CircleAlert, Fingerprint, GraduationCap, Hand, ScanFace, ScanLine } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { registrationLink } from '../account/registration'
 import type { B1attendSession } from './data/auth'
 import { findTeacher, isToday } from './data/mock'
-import { coursesOfStudent, findStudent, joinedAt, openSessionFor, sessionsFor, statusOf, studentRate, useBackendError, useExcuses, useMyAttendance, useSessions } from './data/store'
+import { coursesOfStudent, findStudent, openSessionFor, useBackendError, useExcuses, useMyAttendance, useSessions } from './data/store'
 import { useFormat } from './format'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import { MethodTag, Schedule, StatusPill } from './ui'
@@ -23,11 +23,6 @@ export function Student({ session }: { session: B1attendSession }) {
   const student = findStudent(studentId)
   const myCourses = coursesOfStudent(studentId)
 
-  const history = myCourses
-    .flatMap(course => sessionsFor(sessions, course.id).filter(item => (item.closedAt ?? Infinity) >= joinedAt(course.id, studentId)).map(item => ({ course, item })))
-    .sort((a, b) => b.item.openedAt - a.item.openedAt)
-    .slice(0, 10)
-
   const enrolled = session.enrolled
   const canCheckIn = session.b1attendActive && enrolled.length > 0
   const bothEnrolled = enrolled.includes('palm') && enrolled.includes('face')
@@ -38,7 +33,7 @@ export function Student({ session }: { session: B1attendSession }) {
         <section className="service-panel attendance-panel" aria-labelledby="today-title">
           <div className="panel-bar">
             <span><GraduationCap size={18} aria-hidden="true" /> {t('My classes')}</span>
-            <span>{findUniversity(student?.university ?? 'num')?.short} · {studentId}</span>
+            <span>{findUniversity(session.university ?? student?.university ?? 'num')?.short} · {studentId}</span>
           </div>
           <div className="panel-body">
             <h2 id="today-title" className="sr-only">{t('My classes')}</h2>
@@ -50,11 +45,12 @@ export function Student({ session }: { session: B1attendSession }) {
                 const record = open?.records[studentId]
                 return (
                   <li key={course.id} className={open ? 'is-active' : undefined}>
-                    <div>
+                    <Link className="b1attend-class-link" to={`/b1attend/course/${course.id}`}>
                       <p className="course-code">{course.code}{isToday(course) && <em className="b1attend-today">{t('Today')}</em>}</p>
                       <strong>{t(course.title)}</strong>
                       <small><Schedule course={course} /> · {findTeacher(course.teacherId)?.name}</small>
-                    </div>
+                      <span className="b1attend-class-more">{t('View attendance')} <ChevronRight size={14} aria-hidden="true" /></span>
+                    </Link>
                     {!open ? <span className="roster-note">{t('Check-in not open')}</span>
                       : record ? <span className="b1attend-done"><StatusPill status={record.status} /><small>{format.time(record.at)} · <MethodTag method={record.method} /></small></span>
                       : <span className="b1attend-live"><ScanLine size={14} aria-hidden="true" /> {t('Open now: scan at the classroom terminal')}</span>}
@@ -87,40 +83,10 @@ export function Student({ session }: { session: B1attendSession }) {
         </section>
       </div>
 
-      {session.mode === 'api' && <StudentRequests studentId={studentId} />}
+      {session.mode === 'api' && <StudentRequests studentId={studentId} university={session.university ?? student?.university} />}
 
       {myCourses.length > 0 && <StudentExcuse studentId={studentId} courses={myCourses} />}
 
-      <section className="b1attend-card" aria-labelledby="mine-title">
-        <h2 id="mine-title"><CalendarDays size={18} aria-hidden="true" />{t('My attendance')}</h2>
-        <ul className="b1attend-rates">
-          {myCourses.map(course => {
-            const rate = studentRate(sessions, course.id, studentId, joinedAt(course.id, studentId))
-            return (
-              <li key={course.id} className={rate && rate.rate < 70 ? 'is-low' : undefined}>
-                <span><span className="course-code">{course.code}</span><strong>{t(course.title)}</strong></span>
-                <span className="b1attend-rate" aria-hidden="true"><span style={{ width: `${rate?.rate ?? 0}%` }} /></span>
-                <span className="b1attend-rate-text">{rate ? `${rate.rate}% · ${rate.attended}/${rate.total}` : '—'}</span>
-              </li>
-            )
-          })}
-        </ul>
-        <h3 className="b1attend-subhead"><History size={16} aria-hidden="true" />{t('Recent sessions')}</h3>
-        {history.length ? (
-          <ul className="b1attend-history is-student">
-            {history.map(({ course, item }) => {
-              const record = item.records[studentId]
-              return (
-                <li key={item.id}>
-                  <span><strong>{format.date(item.openedAt)}</strong><small>{course.code} · {t(course.title)} · {findTeacher(course.teacherId)?.name}</small></span>
-                  <span className="b1attend-history-meta">{record && <><MethodTag method={record.method} />{format.time(record.at)}{record.edited && <em> · {t('edited')}</em>}</>}</span>
-                  <StatusPill status={statusOf(item, studentId)} />
-                </li>
-              )
-            })}
-          </ul>
-        ) : <p className="roster-note">{t('No sessions yet.')}</p>}
-      </section>
     </div>
   )
 }

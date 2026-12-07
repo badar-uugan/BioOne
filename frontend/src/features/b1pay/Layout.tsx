@@ -1,6 +1,8 @@
 import { ProductLanding } from '../../shared/ProductLanding'
+import { useB1payLanguage } from './i18n'
 import { product } from './product'
 
 export function Layout() {
-  return <ProductLanding product={product} />
+  const { t } = useB1payLanguage()
+  return <ProductLanding product={product} translate={t} />
 }

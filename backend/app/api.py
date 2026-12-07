@@ -15,43 +15,78 @@ from bioone_ai.palm import infer
 
 from .config import settings
 from .db import engine
+from .runtime_settings import palm_thresholds
 from .security import (COOKIE, COOKIE_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, check_password,
                        current_user_id, hash_password, issue_enroll_token, issue_session_token,
                        rate_limit, read_session_token)
 
 router = APIRouter(prefix="/api")
 ROI_BYTES = 96 * 96
-Service = Literal["b1pay", "b1id"]
+Service = Literal["b1pay", "b1attend"]
+
+
+class AttendProfile(BaseModel):
+    university: Literal["num", "muls", "must"]
+    student_id: str
+    program: str = Field(min_length=2, max_length=80)
+
+    @field_validator("student_id")
+    @classmethod
+    def student_id_shape(cls, v: str) -> str:
+        # Each university's exact format is checked in the browser (account/universities.ts); this is the outer bound.
+        v = re.sub(r"[\s-]", "", v).upper()
+        if not re.fullmatch(r"[A-Z0-9]{4,16}", v):
+            raise ValueError("invalid student id")
+        return v
+
+
+def easy_pin(pin: str) -> bool:
+    """1111, 1234, 4321 and the like."""
+    return len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210"
 
 
 class RegisterBody(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
-    email: str = Field(max_length=254)
-    phone: str = Field(min_length=6, max_length=20)
+    # Not asked at registration for now. Kept optional so they can come back without a schema change.
+    email: str | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=20)
     username: str
     password: str = Field(min_length=8, max_length=128)
     services: list[Service] = Field(min_length=1)
     palm_consent: bool
     face_consent: bool = False
-    b1id_role: Literal["teacher", "student"] | None = None
-    b1id_student_id: str | None = Field(default=None, max_length=30)
-    b1id_university: str | None = Field(default=None, max_length=30)
-    b1id_program: str | None = Field(default=None, max_length=60)
+    pin: str | None = None  # B1Pay: 4 digits, asked at the POS for large payments
+    b1attend: AttendProfile | None = None
 
     @field_validator("email")
     @classmethod
-    def email_shape(cls, v: str) -> str:
-        v = v.strip().lower()
+    def email_shape(cls, v: str | None) -> str | None:
+        v = (v or "").strip().lower()
+        if not v:
+            return None
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
             raise ValueError("invalid email")
         return v
 
     @field_validator("phone")
     @classmethod
-    def phone_shape(cls, v: str) -> str:
-        v = re.sub(r"[\s-]", "", v)
+    def phone_shape(cls, v: str | None) -> str | None:
+        v = re.sub(r"[\s-]", "", v or "")
+        if not v:
+            return None
         if not re.fullmatch(r"\+?\d{6,15}", v):
             raise ValueError("invalid phone")
+        return v
+
+    @field_validator("pin")
+    @classmethod
+    def pin_shape(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        if not re.fullmatch(r"\d{4}", v):
+            raise ValueError("pin must be 4 digits")
+        if easy_pin(v):
+            raise ValueError("pin too easy")
         return v
 
     @field_validator("username")
@@ -93,20 +128,17 @@ def register(body: RegisterBody, request: Request, response: Response):
     if not body.palm_consent:
         raise HTTPException(422, "palm_consent_required")
     services = sorted(set(body.services))
-    # B1ID needs a role; Pay-only accounts get none and so never appear in B1ID.
-    role = body.b1id_role if "b1id" in services else None
-    if "b1id" in services and role is None:
-        raise HTTPException(422, "b1id_role_required")
-    student = role == "student"
+    if "b1pay" in services and not body.pin:
+        raise HTTPException(422, "pin_required")
+    if "b1attend" in services and not body.b1attend:
+        raise HTTPException(422, "student_profile_required")
     try:
         with engine.begin() as conn:
             user_id = str(conn.execute(text(
-                "insert into core.users (full_name, phone, email, username, password_hash, b1id_role, "
-                "b1id_student_id, b1id_university, b1id_program) values (:n, :p, :e, :u, :h, :r, :si, :un, :pr) returning id"),
+                "insert into core.users (full_name, phone, email, username, password_hash) "
+                "values (:n, :p, :e, :u, :h) returning id"),
                 {"n": body.full_name.strip(), "p": body.phone, "e": body.email, "u": body.username,
-                 "h": hash_password(body.password), "r": role,
-                 "si": body.b1id_student_id if student else None, "un": body.b1id_university if student else None,
-                 "pr": body.b1id_program if student else None}).scalar_one())
+                 "h": hash_password(body.password)}).scalar_one())
             for service in services:
                 conn.execute(text(
                     "insert into core.biometric_consents (user_id, service_id, modality, consent_version, status) "
@@ -120,9 +152,16 @@ def register(body: RegisterBody, request: Request, response: Response):
                         {"u": user_id, "s": service, "v": settings.consent_version})
             if "b1pay" in services:
                 ensure_wallet(conn, user_id)
+                conn.execute(text("update b1pay.payment_security set pin_hash = :h, updated_at = now() where user_id = :u"),
+                             {"h": hash_password(body.pin), "u": user_id})
+            if "b1attend" in services:
+                profile = body.b1attend
+                conn.execute(text("insert into b1attend.profiles (user_id, university, student_id, program) "
+                                  "values (:u, :un, :s, :p)"),
+                             {"u": user_id, "un": profile.university, "s": profile.student_id, "p": profile.program.strip()})
             event(conn, user_id, "register", "success", {"services": services})
     except IntegrityError:
-        # One generic answer for email, phone or username clashes.
+        # One generic answer for username, email, phone or student ID clashes.
         raise HTTPException(409, "account_unavailable")
     response.set_cookie(COOKIE, issue_enroll_token(user_id), max_age=COOKIE_MAX_AGE, httponly=True,
                         samesite="lax", secure=settings.cookie_secure)
@@ -132,19 +171,14 @@ def register(body: RegisterBody, request: Request, response: Response):
 def ensure_wallet(conn, user_id: str) -> None:
     """Demo wallet with the configured fictional starting balance, created once when B1Pay is activated."""
     created = conn.execute(text(
-        "insert into b1pay.wallets (user_id, balance) values (:u, :b) on conflict do nothing returning user_id"),
+        "insert into b1pay.wallets (user_id, balance) values (:u, :b) on conflict do nothing returning id"),
         {"u": user_id, "b": settings.demo_starting_balance}).first()
+    conn.execute(text("insert into b1pay.payment_security (user_id) values (:u) on conflict do nothing"), {"u": user_id})
     if created and settings.demo_starting_balance:
-        conn.execute(text("insert into b1pay.transactions (user_id, kind, amount, balance_after, idempotency_key) "
-                          "values (:u, 'topup', :a, :a, 'welcome')"), {"u": user_id, "a": settings.demo_starting_balance})
-
-
-def palm_verify_threshold() -> float:
-    return settings.palm_verify_threshold if settings.palm_verify_threshold is not None else infer.VERIFY_THRESHOLD
-
-
-def palm_identify_threshold() -> float:
-    return settings.palm_identify_threshold if settings.palm_identify_threshold is not None else infer.IDENTIFY_THRESHOLD
+        conn.execute(text("insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, "
+                          "idempotency_key, authentication_method, completed_at) "
+                          "values (:u, :w, 'topup', :a, :a, 'welcome', 'system', now())"),
+                     {"u": user_id, "w": str(created.id), "a": settings.demo_starting_balance})
 
 
 def usable_rois(samples: list[str]) -> tuple[list[np.ndarray], str | None]:
@@ -156,11 +190,10 @@ def usable_rois(samples: list[str]) -> tuple[list[np.ndarray], str | None]:
     return good, reason
 
 
-@router.post("/biometric/palm/enroll")
-def enroll_palm(body: EnrollBody, request: Request):
-    user_id = current_user_id(request)
-    rate_limit("enroll:" + user_id, 10)
-    good, _ = usable_rois(body.samples)
+def store_palm_template(user_id: str, samples: list[str], actor: str | None = None) -> dict:
+    """Quality gate, consistency check and storage of a new palm template (replaces the active one).
+    `actor` is set when an admin enrolls on someone's behalf; it goes into the audit event."""
+    good, _ = usable_rois(samples)
     if len(good) < 3:
         raise HTTPException(422, "poor_quality")
     vectors = infer.embed(np.stack(good))
@@ -177,18 +210,26 @@ def enroll_palm(body: EnrollBody, request: Request):
         conn.execute(text("update core.biometric_templates set state = 'revoked' "
                           "where user_id = :u and modality = 'palm' and state = 'active'"), {"u": user_id})
         conn.execute(text(
-            "insert into core.biometric_templates (user_id, modality, model_name, model_version, embedding, quality) "
-            "values (:u, 'palm', :n, :v, cast(:e as real[]), :q)"),
+            "insert into core.biometric_templates (user_id, modality, model_name, model_version, embedding, quality, samples) "
+            "values (:u, 'palm', :n, :v, cast(:e as real[]), :q, cast(:s as jsonb))"),
             {"u": user_id, "n": infer.MODEL_NAME, "v": infer.MODEL_VERSION, "e": enrolled.astype(float).tolist(),
-             "q": float((vectors @ enrolled).min())})
+             "q": float((vectors @ enrolled).min()), "s": json.dumps(infer.pack_vectors(vectors))})
         for service in services:
             conn.execute(text("insert into core.user_services (user_id, service_id) values (:u, :s) "
                               "on conflict do nothing"), {"u": user_id, "s": service})
         if "b1pay" in services:
             ensure_wallet(conn, user_id)
-        event(conn, user_id, "palm_enroll", "success", {"samples": len(good), "model_version": infer.MODEL_VERSION})
+        event(conn, user_id, "palm_enroll", "success",
+              {"samples": len(good), "model_version": infer.MODEL_VERSION, **({"by_admin": actor} if actor else {})})
     return {"enrolled": True, "services": sorted(services), "samples_used": len(good),
             "model_version": infer.MODEL_VERSION}
+
+
+@router.post("/biometric/palm/enroll")
+def enroll_palm(body: EnrollBody, request: Request):
+    user_id = current_user_id(request)
+    rate_limit("enroll:" + user_id, 10)
+    return store_palm_template(user_id, body.samples)
 
 
 @router.post("/biometric/palm/verify")
@@ -202,16 +243,19 @@ def verify_palm(body: VerifyBody, request: Request):
         raise HTTPException(422, f"poor_quality")
     with engine.connect() as conn:
         row = conn.execute(text(
-            "select embedding from core.biometric_templates "
+            "select embedding, samples from core.biometric_templates "
             "where user_id = :u and modality = 'palm' and state = 'active' and model_name = :m"),
             {"u": user_id, "m": infer.MODEL_NAME}).first()
     if row is None:
         raise HTTPException(409, "not_enrolled")
-    similarity = infer.score(infer.embed(roi[None])[0], np.asarray(row.embedding, dtype=np.float32))
-    matched = similarity >= palm_verify_threshold()
+    similarity, used_samples = infer.best_score(infer.embed(roi[None])[0], np.asarray(row.embedding, dtype=np.float32),
+                                                infer.unpack_vectors(row.samples))
+    threshold = palm_thresholds(used_samples)[0]
+    matched = similarity >= threshold
     with engine.begin() as conn:
-        event(conn, user_id, "palm_verify", "success" if matched else "failure", {"score": similarity})
-    return {"matched": bool(matched), "score": round(similarity, 4), "threshold": palm_verify_threshold(),
+        event(conn, user_id, "palm_verify", "success" if matched else "failure",
+              {"score": similarity, "threshold": threshold, "best_of_samples": used_samples})
+    return {"matched": bool(matched), "score": round(similarity, 4), "threshold": threshold,
             "decision_model": infer.MODEL_NAME, "model_version": infer.MODEL_VERSION, "demo": True,
             "note": "Thresholds were calibrated on Tongji ROI images, not webcam captures."}
 
@@ -232,7 +276,7 @@ def client_ip(request: Request) -> str:
 
 
 def account_summary(conn, user_id: str) -> dict:
-    user = conn.execute(text("select id, full_name, email, username, b1id_role, b1id_student_id from core.users where id = :u"),
+    user = conn.execute(text("select id, full_name, email, username, role, avatar from core.users where id = :u"),
                         {"u": user_id}).one()
     services = [r[0] for r in conn.execute(text(
         "select service_id from core.user_services where user_id = :u and status = 'active' order by service_id"),
@@ -243,9 +287,12 @@ def account_summary(conn, user_id: str) -> dict:
     face = conn.execute(text("select exists (select 1 from core.biometric_templates "
                              "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m)"),
                         {"u": user_id, "m": face_infer.MODEL_NAME}).scalar_one()
-    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username,
-            "b1id_role": user.b1id_role, "b1id_student_id": user.b1id_student_id,
-            "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face)}
+    profile = conn.execute(text("select university, student_id, program from b1attend.profiles where user_id = :u"),
+                           {"u": user_id}).first()
+    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username, "role": user.role, "avatar": user.avatar,
+            "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face),
+            "student": {"university": profile.university, "student_id": profile.student_id, "program": profile.program}
+            if profile else None}
 
 
 def session_user_id(request: Request) -> str:
@@ -315,6 +362,29 @@ def enroll_session(body: ReauthBody, request: Request, response: Response):
     return {"ok": True}
 
 
+class PasswordBody(BaseModel):
+    current: str = Field(min_length=1, max_length=128)
+    new: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/auth/password")
+def change_password(body: PasswordBody, request: Request):
+    """Signed-in user changes the password. Needs the current one; every other session is signed out."""
+    data = read_session_token(request)
+    user_id = session_user_id(request)
+    rate_limit("password:" + user_id, 5)
+    with engine.begin() as conn:
+        old = conn.execute(text("select password_hash from core.users where id = :u"), {"u": user_id}).scalar_one()
+        if not check_password(old, body.current):
+            event(conn, user_id, "password_change", "failure")
+            raise HTTPException(401, "bad_credentials")
+        conn.execute(text("update core.users set password_hash = :h where id = :u"), {"h": hash_password(body.new), "u": user_id})
+        conn.execute(text("update core.sessions set revoked_at = now() where user_id = :u and id <> :s and revoked_at is null"),
+                     {"u": user_id, "s": data["sid"]})
+        event(conn, user_id, "password_change", "success")
+    return {"ok": True}
+
+
 @router.post("/auth/logout")
 def logout(request: Request, response: Response):
     try:
@@ -341,12 +411,12 @@ def delete_account(request: Request, response: Response):
     return {"ok": True}
 
 
-# --- 1:N palm identification for the B1Pay POS and the B1ID classroom terminal -------------------
+# --- 1:N palm identification for the B1Pay POS and the B1Attend classroom terminal -------------------
 
 class IdentifyBody(BaseModel):
     samples: list[str] = Field(min_length=1, max_length=3)
     service: Service = "b1pay"
-    # Optional gallery restriction, e.g. the B1ID classroom terminal sends the class roster's user ids
+    # Optional gallery restriction, e.g. the B1Attend classroom terminal sends the class roster's user ids
     # so a student is only searched among classmates (smaller gallery, fewer look-alike matches).
     candidates: list[UUID] | None = Field(default=None, max_length=500)
 
@@ -361,7 +431,7 @@ def mask_name(full_name: str) -> str:
 def eligible_gallery(conn, modality: str, model_name: str, service: str, candidates=None) -> list:
     """Active templates of users who joined `service`, are not suspended and consented to `modality` for it."""
     return conn.execute(text(
-        "select t.user_id, u.full_name, t.embedding from core.biometric_templates t "
+        "select t.user_id, u.full_name, t.embedding, t.samples from core.biometric_templates t "
         "join core.users u on u.id = t.user_id and u.status <> 'suspended' "
         "join core.user_services s on s.user_id = t.user_id and s.service_id = :svc and s.status = 'active' "
         "where t.modality = :mod and t.state = 'active' and t.model_name = :m "
@@ -390,13 +460,18 @@ def palm_search(samples: list[str], service: str, candidates=None) -> dict:
     probe = infer.template(infer.embed(np.stack(good)))
     with engine.connect() as conn:
         rows = eligible_gallery(conn, "palm", infer.MODEL_NAME, service, candidates)
-    scored = rank(probe, rows)
+    # One score per user: the best of the mean template and that user's enrollment samples (older templates: mean only).
+    scored = []
+    for row in rows:
+        value, used = infer.best_score(probe, np.asarray(row.embedding, dtype=np.float32), infer.unpack_vectors(row.samples))
+        scored.append((value, row, palm_thresholds(used)[1]))
+    scored.sort(key=lambda item: item[0] - item[2], reverse=True)  # closest to (or furthest over) its own threshold first
     best = scored[0] if scored else None
-    runner_up = scored[1][0] if len(scored) > 1 else 0.0
-    threshold = palm_identify_threshold()
+    runner_up = max((v for v, _, _ in scored[1:]), default=0.0)
+    threshold = best[2] if best else palm_thresholds(False)[1]
     matched = bool(best and best[0] >= threshold and best[0] - runner_up >= infer.IDENTIFY_MARGIN)
-    return {"matched": matched, "best": best, "gallery_size": len(scored), "runner_up": runner_up,
-            "threshold": threshold, "margin": infer.IDENTIFY_MARGIN}
+    return {"matched": matched, "best": (best[0], best[1]) if best else None, "gallery_size": len(scored),
+            "runner_up": runner_up, "threshold": threshold, "margin": infer.IDENTIFY_MARGIN}
 
 
 @router.post("/biometric/palm/identify")

@@ -5,8 +5,9 @@
 import { useSyncExternalStore } from 'react'
 import { sha256 } from '../../../shared/backend'
 
-export type Service = 'b1pay' | 'b1id'
-export type Account = { id: string; name: string; email: string; services: Service[] }
+export type Service = 'b1pay' | 'b1attend'
+// `admin` is only a hint for showing a link to /admin; the console re-checks the role on every request.
+export type Account = { id: string; name: string; email: string; services: Service[]; admin?: boolean }
 export type Session = { mode: 'api' | 'demo'; account: Account; token?: string }
 type StoredAccount = Account & { passwordHash: string; createdAt: number }
 
@@ -59,7 +60,7 @@ export const demoAccountsNow = () => accounts
 
 const strip = ({ id, name, email, services }: StoredAccount): Account => ({ id, name, email, services })
 
-type Result = { ok: true } | { ok: false; reason: string }
+type Result = { ok: true; account: Account } | { ok: false; reason: string }
 
 export async function signIn(loginRaw: string, password: string): Promise<Result> {
   const login = loginRaw.trim().toLowerCase()
@@ -68,8 +69,9 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
   if (demo) {
     // Same message for unknown account and wrong password (no account enumeration).
     if (demo.passwordHash !== await sha256(password)) return { ok: false, reason: 'bad_credentials' }
-    setSession({ mode: 'demo', account: strip(demo) })
-    return { ok: true }
+    const account = strip(demo)
+    setSession({ mode: 'demo', account })
+    return { ok: true, account }
   }
   let response: Response
   try {
@@ -83,14 +85,16 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
   if (response.status === 401 || response.status === 422) return { ok: false, reason: 'bad_credentials' }
   if (response.status === 429) return { ok: false, reason: 'too_many_requests' }
   if (!response.ok) return { ok: false, reason: 'network' }
-  setSession({ mode: 'api', account: fromApi(await response.json()) })
-  return { ok: true }
+  const account = fromApi(await response.json())
+  setSession({ mode: 'api', account })
+  return { ok: true, account }
 }
 
-type ApiAccount = { id: string; full_name: string; email: string; services: string[] }
+type ApiAccount = { id: string; full_name: string; email: string; services: string[]; role?: string }
 const fromApi = (me: ApiAccount): Account => ({
   id: me.id, name: me.full_name, email: me.email,
-  services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1id'),
+  services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1attend'),
+  admin: me.role === 'admin',
 })
 
 export async function signOut() {

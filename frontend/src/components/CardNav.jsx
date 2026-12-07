@@ -508,7 +508,7 @@ const CardNav = ({
                 </div>
                 <ul className={LINKS}>
                   {(item.links ?? []).map((link, linkIndex) => (
-                    <li key={`${link.label}-${linkIndex}`}>
+                    <li key={`${link.href ?? link.label}-${linkIndex}`}>
                       {anchor(
                         link,
                         {
@@ -526,7 +526,7 @@ const CardNav = ({
                             <HugeiconsIcon className={ARROW_OUT} icon={ArrowUpRight01Icon} size={14} strokeWidth={2} />
                             <HugeiconsIcon className={ARROW_IN} icon={ArrowUpRight01Icon} size={14} strokeWidth={2} />
                           </span>
-                          {link.label}
+                          {link.content ?? link.label}
                         </>
                       )}
                     </li>

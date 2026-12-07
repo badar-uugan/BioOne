@@ -266,15 +266,9 @@
 
 /* Real palm recognition on the POS (BioOne backend) */
 .pos-sim-badge.is-real { background: rgb(143 227 192 / 18%); color: #8fe3c0; }
-.pos-palmcap { border-radius: 16px; overflow: hidden; background: #0a1324; padding: .6rem; }
-.pos-palmcap .capture { display: grid; gap: .6rem; color: #e8f0ff; }
-.pos-palmcap .capture-stage { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; max-height: min(44vh, 380px); background: #000; }
-.pos-palmcap .capture-stage video, .pos-palmcap .capture-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.pos-palmcap .capture-side { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.pos-palmcap .capture-side canvas { width: 48px; height: 48px; border-radius: 8px; image-rendering: pixelated; }
-.pos-palmcap .capture-side progress { flex: 1; min-width: 80px; }
-.pos-palmcap .capture-hint { flex: 1 1 100%; font-size: .85rem; }
-.pos-palmcap .capture-error { padding: 1rem; color: #ffc5bc; }
+.pos-palmcap { border-radius: 20px; background: #0a1324; padding: 1rem .8rem; color: #e8f0ff; }
+.pos-palmcap .cap { gap: .8rem; }
+.pos-palmcap .cap-hint { font-size: 1rem; }
 .pos-recog { display: inline-flex; gap: .3rem; margin: .4rem 0 .6rem; padding: .25rem; border-radius: 999px; background: #fff3d6; }
 .pos-recog button { min-height: 34px; padding: .3rem .8rem; border-radius: 999px; font-size: .82rem; color: #7a5a17; }
 .pos-recog button[aria-checked="true"] { background: white; color: #3b2a07; box-shadow: 0 1px 3px #0002; font-weight: 600; }
@@ -290,3 +284,38 @@
 .pos-hand-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 4px 10px; border-radius: 999px; font-size: .85rem; background: #8fe3c022; color: inherit; border: 1px solid #8fe3c066; }
 .pos-auto-note { display: flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .pos-detect-icons span { animation: none !important; transition: none; } }
+
+/* Wallet PIN: dashboard card and POS step-up */
+.b1pay-pin-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; margin-top: .8rem; }
+.b1pay-pin-form input { min-height: 44px; padding: .5rem .8rem; border: 1px solid var(--line, #d8dee8); border-radius: 10px; font: inherit; }
+@media (max-width: 640px) { .b1pay-pin-form { grid-template-columns: 1fr; } }
+.pos-pin { display: grid; gap: .6rem; justify-items: center; margin-top: .6rem; }
+.pos-pin label { color: #d2e2ff; font-weight: 600; }
+.pos-pin input { width: 9.5rem; min-height: 52px; text-align: center; font-size: 1.6rem; letter-spacing: .6em; padding-left: .6em;
+  border-radius: 12px; border: 1px solid #47618c; background: #0b1528; color: #f3f7ff; }
+.pos-pin input[aria-invalid="true"] { border-color: #ff8f7a; }
+.pos-pin-error { color: #ffb4a6; font-size: .9rem; margin: 0; }
+
+.b1pay-notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .8rem; }
+.b1pay-notice-actions .b1pay-btn { text-decoration: none; }
+
+
+.pos-terminal { position: relative; isolation: isolate; }
+
+/* Recognized customer, shown on its own between the palm match and the face check. */
+.pos-recognized { display: grid; justify-items: center; gap: .35rem; padding: 2.4rem 1rem 1.8rem; text-align: center; }
+.pos-recognized-mark {
+  display: grid; place-items: center; width: 88px; height: 88px; margin-bottom: .9rem; border-radius: 50%;
+  background: linear-gradient(145deg, #5ab4ff, #1f5bff); color: #fff;
+  box-shadow: 0 0 0 12px rgb(74 168 255 / .13), 0 20px 50px -14px rgb(31 107 255 / .75);
+}
+.pos-recognized-hello { margin: 0; color: rgb(207 224 255 / .72); font-size: 1rem; font-weight: 500; }
+.pos-recognized-name { margin: 0; font-size: clamp(1.8rem, 4.2vw, 2.5rem); font-weight: 650; letter-spacing: -.025em; line-height: 1.1; overflow-wrap: anywhere; }
+.pos-recognized-next { margin: .9rem 0 0; color: #8fd3ff; font-size: .88rem; font-weight: 550; }
+@media (prefers-reduced-motion: no-preference) {
+  .pos-recognized-mark { animation: pos-recognized-pop .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .pos-recognized-name { animation: pos-recognized-rise .5s .12s cubic-bezier(.16, 1, .3, 1) both; }
+}
+@keyframes pos-recognized-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pos-recognized-rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+

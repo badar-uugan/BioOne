@@ -7,9 +7,12 @@ import { useLanguage } from '../../app/language'
 import { activeProducts, futureProducts } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
+import { LazyOnView } from '../../shared/LazyOnView'
 import { HeroBiometrics } from './HeroBiometrics'
 import { ResearchCards } from './ResearchCards'
+import { VectorExplainer } from './sections/VectorExplainer'
 import './home.css'
+import { ProductName } from '../../shared/ProductName'
 
 const asciiStyle = {
   colors: ['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8'],
@@ -28,15 +31,15 @@ const asciiStyle = {
 } satisfies ComponentProps<typeof GradientASCII>
 
 const facts = [
-  ['Target recognition time', '< 500 ms'],
-  ['Verification goal', 'Reliable'],
-  ['B1Pay + B1ID', 'In one place'],
+  ['Recognition methods', 'Palm and face'],
+  ['Camera needed', 'Ordinary RGB camera'],
+  ['What is stored', 'Numbers, not photos'],
 ] as const
 
 const restingPose = 'translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)'
 
 function SolutionName({ name }: { name: string }) {
-  return <h3>{name.slice(0, 2)}<span className="solution-name-suffix">{name.slice(2)}</span></h3>
+  return <h3><ProductName name={name} /></h3>
 }
 
 function ProductArt({ payment }: { payment: boolean }) {
@@ -98,11 +101,12 @@ export function Home() {
         <div className="intro-layout">
           <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
             <h1 id="intro-heading">{t('Payments and attendance.')} <em>{t('With your palm or face.')}</em></h1>
-            <p className="intro-summary">{t('B1Pay is for contactless payments and B1ID is for classroom attendance. Palmprint and face recognition are planned for both.')}</p>
+            <p className="intro-summary">{t('BioOne is one account you open with your palm or face, using an ordinary camera. B1Pay is for contactless payments and B1Attend is for classroom attendance.')}</p>
             <div className="intro-actions">
               <Link className="action-outline" to="/#solutions">{t('Explore solutions')} <ArrowDown size={16} aria-hidden="true" /></Link>
               <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>
             </div>
+            <Link className="intro-demo" to="/b1pay/demo-pos">{t('Try the demo POS')} <ArrowRight size={14} aria-hidden="true" /></Link>
           </AnimatedContent>
           <HeroBiometrics />
         </div>
@@ -118,7 +122,7 @@ export function Home() {
     </section>
     <section id="solutions" tabIndex={-1} className="solution-block" aria-labelledby="solutions-heading">
       <div className="section-ascii" aria-hidden="true">
-        <GradientASCII {...asciiStyle} shape="pinch" dpr={1.25} />
+        <LazyOnView><GradientASCII {...asciiStyle} shape="pinch" dpr={1.25} /></LazyOnView>
       </div>
       <div className="container section-foreground">
         <AnimatedContent distance={18} duration={0.55}>
@@ -152,6 +156,19 @@ export function Home() {
         </AnimatedContent>
       </div>
     </section>
-    <ResearchCards background={<GradientASCII {...asciiStyle} shape="rise" dpr={1.25} />} />
+    <VectorExplainer background={<LazyOnView><GradientASCII {...asciiStyle} shape="pinch" dpr={1.25} /></LazyOnView>} />
+    <ResearchCards background={<LazyOnView><GradientASCII {...asciiStyle} shape="rise" dpr={1.25} /></LazyOnView>} />
+    <section className="home-cta" aria-labelledby="home-cta-heading">
+      <div className="container">
+        <AnimatedContent distance={18} duration={0.55}>
+          <h2 id="home-cta-heading">{t('Try it, or open an account.')}</h2>
+          <p>{t('The demo POS uses a demo wallet with fictional money. Registering creates one BioOne account; you choose which services to turn on.')}</p>
+          <div className="home-cta-actions">
+            <Link className="action-solid" to="/b1pay/demo-pos">{t('Try the demo POS')} <ArrowRight size={17} aria-hidden="true" /></Link>
+            <Link className="action-outline" to="/register">{t('Register')}</Link>
+          </div>
+        </AnimatedContent>
+      </div>
+    </section>
   </div>
 }

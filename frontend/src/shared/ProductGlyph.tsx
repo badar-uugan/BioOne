@@ -26,7 +26,7 @@ export function ProductGlyph({ name, className = '' }: ProductGlyphProps) {
     )
   }
 
-  if (name === 'B1ID') {
+  if (name === 'B1Attend') {
     return (
       <svg {...common}>
         <circle cx="160" cy="110" r="66" stroke="currentColor" strokeOpacity=".25" />

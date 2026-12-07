@@ -9,7 +9,7 @@ const solutions = products.slice(0, 6)
 
 const layout: Record<string, { span: string; card: string }> = {
   B1Pay: { span: 'span-7', card: 'pay' },
-  B1ID: { span: 'span-5', card: 'id' },
+  B1Attend: { span: 'span-5', card: 'id' },
   B1Health: { span: 'span-4', card: 'health' },
   B1Access: { span: 'span-4', card: 'access' },
   B1Time: { span: 'span-4', card: 'time' },

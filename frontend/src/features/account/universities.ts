@@ -1,4 +1,4 @@
-// Universities B1ID accepts, and the shape of each one's student ID.
+// Universities B1Attend accepts, and the shape of each one's student ID.
 // Every school numbers students differently, so the ID is checked against the chosen university.
 // CONFIRMED by the team (2026-12-03): МУИС = 2-digit year + "B1NUM" + 4 digits (e.g. 24B1NUM2065);
 // ХААИС = 7 digits. GUESS: ШУТИС format is not confirmed yet, so it only gets a loose check.

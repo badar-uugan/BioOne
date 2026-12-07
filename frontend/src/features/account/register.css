@@ -1,4 +1,4 @@
-/* Existing palm-capture styles (kept) */
+/* Registration form basics (capture styles live in capture.css) */
 .registration-card.wide { max-width: 760px; }
 .registration .demo-badge { display: inline-block; margin: 0 0 14px; padding: 4px 10px; border: 1px solid var(--line-strong, #888); border-radius: 99px; font-size: 12px; }
 .registration .form-error { color: var(--danger, #b91c1c); margin: 0 0 12px; }
@@ -6,19 +6,10 @@
 .registration .fields input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-strong, #aaa); background: transparent; color: inherit; font: inherit; }
 .registration .consent { display: flex; gap: 10px; align-items: flex-start; }
 .registration .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.registration .capture { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 640px) { .registration .capture { grid-template-columns: 1fr; } }
-.capture-stage { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
-.capture-stage video, .capture-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.capture-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-.capture-side canvas { width: 96px; height: 96px; border-radius: 8px; background: #000; }
-.capture-side progress { width: 100%; }
-.capture-hint { margin: 0 !important; min-height: 3em; }
-.capture-error { padding: 12px 0; }
 .registration .verify { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-strong, #888); margin: 12px 0; display: grid; gap: 4px; }
 .registration .verify.ok strong { color: #0a7a52; } .registration .verify.bad strong { color: var(--danger, #f87171); }
 
-/* BioOne registration wizard: light card, blue accent (B1Pay blue, B1ID teal). */
+/* BioOne registration wizard: light card, blue accent (B1Pay blue, B1Attend teal). */
 .registration { --rg-blue: #194ed2; --rg-teal: #0f8a7e; --rg-ink: #0d1726; --rg-muted: #5b6678; --rg-line: #e2e7ef; --rg-soft: #f5f7fb;
   display: grid; justify-items: center; align-content: start; min-height: 100svh; padding-block: calc(6.5rem + env(safe-area-inset-top, 0px)) 4rem; }
 .registration-card { width: min(100%, 660px); padding: clamp(1.25rem, 4vw, 2.4rem); border: 1px solid var(--rg-line); border-radius: 24px; background: #fff; color: var(--rg-ink); box-shadow: 0 30px 80px -45px #1d384e70; overflow: hidden; }
@@ -40,7 +31,7 @@
 /* Service tiles */
 .service-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .8rem; border: 0; padding: 0; margin: 0; }
 .service-tile { --tone: var(--rg-blue); position: relative; display: grid; gap: .35rem; align-content: start; padding: 1.2rem; border: 1.5px solid var(--rg-line); border-radius: 18px; cursor: pointer; transition: border-color .25s, background .25s, transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s; }
-.service-tile.service-b1id { --tone: var(--rg-teal); }
+.service-tile.service-b1attend { --tone: var(--rg-teal); }
 .service-tile:hover { transform: translateY(-2px); box-shadow: 0 16px 36px -26px #1d384e80; }
 .service-tile input { position: absolute; opacity: 0; pointer-events: none; }
 .service-tile:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--tone) 35%, transparent); outline-offset: 2px; }
@@ -57,7 +48,7 @@
 .form-section h3 { display: flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 650; }
 .form-section h3 span { padding: .12rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: #fff; border: 1px solid var(--rg-line); color: var(--rg-muted); }
 .form-b1pay { border-color: #194ed233; background: #f3f7ff; }
-.form-b1id { border-color: #0f8a7e33; background: #f0faf8; }
+.form-b1attend { border-color: #0f8a7e33; background: #f0faf8; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
 .register-field { display: grid; gap: .35rem; font-size: .86rem; font-weight: 600; align-content: start; }
 .register-field input, .register-field select { width: 100%; min-height: 46px; padding: .5rem .8rem; border: 1px solid #d5dce7; border-radius: 11px; background: #fff; color: var(--rg-ink); font-weight: 400; font-size: 1rem; font-family: inherit; }
@@ -128,10 +119,7 @@
   .form-section { padding: .9rem; }
 }
 
-/* Palm capture (PalmCapture.tsx, MediaPipe) — existing layout, restyled to match */
-.registration .capture-stage { border-radius: 18px; background: radial-gradient(120% 90% at 50% 20%, #17305e 0%, #0b1730 60%, #070f20 100%); box-shadow: inset 0 0 0 1px #ffffff1a; }
-.registration .capture-side { padding: .9rem; border: 1px solid var(--rg-line); border-radius: 16px; background: var(--rg-soft); }
-.registration .capture-side progress { accent-color: var(--rg-blue); height: 8px; }
+/* Registration extras */
 .registration .verify { text-align: left; width: 100%; background: var(--rg-soft); }
 .saved-card { display: flex; align-items: center; gap: .8rem; padding: 1.1rem 1.2rem; border: 1.5px solid #0a7a5255; border-radius: 16px; background: #e6f6ef; color: #0a5e40; }
 .saved-card > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #fff; }
@@ -142,21 +130,7 @@
 .done-verify[open] summary { margin-bottom: .8rem; }
 
 
-/* Guided palm capture */
-.registration .capture-stage { aspect-ratio: 4 / 3; }
-.capture-guide { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.capture-guide span { display: grid; place-items: end center; width: 46%; aspect-ratio: 1; padding-bottom: .6rem; border: 2px dashed #ffffffaa; border-radius: 22px; color: #fff; font-size: .8rem; font-weight: 600; text-shadow: 0 1px 4px #0008; }
-.capture-badge { position: absolute; top: 12px; left: 12px; padding: .2rem .6rem; border-radius: 999px; background: #ffffffe6; color: #0b1730; font-size: .8rem; font-weight: 700; }
-.capture-steps { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.capture-steps li { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border-radius: 10px; background: #fff; border: 1px solid var(--rg-line); color: #5b6579; font-size: .9rem; }
-.capture-steps-n { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #e7ecf5; font-size: .75rem; font-weight: 700; }
-.capture-steps li.now { border-color: var(--rg-blue); color: #0b1730; font-weight: 600; box-shadow: 0 0 0 3px #1d4ed81f; }
-.capture-steps li.now .capture-steps-n { background: var(--rg-blue); color: #fff; }
-.capture-steps li.done { color: #0a5e40; }
-.capture-steps li.done .capture-steps-n { background: #0a7a52; color: #fff; }
-.capture-hint { font-size: 1rem; font-weight: 600; line-height: 1.35; }
 .btn-quiet { background: transparent; border-color: transparent; color: #5b6579; text-decoration: underline; padding-inline: 0; }
-@media (prefers-reduced-motion: no-preference) { .capture-steps li { transition: border-color .2s, box-shadow .2s, color .2s; } }
 
 /* Polish pass */
 .register-heading h1:focus, .register-done h1:focus { outline: none; }
@@ -181,8 +155,35 @@
 .register-footer { position: sticky; bottom: 0; background: linear-gradient(#fff0, #fff 28%); padding-bottom: .2rem; }
 @media (prefers-reduced-motion: reduce) { .register-progress .dot, .service-tile, .pw-meter-bar i { transition: none; } .service-tile:hover { transform: none; } }
 
-.role-picker { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: .8rem; }
-.role-picker button { display: grid; gap: .2rem; text-align: left; padding: .8rem 1rem; border: 1px solid #d5dce7; border-radius: 12px; background: #fff; font-weight: 600; cursor: pointer; }
-.role-picker button small { font-weight: 400; color: #5c6878; font-size: .8rem; }
-.role-picker button.is-on { border-color: var(--rg-blue, #194ed2); box-shadow: 0 0 0 3px #194ed233; }
-@media (max-width: 480px) { .role-picker { grid-template-columns: 1fr; } }
+/* Step 2 polish: one rhythm for labels, inputs and hints */
+.form-row { align-items: start; }
+.register-field > span:first-child, .register-field > label:first-child { display: block; font-size: .86rem; font-weight: 600; line-height: 1.3; color: var(--rg-ink); }
+.register-field input, .register-field select { line-height: 1.25; }
+.register-field > small { min-height: 1.1rem; line-height: 1.35; }
+.form-section > .register-field > small:empty { display: none; }
+@media (min-width: 560px) { .form-row .register-field > small { min-height: 2.2rem; } .pin-pair .register-field > small { min-height: 2.2rem; } }
+
+/* PIN: four boxes over one numeric input */
+.pin-row { display: flex; align-items: center; gap: .5rem; }
+.pin-boxes { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 46px)); gap: .4rem; flex: 0 1 auto; cursor: text; }
+.pin-cell { display: grid; place-items: center; height: 42px; border: 1px solid #d5dce7; border-radius: 10px; background: #fff; color: var(--rg-ink); font-size: 1rem; font-weight: 600; transition: border-color .15s, box-shadow .15s; }
+.pin-cell.is-filled { border-color: #b3bfd2; }
+.pin-cell.is-active { border-color: var(--rg-blue); box-shadow: 0 0 0 3px #194ed233; }
+.has-error .pin-cell { border-color: #c2412b; }
+.register-field .pin-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; border: 0; padding: 0; min-height: 0; background: transparent; }
+.pin-toggle { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #6b7686; cursor: pointer; }
+.pin-toggle:hover { background: #00000008; color: #1f2a3a; }
+.pin-toggle:focus-visible { outline: 2px solid var(--rg-blue); outline-offset: 1px; }
+
+
+/* Phones: the PIN boxes stretch edge to edge with even gaps, the eye button sits at the end */
+@media (max-width: 559px) {
+  .pin-row { gap: .6rem; }
+  .pin-boxes { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+  .pin-cell { height: 50px; font-size: 1.1rem; }
+}
+
+/* Profile photo (account/Profile.tsx) */
+.profile-photo { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.profile-photo > img, .profile-photo > span { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: var(--rg-soft); display: grid; place-items: center; font-size: 2rem; font-weight: 600; color: var(--rg-muted); }
+.profile-photo > div { display: flex; gap: .5rem; flex-wrap: wrap; }

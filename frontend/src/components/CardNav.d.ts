@@ -2,6 +2,8 @@ import type { CSSProperties, ElementType, MouseEvent, ReactElement, ReactNode } 
 
 export interface CardNavLink {
   label: string
+  /** Rich content shown instead of `label` (the plain label stays the accessible fallback). */
+  content?: ReactNode
   href?: string
   ariaLabel?: string
   active?: boolean

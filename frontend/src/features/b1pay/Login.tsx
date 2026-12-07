@@ -9,6 +9,7 @@ import { ModeBadge } from './ModeBadge'
 import { useBackendMode } from './data/mode'
 import '../../shared/product-pages.css'
 import './b1pay.css'
+import { ProductName } from '../../shared/ProductName'
 
 export function Login() {
   const { t } = useB1payLanguage()
@@ -27,22 +28,23 @@ export function Login() {
   return (
     <article className="service-page b1pay-app" data-product="B1Pay">
       <div className="container b1pay-auth">
-        <Link className="service-back" to="/b1pay"><ArrowLeft size={16} />B1Pay</Link>
+        <Link className="service-back" to="/b1pay"><ArrowLeft size={16} /><ProductName name="B1Pay" /></Link>
         <section className="b1pay-card b1pay-login" aria-labelledby="login-title">
           <div className="b1pay-login-head">
             <h1 id="login-title">{t('Sign in to B1Pay')}</h1>
             <ModeBadge mode={mode} />
           </div>
-          <p className="b1pay-muted">{t('Use your BioOne email and password. Biometrics are for paying at the counter, not for signing in.')}</p>
+          <p className="b1pay-muted">{t('Use your BioOne username and password. Biometrics are for paying at the counter, not for signing in.')}</p>
           <form onSubmit={async e => {
             e.preventDefault()
             setBusy(true)
             const result = await signIn(email, password)
             setBusy(false)
-            if (result.ok) navigate('/b1pay/dashboard')
+            // An account without B1Pay but with B1Attend goes to its own dashboard instead of a dead end.
+            if (result.ok) navigate(!result.account.services.includes('b1pay') && result.account.services.includes('b1attend') ? '/b1attend/dashboard' : '/b1pay/dashboard')
             else setError(result.reason)
           }}>
-            <label className="b1pay-field">{t('Email or username')}
+            <label className="b1pay-field">{t('Username')}
               <input type="text" autoComplete="username" autoCapitalize="none" required value={email} onChange={e => { setEmail(e.target.value); setError('') }} />
             </label>
             <label className="b1pay-field">{t('Password')}

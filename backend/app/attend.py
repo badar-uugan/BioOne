@@ -9,7 +9,7 @@ Courses and teachers are the fictional demo list in frontend/src/features/b1atte
 DEMO: the teacher dashboard has no staff login yet, so the teacher endpoints are open and rate-limited per client.
 """
 import re
-from datetime import datetime
+from datetime import date as Day, datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -26,8 +26,15 @@ from .security import rate_limit
 
 router = APIRouter(prefix="/api/b1attend")
 
-# Same ids as the demo course list in the frontend.
-COURSE_IDS = {"CS-101", "CS-205", "AI-310", "MATH-110", "MATH-201", "SE-220", "SE-240", "SE-330"}
+# Same ids as the demo course list in the frontend (features/b1attend/data/mock.ts), each tied to ONE university.
+# A class only takes students, requests and teachers of its own university: schools never mix.
+COURSES = {
+    **{c: "num" for c in ("CS-101", "CS-205", "AI-310", "MATH-110", "MATH-201", "SE-220", "SE-240", "SE-330")},
+    **{c: "must" for c in ("ICSI253", "ICSI262", "MATH202", "ICSI204")},
+    **{c: "muls" for c in ("IT-120", "IT-230", "STAT-101", "MATH-150")},
+}
+COURSE_IDS = set(COURSES)
+KINDS = ("lecture", "lab", "seminar")
 LATE_AFTER_MINUTES = 10  # check-ins after this count as late (same rule as the frontend shows)
 STATUSES = ("present", "late", "absent", "excused")
 
@@ -78,12 +85,26 @@ def find_student(student_id: str, request: Request, university: str | None = Non
     return student_view(row)
 
 
+@router.get("/courses/{course_id}/candidates")
+def candidates(course_id: str, request: Request, q: str = ""):
+    """Teacher: B1Attend students of this class's own university who are NOT on the roster yet, so one tap adds them
+    (no need to type a student ID). Demo: the teacher endpoints have no staff login yet."""
+    rate_limit("attend-read:" + client_ip(request), 240)
+    course_or_404(course_id)
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            STUDENT_SQL + "where p.university = :un and not exists (select 1 from b1attend.roster r where r.course_id = :c and r.user_id = p.user_id) "
+            "and (:q = '' or lower(u.full_name) like :like or p.student_id like :qid) order by p.created_at desc limit 30"),
+            {"un": COURSES[course_id], "c": course_id, "q": q.strip(), "like": f"%{q.strip().lower()}%", "qid": f"%{re.sub(r'[ -]', '', q).upper()}%", **MODELS}).all()
+        return {"students": [student_view(r) for r in rows]}
+
+
 def course_state(conn, course_id: str) -> dict:
     roster = conn.execute(text(
         STUDENT_SQL.replace("from b1attend.profiles p ", "from b1attend.roster r join b1attend.profiles p on p.user_id = r.user_id ")
         .replace("select p.user_id,", "select r.added_at, p.user_id,")
         + "where r.course_id = :c order by u.full_name"), {"c": course_id, **MODELS}).all()
-    sessions = conn.execute(text("select id, opened_at, closed_at from b1attend.class_sessions where course_id = :c "
+    sessions = conn.execute(text("select id, opened_at, closed_at, kind from b1attend.class_sessions where course_id = :c "
                                  "order by opened_at desc limit 60"), {"c": course_id}).all()
     records = conn.execute(text(
         "select a.session_id, a.user_id, a.status, a.method, a.score, a.edited, a.at from b1attend.attendance a "
@@ -95,7 +116,8 @@ def course_state(conn, course_id: str) -> dict:
     return {
         "course_id": course_id,
         "roster": [{**student_view(r), "added_at": ms(r.added_at)} for r in roster],
-        "sessions": [{"id": str(s.id), "opened_at": ms(s.opened_at), "closed_at": ms(s.closed_at),
+        "university": COURSES[course_id],
+        "sessions": [{"id": str(s.id), "opened_at": ms(s.opened_at), "closed_at": ms(s.closed_at), "kind": s.kind,
                       "records": by_session.get(str(s.id), {})} for s in sessions],
     }
 
@@ -118,6 +140,8 @@ def add_student(course_id: str, body: AddBody, request: Request):
     """Adds a registered B1Attend student (looked up by university + student ID) to the class."""
     rate_limit("attend-write:" + client_ip(request), 120)
     course_or_404(course_id)
+    if body.university != COURSES[course_id]:
+        raise HTTPException(422, "wrong_university")  # a class takes students of its own university only
     with engine.begin() as conn:
         row = find_registered(conn, body.student_id, body.university)
         if row is None:
@@ -137,14 +161,41 @@ def remove_student(course_id: str, user_id: UUID, request: Request):
         return course_state(conn, course_id)
 
 
+class OpenBody(BaseModel):
+    kind: str = "lecture"
+    date: Day | None = None  # any class date: records a closed session there for the teacher to fill in
+
+
 @router.post("/courses/{course_id}/sessions")
-def open_session(course_id: str, request: Request):
-    """Opens check-in for the class, or returns the one already open."""
+def open_session(course_id: str, request: Request, body: OpenBody | None = None):
+    """Opens check-in for the class (lecture, lab or seminar), or returns the one already open."""
     rate_limit("attend-write:" + client_ip(request), 120)
     course_or_404(course_id)
+    kind = body.kind if body else "lecture"
+    if kind not in KINDS:
+        raise HTTPException(422, "invalid_kind")
+    if body and body.date:
+        return add_dated_session(course_id, kind, body.date)
     with engine.begin() as conn:
-        conn.execute(text("insert into b1attend.class_sessions (course_id) values (:c) "
-                          "on conflict (course_id) where closed_at is null do nothing"), {"c": course_id})
+        conn.execute(text("insert into b1attend.class_sessions (course_id, kind) values (:c, :k) "
+                          "on conflict (course_id) where closed_at is null do nothing"), {"c": course_id, "k": kind})
+        return course_state(conn, course_id)
+
+
+def add_dated_session(course_id: str, kind: str, day: Day) -> dict:
+    """A class on ANY calendar date (past, today or future, in or out of the term): one closed session of this kind
+    at 09:40 Ulaanbaatar that day, unless that calendar week already has one of this kind. The teacher then sets each
+    student's status by hand. Nothing here depends on the course timetable."""
+    monday = day - timedelta(days=day.weekday())
+    opened = datetime(day.year, day.month, day.day, 1, 40, tzinfo=timezone.utc)  # 09:40 UTC+8
+    week_start = datetime(monday.year, monday.month, monday.day, tzinfo=timezone(timedelta(hours=8)))  # Monday 00:00 UTC+8
+    with engine.begin() as conn:
+        exists = conn.execute(text(
+            "select 1 from b1attend.class_sessions where course_id = :c and kind = :k and opened_at >= :a and opened_at < :b"),
+            {"c": course_id, "k": kind, "a": week_start, "b": week_start + timedelta(days=7)}).first()
+        if not exists:
+            conn.execute(text("insert into b1attend.class_sessions (course_id, kind, opened_at, closed_at) values (:c, :k, :o, :x)"),
+                         {"c": course_id, "k": kind, "o": opened, "x": opened + timedelta(minutes=90)})
         return course_state(conn, course_id)
 
 
@@ -252,10 +303,12 @@ def request_enrollment(body: RequestBody, request: Request):
     rate_limit("attend-request:" + user_id, 20)
     course_id = course_or_404(body.course_id)
     with engine.begin() as conn:
-        member = conn.execute(text("select 1 from b1attend.profiles p join core.user_services s on s.user_id = p.user_id "
+        member = conn.execute(text("select p.university from b1attend.profiles p join core.user_services s on s.user_id = p.user_id "
                                    "and s.service_id = 'b1attend' and s.status = 'active' where p.user_id = :u"), {"u": user_id}).first()
         if not member:
             raise HTTPException(403, "not_a_student")
+        if member.university != COURSES[course_id]:
+            raise HTTPException(403, "other_university")  # only classes of the student's own university
         if conn.execute(text("select 1 from b1attend.roster where course_id = :c and user_id = :u"), {"c": course_id, "u": user_id}).first():
             raise HTTPException(409, "already_enrolled")
         row = conn.execute(text(
@@ -323,7 +376,7 @@ def my_attendance(request: Request):
         profile = conn.execute(text("select student_id, university, program from b1attend.profiles where user_id = :u"),
                                {"u": user_id}).first()
         rows = conn.execute(text(
-            "select r.course_id, r.added_at, s.id as session_id, s.opened_at, s.closed_at, "
+            "select r.course_id, r.added_at, s.id as session_id, s.opened_at, s.closed_at, s.kind, "
             "a.status, a.method, a.score, a.edited, a.at "
             "from b1attend.roster r "
             "left join b1attend.class_sessions s on s.course_id = r.course_id "
@@ -334,7 +387,7 @@ def my_attendance(request: Request):
         course = courses.setdefault(r.course_id, {"course_id": r.course_id, "added_at": ms(r.added_at), "sessions": []})
         if r.session_id:
             record = {"status": r.status, "method": r.method, "score": r.score, "edited": r.edited, "at": ms(r.at)} if r.status else None
-            course["sessions"].append({"id": str(r.session_id), "opened_at": ms(r.opened_at), "closed_at": ms(r.closed_at),
+            course["sessions"].append({"id": str(r.session_id), "opened_at": ms(r.opened_at), "closed_at": ms(r.closed_at), "kind": r.kind,
                                        "records": {user_id: record} if record else {}})
     return {"user_id": user_id, "student": {"student_id": profile.student_id, "university": profile.university,
                                             "program": profile.program} if profile else None,

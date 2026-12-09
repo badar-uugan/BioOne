@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Check, Download, Inbox, UserPlus, X } from 'lucide-react'
-import { findUniversity, isValidStudentId, normalizeStudentId, universities } from '../account/universities'
+import { findUniversity, isValidStudentId, normalizeStudentId } from '../account/universities'
 import { findCourse, type Course, type Session } from './data/mock'
 import {
   addToRoster, decideExcuse, findStudent, joinedAt, rosterOf, statusOf, studentRate, useExcuses, useLinked,
@@ -8,7 +8,7 @@ import {
 import { statusLabels, useFormat } from './format'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import { Avatar } from './ui'
-import { decideRequest, usePendingRequests, type PendingRequest } from './data/requests'
+import { decideRequest, fetchCandidates, usePendingRequests, type Candidate, type PendingRequest } from './data/requests'
 
 /** GUESS: below this attendance rate, or after this many absences in a row, a student needs attention. */
 export const AT_RISK_RATE = 70
@@ -97,7 +97,7 @@ export function ExcuseInbox({ courseIds }: { courseIds: string[] }) {
  */
 export function AddStudent({ course, onDone, onAdded }: { course: Course; onDone: () => void; onAdded?: () => void }) {
   const { t } = useLanguage()
-  const [university, setUniversity] = useState('num')
+  const university = course.university // a class only takes students of its own university
   const [studentId, setStudentId] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
@@ -123,11 +123,7 @@ export function AddStudent({ course, onDone, onAdded }: { course: Course; onDone
     <form className="b1attend-add" onSubmit={submit}>
       <p className="b1attend-label"><UserPlus size={15} aria-hidden="true" /> {t('Add a student to {course}').replace('{course}', course.code)}</p>
       <div className="b1attend-add-row">
-        <label className="b1attend-field">{t('University')}
-          <select value={university} onChange={event => { setUniversity(event.target.value); setMessage(null) }}>
-            {universities.map(item => <option key={item.id} value={item.id}>{item.short}</option>)}
-          </select>
-        </label>
+        <p className="b1attend-muted"><strong>{uni?.short}</strong> · {t('This class takes students of its own university only.')}</p>
         <label className="b1attend-field">{t('Student ID')}
           <input value={studentId} placeholder={uni?.example} autoCapitalize="characters" autoComplete="off" autoFocus
             onChange={event => { setStudentId(event.target.value); setMessage(null) }} />
@@ -139,7 +135,49 @@ export function AddStudent({ course, onDone, onAdded }: { course: Course; onDone
         <button className="b1attend-btn" disabled={busy}><UserPlus size={15} aria-hidden="true" />{t(busy ? 'Searching…' : 'Add student')}</button>
         <button type="button" className="b1attend-ghost" onClick={onDone}>{t('Done')}</button>
       </div>
+      <Candidates course={course} onAdded={onAdded} />
     </form>
+  )
+}
+
+/** Everyone registered for B1Attend at this university and not on the class yet: add with one tap, no student ID to type. */
+function Candidates({ course, onAdded }: { course: Course; onAdded?: () => void }) {
+  const { t } = useLanguage()
+  const [list, setList] = useState<Candidate[] | null>(null)
+  const [query, setQuery] = useState('')
+  const [busy, setBusy] = useState('')
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const timer = setTimeout(() => { void fetchCandidates(course.id, query).then(result => { if (alive) setList(result) }) }, query ? 300 : 0)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [course.id, query, tick])
+
+  async function add(student: Candidate) {
+    setBusy(student.user_id)
+    await addToRoster(course.id, course.university, student.student_id)
+    setBusy('')
+    setTick(value => value + 1)
+    onAdded?.()
+  }
+
+  return (
+    <div className="b1attend-candidates">
+      <p className="b1attend-label">{t('Registered students not on this class')}</p>
+      <input type="search" value={query} placeholder={t('Search by name or ID')} onChange={event => setQuery(event.target.value)} aria-label={t('Search students')} />
+      {list === null ? <p className="b1attend-muted">{t('Loading…')}</p> : list.length === 0
+        ? <p className="roster-note">{t('Nobody else has registered for B1Attend at this university yet.')}</p>
+        : (
+          <ul>
+            {list.map(student => (
+              <li key={student.user_id}>
+                <span><strong>{student.full_name}</strong><small>{student.student_id}</small></span>
+                <button type="button" className="b1attend-btn is-small" disabled={busy === student.user_id} onClick={() => void add(student)}><UserPlus size={14} aria-hidden="true" />{t('Add')}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+    </div>
   )
 }
 

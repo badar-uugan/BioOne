@@ -9,6 +9,8 @@ export const statusLabels: Record<DisplayStatus, string> = {
   waiting: 'Waiting',
 }
 
+export const kindLabels: Record<'lecture' | 'lab' | 'seminar', string> = { lecture: 'Lecture', lab: 'Lab', seminar: 'Seminar' }
+
 const mnWeekdays = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба']
 
 export function useFormat() {

@@ -3,6 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { signOut, useB1attendSession } from './data/auth'
 import { useB1attendLanguage as useLanguage } from './i18n'
 import { DeleteAccount } from './DeleteAccount'
+import { useB1attendTheme } from './data/theme'
+import { ThemeToggle } from './ThemeToggle'
 import { Student } from './Student'
 import { Teacher } from './Teacher'
 import { Avatar } from './ui'
@@ -15,12 +17,13 @@ export function Dashboard() {
   const { t } = useLanguage()
   const session = useB1attendSession()
   const navigate = useNavigate()
+  const theme = useB1attendTheme()
   if (!session) return <Navigate to="/b1attend/login" replace />
   const teacher = session.role === 'teacher'
   const RoleIcon = teacher ? ClipboardList : GraduationCap
 
   return (
-    <article className="service-page b1attend-app" data-product="B1Attend">
+    <article className="service-page b1attend-app" data-product="B1Attend" data-theme={theme}>
       <div className="container b1attend-shell">
         <header className="b1attend-head">
           <Link className="service-back" to="/b1attend"><ArrowLeft size={16} /><ProductName name="B1Attend" /></Link>
@@ -34,6 +37,7 @@ export function Dashboard() {
             </div>
             <div className="b1attend-head-tools">
               <span className={`b1attend-mode is-${session.mode}`}>{t(session.mode === 'api' ? 'BioOne account' : 'Demo account')}</span>
+              <ThemeToggle />
               <Link className="b1attend-ghost" to="/profile?from=b1attend"><UserRound size={15} aria-hidden="true" />{t('Profile')}</Link>
               {!teacher && <DeleteAccount session={session} />}
               <button type="button" className="b1attend-ghost" onClick={async () => { await signOut(); navigate('/b1attend') }}>

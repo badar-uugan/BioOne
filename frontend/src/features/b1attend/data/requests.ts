@@ -58,6 +58,14 @@ export function usePendingRequests(courseIds: string[], everyMs = 5000) {
   return { byCourse, refresh }
 }
 
+export type Candidate = { user_id: string; full_name: string; student_id: string; program: string; enrolled: ('palm' | 'face')[] }
+
+/** Registered B1Attend students of the class's university who are not on its roster yet (one tap to add). */
+export async function fetchCandidates(courseId: string, q = ''): Promise<Candidate[]> {
+  const result = await call<{ students: Candidate[] }>(`/courses/${courseId}/candidates?q=${encodeURIComponent(q)}`)
+  return result.ok ? result.data.students : []
+}
+
 export async function decideRequest(request: PendingRequest, approve: boolean): Promise<boolean> {
   const result = await call<unknown>(`/requests/${request.id}/decide`, { method: 'POST', body: JSON.stringify({ approve }) })
   if (result.ok && approve) await loadCourse(request.course_id) // the student is now on the roster

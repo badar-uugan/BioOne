@@ -9,6 +9,7 @@ import { Schedule } from './ui'
 const errorText: Record<string, string> = {
   request_exists: 'You already sent a request for this class.',
   already_enrolled: 'You are already on this class roster.',
+  other_university: 'This class belongs to another university.',
   not_a_student: 'Only students registered for B1Attend can request a class.',
   login_required: 'Your sign-in has expired. Log in again.',
   network: 'Cannot reach the BioOne backend.',
@@ -17,7 +18,7 @@ const statusText: Record<RequestStatus, string> = { pending: 'Pending', approved
 const statusIcon = { pending: Clock, approved: CheckCircle2, rejected: XCircle }
 
 /** Student: browse this term's classes, search them and ask the teacher to be added. Only for real (backend) accounts. */
-export function StudentRequests({ studentId }: { studentId: string }) {
+export function StudentRequests({ studentId, university }: { studentId: string; university?: string }) {
   const { t } = useLanguage()
   const { requests, refresh } = useMyRequests(true)
   const [query, setQuery] = useState('')
@@ -26,7 +27,7 @@ export function StudentRequests({ studentId }: { studentId: string }) {
   const mine = coursesOfStudent(studentId).map(course => course.id)
   const byCourse = useMemo(() => new Map(requests.map(item => [item.course_id, item])), [requests])
   const q = query.trim().toLowerCase()
-  const visible = courses.filter(course => !q || `${course.code} ${course.title} ${findTeacher(course.teacherId)?.name ?? ''}`.toLowerCase().includes(q))
+  const visible = courses.filter(course => (!university || course.university === university) && (!q || `${course.code} ${course.title} ${findTeacher(course.teacherId)?.name ?? ''}`.toLowerCase().includes(q)))
 
   async function send(courseId: string) {
     setBusy(courseId); setMessage(null)

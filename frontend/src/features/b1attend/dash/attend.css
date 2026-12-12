@@ -123,7 +123,7 @@ a.ba-row:hover { background: var(--fill); }
 .ba :is(.b1attend-field input, .b1attend-field select, .b1attend-excuse select, .b1attend-search) { min-height: 48px; border-radius: 12px; border: 1px solid var(--fill-line); background: var(--fill); color: var(--text); font: inherit; }
 .ba .b1attend-search input { color: var(--text); }
 .ba :is(.b1attend-field input, .b1attend-field select):focus-visible { outline: none; border-color: var(--accent); box-shadow: none; }
-.ba .b1attend-excuse { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.ba .b1attend-excuse { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem 1.1rem; align-items: end; margin-top: .6rem; }
 .ba .b1attend-excuse-reason { grid-column: 1 / -1; }
 .ba .b1attend-btn { min-height: 48px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
 .ba .b1attend-btn.is-small { min-height: 40px; }
@@ -382,3 +382,12 @@ a.ba-row:hover { background: var(--fill); }
 .ba-teacher .st-path line { stroke: #6ee7b7; }
 .ba-teacher .sv .sv-ticks line { stroke: rgb(255 255 255 / 14%); }
 .ba-teacher .sv.is-busy .sv-ticks line { stroke: color-mix(in srgb, #6ee7b7 55%, transparent); }
+
+/* Excuse form: two columns that cannot overlap (class wider than date), reason and button on their own rows. */
+.ba .b1attend-excuse .b1attend-field { display: grid; gap: .4rem; min-width: 0; font-size: .86rem; }
+.ba .b1attend-excuse :is(select, input) { width: 100%; min-width: 0; padding-inline: .9rem; text-overflow: ellipsis; }
+.ba .b1attend-excuse .b1attend-btn { grid-column: 1 / -1; justify-self: start; min-height: 48px; padding-inline: 1.4rem; border-radius: 14px; }
+@media (max-width: 640px) {
+  .ba .b1attend-excuse { grid-template-columns: minmax(0, 1fr); }
+  .ba .b1attend-excuse .b1attend-btn { justify-self: stretch; justify-content: center; }
+}

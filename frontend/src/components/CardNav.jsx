@@ -149,6 +149,7 @@ const CardNav = ({
   openMenuLabel,
   closeMenuLabel,
   utility,
+  footer,
   intro = true,
   defaultOpen = false,
   open: openProp,
@@ -498,7 +499,7 @@ const CardNav = ({
                 ref={element => {
                   cardRefs.current[index] = element;
                 }}
-                className={CARD}
+                className={[CARD, item.className].filter(Boolean).join(' ')}
                 data-tinted={item.bgColor ? '' : undefined}
                 style={item.bgColor ? { background: item.bgColor, color: item.textColor } : undefined}
               >
@@ -535,6 +536,7 @@ const CardNav = ({
               </div>
             ))}
           </div>
+          {footer && <div className="card-nav__footer">{footer}</div>}
           {narrow && cta && (
             <div
               className="card-nav__menu-actions"

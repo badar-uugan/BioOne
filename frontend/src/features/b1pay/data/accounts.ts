@@ -4,6 +4,7 @@
 // so the demo also works without the backend. Their passwords are only SHA-256 hashed: demo data only.
 import { useSyncExternalStore } from 'react'
 import { sha256 } from '../../../shared/backend'
+import { apiLogin, apiLogout, onAccountChange, refreshAccount, type ApiMe } from '../../../shared/session'
 
 export type Service = 'b1pay' | 'b1attend'
 // `admin` is only a hint for showing a link to /admin; the console re-checks the role on every request.
@@ -73,26 +74,13 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
     setSession({ mode: 'demo', account })
     return { ok: true, account }
   }
-  let response: Response
-  try {
-    response = await fetch('/api/auth/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-      body: JSON.stringify({ login, password }),
-    })
-  } catch {
-    return { ok: false, reason: 'network' }
-  }
-  if (response.status === 401 || response.status === 422) return { ok: false, reason: 'bad_credentials' }
-  if (response.status === 429) return { ok: false, reason: 'too_many_requests' }
-  if (!response.ok) return { ok: false, reason: 'network' }
-  const account = fromApi(await response.json())
-  setSession({ mode: 'api', account })
-  return { ok: true, account }
+  const result = await apiLogin(login, password)
+  if (!result.ok) return { ok: false, reason: result.reason }
+  return { ok: true, account: fromApi(result.me) }
 }
 
-type ApiAccount = { id: string; full_name: string; email: string; services: string[]; role?: string }
-const fromApi = (me: ApiAccount): Account => ({
-  id: me.id, name: me.full_name, email: me.email,
+const fromApi = (me: ApiMe): Account => ({
+  id: me.id, name: me.full_name, email: me.email ?? me.username,
   services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1attend'),
   admin: me.role === 'admin',
 })
@@ -100,16 +88,16 @@ const fromApi = (me: ApiAccount): Account => ({
 export async function signOut() {
   const current = session
   setSession(null)
-  if (current?.mode === 'api') await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+  if (current?.mode === 'api') await apiLogout()
 }
 
-// A stored backend session may have expired or been revoked: check once per page load.
-if (session?.mode === 'api') {
-  void fetch('/api/auth/me', { credentials: 'same-origin' }).then(async r => {
-    if (r.status === 401) setSession(null)
-    else if (r.ok) setSession({ mode: 'api', account: fromApi(await r.json()) })
-  }).catch(() => { /* offline: keep the cached session until the next request */ })
-}
+// The BioOne login is shared: signing in or out in B1Attend (or on /login) reaches this store through the same event.
+onAccountChange(me => {
+  if (me) setSession({ mode: 'api', account: fromApi(me) })
+  else if (session?.mode === 'api') setSession(null)
+})
+// The cookie is the truth: check once per page load, even if this tab has no cached wallet session yet.
+void refreshAccount()
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', event => {

@@ -17,27 +17,14 @@
   position: absolute; inset: 11%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #1a3765, #0a1324);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 24px 60px -30px rgb(0 0 0 / 55%);
 }
-.sv-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.55) brightness(.6) contrast(1.1); }
-.sv.is-face .sv-shot { transform: scaleX(-1); } /* the live preview is mirrored; keep the same orientation */
-.sv.is-miss .sv-shot { filter: grayscale(1) brightness(.4); }
 .sv-guide { position: absolute; inset: 0; margin: auto; color: rgb(255 255 255 / 72%); }
+.sv.is-busy .sv-guide { color: var(--sv-accent); z-index: 1; }
+.sv.is-miss .sv-guide { opacity: .25; }
+/* Loading: a radar sweep turning inside the disc, two rings pulsing out from the icon. No captured image is shown. */
+.sv-radar { position: absolute; inset: -20%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 62%, rgb(143 227 192 / 40%) 96%, rgb(200 255 230 / 75%) 100%); }
+.sv-pulse { position: absolute; inset: 28%; border-radius: 50%; border: 1.5px solid var(--sv-accent); opacity: 0; }
 
-/* The scan band: a soft glow with a bright leading edge. Inside it, a dot grid for the face (a mesh being read) and fine
-   lines for the palm (creases being read), so the two read differently. */
-.sv-band {
-  position: absolute; inset-inline: 0; top: 0; height: 36%;
-  background:
-    linear-gradient(180deg, transparent, rgb(143 227 192 / 34%) 92%, rgb(143 227 192 / 75%) 100%),
-    radial-gradient(circle, rgb(190 255 226 / 75%) 1px, transparent 1.6px) 0 0 / 13px 13px;
-  mask-image: linear-gradient(180deg, transparent, #000 55%, #000);
-  border-bottom: 2px solid #c8ffe6; box-shadow: 0 6px 22px 2px rgb(143 227 192 / 55%);
-  transform: translateY(-100%);
-}
-.sv.is-palm .sv-band {
-  background:
-    linear-gradient(180deg, transparent, rgb(143 227 192 / 34%) 92%, rgb(143 227 192 / 75%) 100%),
-    repeating-linear-gradient(180deg, rgb(190 255 226 / 55%) 0 1px, transparent 1px 7px);
-}
+/* (the old scan band and sample image were removed: the captured picture is not shown) */
 
 .sv-miss {
   position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
@@ -50,12 +37,38 @@
   .sv-view { animation: sv-in .32s cubic-bezier(.22, 1, .36, 1) both; }
   /* A bright head runs clockwise round the ring and leaves a fading tail. */
   .sv.is-busy .sv-ticks line { animation: sv-comet 1.6s linear infinite; animation-delay: calc((var(--i) - 72) * 22.2ms); }
-  .sv.is-busy .sv-band { animation: sv-sweep 1.7s cubic-bezier(.45, 0, .25, 1) infinite alternate; }
+  .sv-radar { animation: sv-spin 2.2s linear infinite; }
+  .sv-pulse { animation: sv-pulse 2s cubic-bezier(.2, .6, .3, 1) infinite; }
+  .sv-pulse.is-late { animation-delay: 1s; }
+  .sv.is-busy .sv-guide { animation: sv-breathe 2s ease-in-out infinite; }
   .sv.is-miss .sv-ring { animation: sv-shake .42s cubic-bezier(.36, .07, .19, .97) both; }
   .sv.is-miss .sv-miss { animation: sv-pop .3s cubic-bezier(.22, 1, .36, 1) both; }
 }
 @keyframes sv-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes sv-comet { 0% { stroke: #d9fff0; } 12% { stroke: var(--sv-accent); } 55%, 100% { stroke: var(--sv-track); } }
-@keyframes sv-sweep { from { transform: translateY(-100%); } to { transform: translateY(278%); } }
 @keyframes sv-shake { 15% { transform: translateX(-7px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(2px); } }
 @keyframes sv-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes sv-spin { to { transform: rotate(360deg); } }
+@keyframes sv-pulse { 0% { transform: scale(.5); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes sv-breathe { 50% { transform: scale(1.08); opacity: .8; } }
+
+/* 1:N search picture (SearchTree.tsx): dark tiles, one lit candidate that hops, a green path from the palm. */
+.sv.is-tree { gap: 1.2rem; }
+.st { width: min(88vw, 340px); height: auto; color: #8bd8b4; overflow: visible; }
+.st-lines line { stroke: rgb(143 227 192 / 14%); stroke-width: 1.6; }
+.st-path line { stroke: #6fd9a6; stroke-width: 2; stroke-linecap: round; }
+.st-root rect { fill: #1b3a2e; stroke: #6fd9a6; stroke-width: 2; }
+.st-root { color: #9df0c8; }
+.st-cell rect { fill: #17243a; stroke: #324764; stroke-width: 1.6; transition: fill .25s, stroke .25s; }
+.st-cell { color: #5f7392; transition: color .25s; }
+.st-cell.is-on rect { fill: #2c5a44; stroke: #7ae6b0; stroke-width: 2; }
+.st-cell.is-on { color: #b8f5d6; }
+.st-dot { fill: #7ae6b0; }
+@media (prefers-reduced-motion: no-preference) {
+  .st-cell.is-on { animation: st-pop .16s ease-out both; transform-box: fill-box; transform-origin: center; }
+  .st-hop { stroke-dasharray: 400; stroke-dashoffset: 400; animation: st-draw .14s ease-out forwards; }
+  .st-dot { animation: st-blink 1s ease-in-out infinite; }
+}
+@keyframes st-pop { from { transform: scale(.88); } to { transform: none; } }
+@keyframes st-draw { to { stroke-dashoffset: 0; } }
+@keyframes st-blink { 50% { opacity: .35; } }

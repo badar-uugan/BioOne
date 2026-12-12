@@ -1,0 +1,45 @@
+/* /login: the form on the left, the one account and its two products on the right. Registration keeps register.css. */
+.login-page .login-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); width: min(100%, 960px); padding: 0;
+  border: 1px solid var(--rg-line); border-radius: 28px; background: #fff; color: var(--rg-ink);
+  box-shadow: 0 30px 80px -48px #1d384e80; overflow: hidden;
+}
+.login-form { display: grid; align-content: center; gap: 24px; padding: clamp(24px, 4.4vw, 56px); }
+.login-head { display: grid; gap: 8px; }
+.login-head .pname { font-size: .9rem; font-weight: 600; }
+.login-head h1 { font-size: clamp(1.9rem, 3.6vw, 2.5rem); font-weight: 620; letter-spacing: -.035em; line-height: 1.08; }
+.login-head p { color: var(--rg-muted); line-height: 1.5; max-width: 34ch; }
+.login-fields { display: grid; gap: 16px; }
+.login-forgot { justify-self: end; margin-top: -8px; font-size: .86rem; color: var(--rg-blue); text-decoration: none; font-weight: 500; }
+.login-forgot:hover, .login-forgot:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.login-submit { width: 100%; min-height: 48px; justify-content: center; }
+.login-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; padding-top: 20px; border-top: 1px solid var(--rg-line); color: var(--rg-muted); font-size: .92rem; }
+.login-foot a { color: var(--rg-blue); font-weight: 600; text-decoration: none; }
+.login-foot a:hover, .login-foot a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+.login-aside {
+  position: relative; display: grid; align-content: center; gap: 28px; padding: clamp(28px, 4vw, 52px); color: #f3f7ff;
+  background: radial-gradient(120% 80% at 100% 0%, #1d49c8 0%, #112a72 42%, #0b1735 100%);
+}
+.login-aside::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, #07102680); pointer-events: none; }
+.login-aside > * { position: relative; }
+.login-aside h2 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.15; max-width: 16ch; }
+.login-products { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.login-product {
+  --tone: #7ea6ff; display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 18px;
+  border-radius: 16px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f;
+}
+.login-product.is-attend { --tone: #5fd6a4; }
+.login-product[aria-current="true"] { background: #ffffff22; box-shadow: inset 0 0 0 1px #ffffff40; }
+.login-product::before { content: ''; width: 8px; height: 8px; margin-top: 9px; border-radius: 50%; background: var(--tone); }
+.login-product strong { display: block; font-size: 1.15rem; font-weight: 620; letter-spacing: -.02em; }
+.login-product small { display: block; margin-top: 4px; color: #c9d7f2; font-size: .9rem; line-height: 1.45; }
+
+@media (max-width: 860px) {
+  .login-page .login-card { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+  .login-aside { display: none; }
+}
+@media (max-width: 480px) {
+  .login-page .login-card { border-radius: 22px; }
+}
+.login-page { padding-inline: max(16px, env(safe-area-inset-left, 0px)); }

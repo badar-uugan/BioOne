@@ -320,10 +320,14 @@ export const sessionsFor = (sessions: Session[], courseId: string) =>
 export const openSessionFor = (sessions: Session[], courseId: string) =>
   sessions.find(session => session.courseId === courseId && !session.closedAt)
 
+/** A class counts as held once attendance was opened and closed AND at least one student has a record (checked in,
+    or marked by the teacher). A date that was added or closed with nobody recorded was never really taken, so nobody is absent. */
+export const wasHeld = (session: Session | undefined) => Boolean(session?.closedAt && Object.keys(session.records).length > 0)
+
 export function statusOf(session: Session | undefined, studentId: string): DisplayStatus {
   const record = session?.records[studentId]
   if (record) return record.status
-  return session?.closedAt ? 'absent' : 'waiting'
+  return wasHeld(session) ? 'absent' : 'waiting'
 }
 
 export function summarize(session: Session | undefined, roster: string[]) {
@@ -336,7 +340,7 @@ export function summarize(session: Session | undefined, roster: string[]) {
 
 /** Share of closed sessions a student attended (present or late). */
 export function studentRate(sessions: Session[], courseId: string, studentId: string, since = 0) {
-  const closed = sessions.filter(session => session.courseId === courseId && session.closedAt && session.closedAt >= since)
+  const closed = sessions.filter(session => session.courseId === courseId && wasHeld(session) && session.closedAt! >= since)
   if (!closed.length) return null
   const attended = closed.filter(session => ['present', 'late'].includes(statusOf(session, studentId))).length
   return { attended, total: closed.length, rate: Math.round((attended / closed.length) * 100) }

@@ -5,6 +5,7 @@
 //   username is listed in VITE_B1ATTEND_TEACHERS (comma separated). GUESS until a b1attend role table exists.
 import { useSyncExternalStore } from 'react'
 import { readServiceProfiles } from '../../account/serviceProfiles'
+import { apiLogin, apiLogout, onAccountChange, refreshAccount, type ApiMe } from '../../../shared/session'
 import type { Modality } from './mock'
 import { clearAttendanceCache, removeAccountData } from './store'
 
@@ -64,12 +65,7 @@ function setSession(next: B1attendSession | null) {
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 export const useB1attendSession = () => useSyncExternalStore(subscribe, () => session)
 
-type ApiAccount = {
-  id: string; full_name: string; email: string | null; avatar?: string | null; username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean
-  student?: { university: string; student_id: string; program: string } | null // b1attend.profiles
-}
-
-function fromApi(me: ApiAccount): B1attendSession {
+function fromApi(me: ApiMe): B1attendSession {
   const teacher = teacherLogins.includes((me.email ?? '').toLowerCase()) || teacherLogins.includes(me.username.toLowerCase())
   const enrolled: Modality[] = [...(me.palm_enrolled ? ['palm' as const] : []), ...(me.face_enrolled ? ['face' as const] : [])]
   const base = { mode: 'api' as const, name: me.full_name, email: me.email ?? me.username, userId: me.id, avatar: me.avatar, enrolled, b1attendActive: me.services.includes('b1attend') }
@@ -93,19 +89,9 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
     setSession({ mode: 'demo', role, name, email, teacherId, studentId, enrolled, b1attendActive: true })
     return { ok: true }
   }
-  let response: Response
-  try {
-    response = await fetch('/api/auth/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-      body: JSON.stringify({ login, password }),
-    })
-  } catch {
-    return { ok: false, reason: 'network' }
-  }
-  if (response.status === 401 || response.status === 422) return { ok: false, reason: 'bad_credentials' }
-  if (response.status === 429) return { ok: false, reason: 'too_many_requests' }
-  if (!response.ok) return { ok: false, reason: 'network' }
-  setSession(fromApi(await response.json()))
+  const result = await apiLogin(login, password)
+  if (!result.ok) return { ok: false, reason: result.reason }
+  setSession(fromApi(result.me))
   return { ok: true }
 }
 
@@ -147,25 +133,34 @@ export function startTeacherDemo(teacherId: string) {
   setSession({ mode: 'demo', role: 'teacher', name: teacher.name, email: teacher.email, teacherId: teacher.teacherId, enrolled: [], b1attendActive: true })
 }
 
+/** Leaves the teacher demo and gives the signed-in BioOne account its own session back (if there is one). */
+export async function endTeacherDemo() {
+  if (session?.mode !== 'demo' || session.role !== 'teacher') return
+  setSession(null)
+  await refreshAccount()
+}
+
 export async function signOut() {
   const current = session
   setSession(null)
   clearAttendanceCache()
-  if (current?.mode === 'api') await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+  if (current?.mode === 'api') await apiLogout()
 }
 
 /** Re-reads the backend account (enrollment flags, services). Call after palm/face enrollment. */
 export async function refreshB1attendSession() {
   if (session?.mode !== 'api') return
-  try {
-    const response = await fetch('/api/auth/me', { credentials: 'same-origin' })
-    if (response.status === 401) setSession(null)
-    else if (response.ok) setSession(fromApi(await response.json()))
-  } catch { /* offline: keep the cached session */ }
+  await refreshAccount()
 }
 
-// A stored backend session may have expired or been revoked: check once per page load.
-void refreshB1attendSession()
+// The BioOne login is shared: signing in or out in B1Pay (or on /login) reaches this store through the same event.
+// A teacher demo session is separate from the account and is never replaced by it.
+onAccountChange(me => {
+  if (me) { if (session?.mode !== 'demo') setSession(fromApi(me)) }
+  else if (session?.mode === 'api') { setSession(null); clearAttendanceCache() }
+})
+// The cookie is the truth: check once per page load, even if this tab has no cached student session yet.
+if (session?.mode !== 'demo') void refreshAccount()
 
 /** Demo teachers have no backend account: their profile edits only change this browser tab's session. */
 export function updateDemoProfile(input: { name: string; email: string }) {

@@ -8,7 +8,8 @@ export const route = {
   path: product.path,
   children: [
     { Component: Layout, children: [{ index: true, Component: Overview }] },
-    { path: 'login', lazy: async () => ({ Component: (await import('./Login')).Login }) },
+    // One BioOne sign-in for every product: the old product login URLs forward to it.
+    { path: 'login', loader: () => redirect('/login?from=b1pay') },
     // The merchant terminal (demo). Kept inside the site shell; it is the shop's screen, not the customer's app.
     { path: 'demo-pos', lazy: async () => ({ Component: (await import('./PosPage')).PosPage }) },
   ],

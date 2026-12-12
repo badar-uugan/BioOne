@@ -301,3 +301,7 @@
   .pw-set-row { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { .pw-skel { animation: none; } .pw-bars i, .pw-cat-main b { transition: none; } }
+
+/* The wallet card's fingerprint tile follows the B1Pay blue instead of grey. */
+.pw:not(.ba) .pw-rcard { --rc-tile: rgb(79 140 255 / 20%); --rc-tile-edge: rgb(160 195 255 / 36%); --rc-tile-highlight: rgb(255 255 255 / 18%); --rc-muted: #8fb6ff; }
+.pw:not(.ba) .pw-rcard .reflective-card__tile { background: rgb(79 140 255 / 20%); color: #8fb6ff; }

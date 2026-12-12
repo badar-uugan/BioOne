@@ -1,6 +1,7 @@
 import { useLanguage } from './language'
-import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { GraduationCap, Globe, ScanLine } from 'lucide-react'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
 import CardNav, { type CardNavItem } from '../components/CardNav'
 import { BrandContent, Logo } from '../shared/Logo'
@@ -9,6 +10,7 @@ import { activeProducts, products } from './products'
 import { useSession } from '../features/b1pay/data/accounts'
 import { useB1attendSession } from '../features/b1attend/data/auth'
 import { ProductName } from '../shared/ProductName'
+import { NavActions } from '../shared/NavActions'
 
 function NavLinkAdapter({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href?: string }) {
   if (!href || /^(?:[a-z]+:)?\/\//i.test(href) || href.startsWith('mailto:') || href.startsWith('tel:')) {
@@ -20,13 +22,23 @@ function NavLinkAdapter({ href, children, ...props }: AnchorHTMLAttributes<HTMLA
 const titles: Record<string, string> = {
   '/': 'Payments and attendance with your palm or face',
   '/register': 'Register',
+  '/login': 'Sign in',
   '/demo-pos': 'B1Pay POS',
   '/b1pay/demo-pos': 'B1Pay POS',
+  '/b1attend/demo-teacher': 'B1Attend teacher demo',
+}
+
+function TryTile({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+  return (
+    <span className="nav-tile">
+      <span className="nav-tile-icon" aria-hidden="true">{icon}</span>
+      <span className="nav-tile-text"><strong>{title}</strong><small>{text}</small></span>
+    </span>
+  )
 }
 
 function Navigation() {
   const { language, setLanguage, t } = useLanguage()
-  const nextLanguage = language === 'mn' ? 'en' : 'mn'
   const { pathname, hash } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -46,13 +58,14 @@ function Navigation() {
   const paySession = useSession()
   const attendSession = useB1attendSession()
   const hasPay = Boolean(paySession?.account.services.includes('b1pay'))
-  const hasAttend = Boolean(attendSession) || Boolean(paySession?.account.services.includes('b1attend'))
+  // A demo teacher is not an account: only a student session (or a Pay account with B1Attend) has a B1Attend dashboard.
+  const hasAttend = attendSession?.role === 'student' || Boolean(paySession?.account.services.includes('b1attend'))
   const dashboards = [
     ...(hasPay ? [{ name: 'B1Pay', href: '/b1pay/dashboard' }] : []),
     ...(hasAttend ? [{ name: 'B1Attend', href: '/b1attend/dashboard' }] : []),
   ]
 
-  const ownEntries = [...activeProducts.map(product => `${product.path}/login`), '/b1pay/demo-pos']
+  const ownEntries = [...activeProducts.map(product => `${product.path}/login`), '/b1pay/demo-pos', '/b1attend/demo-teacher']
 
   const items: CardNavItem[] = [
     {
@@ -60,7 +73,24 @@ function Navigation() {
       links: [
         { label: t('Home'), href: '/', active: currentLink === '/' },
         { label: t('Solutions'), href: '/#solutions', active: currentLink === '/#solutions' },
-        { label: t('Demo POS'), href: '/b1pay/demo-pos', active: currentLink === '/b1pay/demo-pos' },
+      ],
+    },
+    {
+      label: t('Try it'),
+      className: 'nav-try',
+      links: [
+        {
+          label: t('Demo POS'),
+          href: '/b1pay/demo-pos',
+          active: currentLink === '/b1pay/demo-pos',
+          content: <TryTile icon={<ScanLine size={20} />} title={t('Demo POS')} text={t('Biometric payment')} />,
+        },
+        {
+          label: t('Teacher demo'),
+          href: '/b1attend/demo-teacher',
+          active: currentLink === '/b1attend/demo-teacher',
+          content: <TryTile icon={<GraduationCap size={20} />} title={t('Teacher demo')} text={t('Attendance system')} />,
+        },
       ],
     },
     {
@@ -74,37 +104,20 @@ function Navigation() {
           && !ownEntries.includes(currentLink),
       })),
     },
-    dashboards.length
-      ? {
-        label: t('My account'),
-        links: dashboards.map(({ name, href }) => ({
-          label: name,
-          content: <ProductName name={name} />,
-          href,
-          active: currentLink === href,
-        })),
-      }
-      : {
-        label: t('Sign in'),
-        links: activeProducts.map((product) => ({
-          label: product.name,
-          content: <ProductName name={product.name} />,
-          href: `${product.path}/login`,
-          active: currentLink === `${product.path}/login`,
-        })),
-      },
+    // Signed in, the grid icon and the account menu in the bar replace the old "My account" group.
+    ...(dashboards.length ? [] : [{
+      label: t('Sign in'),
+      links: activeProducts.map((product) => ({
+        label: product.name,
+        content: <ProductName name={product.name} />,
+        href: `${product.path}/login`,
+        active: currentLink === `${product.path}/login`,
+      })),
+    }]),
   ]
 
-  const languageSwitch = (
-    <button
-      className="language-switch"
-      type="button"
-      aria-label={nextLanguage === 'en' ? 'EN · Англи хэл рүү солих' : 'МН · Switch to Mongolian'}
-      onClick={() => setLanguage(nextLanguage)}
-    >
-      {nextLanguage === 'en' ? 'EN' : 'МН'}
-    </button>
-  )
+  // Signed in: the Dashboard button gives way to the glass group of language, solutions grid and account menu (one sign-in for both products).
+  const account = paySession?.account ?? (attendSession?.role === 'student' ? { name: attendSession.name, email: attendSession.email } : null)
 
   return (
     <header className="nav-card">
@@ -113,15 +126,15 @@ function Navigation() {
         logoAlt={t('BioOne home')}
         logoHref="/"
         items={items}
-        cta={dashboards.length
-          ? { label: t('Dashboard'), href: dashboards[0].href }
+        cta={dashboards.length && account
+          ? undefined
           : pathname === '/register' ? undefined : {
             label: t('Register'),
             href: registrationLink(pathname),
           }}
         theme="dark"
         surface="glass"
-        openOn="hover"
+        openOn="click"
         cardEffect="fade"
         stagger={0.035}
         bounce={0.04}
@@ -134,7 +147,18 @@ function Navigation() {
         closeText={t('Close')}
         openMenuLabel={t('Open menu')}
         closeMenuLabel={t('Close menu')}
-        utility={languageSwitch}
+        utility={dashboards.length && account ? (
+          <span className="nav-actions-dark" data-theme="dark" onClick={() => setMenuOpen(false)}><NavActions showLanguage={false} /></span>
+        ) : undefined}
+        footer={(
+          <>
+            <span className="nav-lang-label"><Globe size={18} aria-hidden="true" />{t('Language')}</span>
+            <span className="nav-lang-pills" role="group" aria-label={t('Language')}>
+              <button type="button" aria-pressed={language === 'mn'} onClick={() => setLanguage('mn')}>MN</button>
+              <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+            </span>
+          </>
+        )}
         open={menuOpen}
         onOpenChange={setMenuOpen}
         linkComponent={NavLinkAdapter}

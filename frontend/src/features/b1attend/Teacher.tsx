@@ -6,7 +6,7 @@ import { useB1attendLanguage as useLanguage } from './i18n'
 import { coursesOfTeacher, findTeacher, isToday, SESSION_KINDS, type Course, type DisplayStatus, type Session, type SessionKind, type Status } from './data/mock'
 import {
   addSessionOn, closeSession, findStudent, joinedAt, openSession, openSessionFor, removeFromRoster, rosterOf, sessionsFor, setStatus, statusOf, studentRate,
-  summarize, useBackendError, useCourseSync, useExcuses, useLinked, useRosterEdits, useSessions,
+  summarize, useBackendError, wasHeld, useCourseSync, useExcuses, useLinked, useRosterEdits, useSessions,
 } from './data/store'
 import { Scanner } from './checkin/Terminal'
 import { buildTerm, dateKey, monthGroups, sessionInWeek, weekKeyOf, type Term } from './data/term'
@@ -130,6 +130,11 @@ export function Teacher({ teacherId }: { teacherId: string }) {
             <div className="session-status" aria-live="polite">
               <span>{statusText}</span>
               <strong>{attended} / {total} {t('checked in')}</strong>
+              {open && session === open && (
+                <button type="button" className="b1attend-btn is-close" onClick={() => { closeSession(open.id); setCameraOpen(false) }}>
+                  <Lock size={15} aria-hidden="true" />{t('Close check-in')}
+                </button>
+              )}
             </div>
             {open && session === open && cameraOpen && total === 0 && (
               <p className="b1attend-hint">{t('Add students first: the camera searches only the students on this class roster.')}</p>
@@ -194,9 +199,9 @@ export function Teacher({ teacherId }: { teacherId: string }) {
                         </button>
                         {session && (
                           <select aria-label={`${t('Change attendance')} · ${student.name}`}
-                            value={record?.status ?? (session.closedAt ? 'absent' : '')}
+                            value={record?.status ?? (wasHeld(session) ? 'absent' : '')}
                             onChange={event => setStatus(session.id, student.id, (event.target.value || null) as Status | null)}>
-                            {!session.closedAt && <option value="">{t('Waiting')}</option>}
+                            {!wasHeld(session) && <option value="">{t('Waiting')}</option>}
                             {editable.map(key => <option key={key} value={key}>{t(statusLabels[key])}</option>)}
                           </select>
                         )}

@@ -13,6 +13,7 @@ export interface CardNavItem {
   label: string
   description?: string
   bgColor?: string
+  className?: string
   textColor?: string
   links: CardNavLink[]
 }
@@ -45,6 +46,7 @@ export interface CardNavProps {
   openMenuLabel?: string
   closeMenuLabel?: string
   utility?: ReactNode
+  footer?: ReactNode
   intro?: boolean
   defaultOpen?: boolean
   open?: boolean

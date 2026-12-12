@@ -221,6 +221,8 @@ Frontend only; no backend or database change.
 - **Known gaps**: the camera, palm and face states and the result card were not checked in a browser with a real camera (the preview pane blocks it); the term matrix and class-level reports were only checked with the three demo students.
 - **B1Pay note**: the PIN prompt on a 10,000 ₮ payment is the anti-splitting rule (recent PIN-less payments within an hour plus the new amount reach 100,000 ₮), not a bug. A 1:N palm payment takes several seconds mainly because the hosted Supabase database is about 0.35 s away per query; the model itself takes about 1 ms. Local Postgres or fewer round trips (`pool_pre_ping`, one connection per step) would help.
 
+- **Home on phones (2026-12-12)**: the "Coming soon" pills of B1Pass and B1Care keep an even 34 px shape (the shared link rule had squashed them), and the two buttons of the "Try it, or open an account" section stack at full width on one line (`home.css`, end of file). Desktop is unchanged.
+
 ### Main site chrome (2026-12-11 to 2026-12-12)
 
 - **Navbar, main site** (`app/Shell.tsx`, `components/CardNav.jsx`, `index.css`): a CardNav pill bar with the logo left and a burger right; the open panel groups Explore, Try it (Demo POS, Teacher demo tiles), Products and Sign in. The "My account" group was removed from the panel. Language lives in the panel footer (MN / EN) while signed out. Signed out the bar shows Register and no account icons. Signed in, the `utility` slot holds `NavActions` (below) in a dark-scheme wrapper (`.nav-actions-dark`, compact 36px group with 28px buttons); a click inside it closes the hover panel, and `.card-nav__panel:has(.lg-menu-card[data-phase])` is set to `overflow: visible` so the Glisse menu is not clipped.

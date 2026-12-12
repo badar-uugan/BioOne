@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Check, Clock, DoorOpen, Hand, RotateCcw, ScanFace, UserX, Users, X } from 'lucide-react'
-import { PalmCapture } from '../../account/PalmCapture'
-import { FaceCapture } from '../../account/FaceCapture'
+import { Check, Clock, DoorOpen, RotateCcw, UserX, Users, X } from 'lucide-react'
+import { AutoCapture } from '../../account/AutoCapture'
+import { ScanVerify } from '../../b1pay/pos/ScanVerify'
 import type { Course, Modality } from '../data/mock'
 import { findStudent, identifyAndCheckIn, openSessionFor, rosterOf, summarize, useLinked, useSessions } from '../data/store'
 import { useFormat } from '../format'
@@ -15,7 +15,7 @@ type Phase =
   | { name: 'scan'; attempt: number; busy: boolean }
   | { name: 'result'; outcome: Outcome; method: Modality; name_?: string; studentId?: string; at?: number; score?: number | null; code?: string }
 
-const RESULT_MS = 4200 // result screen goes back to scanning on its own, like a real door terminal
+const RESULT_MS = 1800 // result screen goes back to scanning on its own, like a real door terminal
 let attemptSeq = 1
 const nextAttempt = () => ++attemptSeq // a new scan attempt restarts the capture
 
@@ -71,11 +71,11 @@ export function Scanner({ course, onLeave }: { course: Course; onLeave: () => vo
     setPhase({ name: 'result', ...next })
   }, [])
 
-  async function identify(samples: string[], attempt: number) {
+  async function identify(samples: string[], how: Modality, attempt: number) {
     if (!sessionId) return
     feedback.scan()
     setPhase({ name: 'scan', attempt, busy: true })
-    const how = live.current.modality
+    setModality(how)
     const result = await identifyAndCheckIn(sessionId, how, samples)
     if (result.kind === 'ok' || result.kind === 'late' || result.kind === 'already') {
       setGallery(result.gallery)
@@ -96,12 +96,6 @@ export function Scanner({ course, onLeave }: { course: Course; onLeave: () => vo
     return () => clearTimeout(timer)
   }, [phase])
 
-  const switchModality = (next: Modality) => {
-    setModality(next)
-    feedback.prompt(next === 'palm' ? 'place_palm' : 'look_camera', language)
-    setPhase({ name: 'scan', attempt: nextAttempt(), busy: false })
-  }
-
   const anim = reduce ? {} : { initial: { opacity: 0, y: 12, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: -12, scale: 0.98 } }
   const good = phase.name === 'result' && (phase.outcome === 'ok' || phase.outcome === 'late' || phase.outcome === 'already')
 
@@ -111,7 +105,7 @@ export function Scanner({ course, onLeave }: { course: Course; onLeave: () => vo
         <section className={`service-panel pay-panel pos-terminal b1attend-term-panel is-${phase.name}`} aria-labelledby="term-title">
           <div className="panel-bar">
             <span><DoorOpen size={18} aria-hidden="true" /> {course.code} · {t(course.room)}</span>
-            <span className="pos-sim-badge is-real">{t(modality === 'face' ? 'Real face recognition' : 'Real palm recognition')}</span>
+            <span className="pos-sim-badge is-real">{t('Real palm and face recognition')}</span>
           </div>
           <div className="b1attend-term-bar">
             <span><Users size={14} aria-hidden="true" /> {attended}/{total} {t('checked in')}</span>
@@ -122,30 +116,18 @@ export function Scanner({ course, onLeave }: { course: Course; onLeave: () => vo
               <motion.div key={phase.name === 'result' ? `r-${phase.outcome}` : 'scan'} className="pos-stage" {...anim} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
                 {phase.name === 'scan' && (
                   <div>
-                    <h2 id="term-title">{t(modality === 'palm' ? 'Show your open palm to the camera' : 'Look at the camera')}</h2>
+                    <h2 id="term-title">{t('Show your palm or look at the camera')}</h2>
                     <p className="pos-copy">{t(course.title)}</p>
                     {!phase.busy ? (
-                      <div className="pos-palmcap">{modality === 'face'
-                        ? <FaceCapture key={phase.attempt} needed={2} onDone={samples => void identify(samples, phase.attempt)} onCancel={onLeave} />
-                        : <PalmCapture key={phase.attempt} needed={2} onDone={samples => void identify(samples, phase.attempt)} onCancel={onLeave} />}</div>
+                      <div className="pos-palmcap">
+                        <AutoCapture key={phase.attempt} needed={2} onDone={(samples, how) => void identify(samples, how, phase.attempt)} onCancel={onLeave} />
+                      </div>
                     ) : (
-                      <div className={`pos-viewfinder is-${modality}`} data-busy="true">
-                        <div className="pos-guide" aria-hidden="true">
-                          {modality === 'palm' ? <Hand size={56} strokeWidth={1.2} /> : <ScanFace size={56} strokeWidth={1.2} />}
-                        </div>
-                        {!reduce && <div className="pos-scanline" aria-hidden="true" />}
-                        <p className="pos-vf-status">{t('1:N search across {n} students of this class…').replace('{n}', String(gallery || registered || total))}</p>
+                      <div className="ba-verify">
+                        <ScanVerify kind={modality} state="busy"
+                          label={t('1:N search across {n} students of this class…').replace('{n}', String(gallery || registered || total))} />
                       </div>
                     )}
-                    <div className="pos-scan-foot">
-                      <div className="pos-modality" role="radiogroup" aria-label={t('Method')}>
-                        {(['palm', 'face'] as const).map(m => (
-                          <button key={m} type="button" role="radio" aria-checked={modality === m} onClick={() => switchModality(m)}>
-                            {m === 'palm' ? <Hand size={16} /> : <ScanFace size={16} />} {t(m === 'palm' ? 'Palm' : 'Face')}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                     <p className="pos-fineprint">{t('Frames are not stored. Only a palm or face crop is sent, and only this class roster is searched.')}</p>
                   </div>
                 )}

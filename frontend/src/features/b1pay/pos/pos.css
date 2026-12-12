@@ -38,12 +38,6 @@
 .pt-steps li:not(:last-child)::after { content: ""; width: 10px; height: 1px; background: #47618c; flex: none; }
 .pt-steps li.is-done:not(:last-child)::after { background: var(--pt-blue); }
 
-.pt-customer { display: grid; gap: .2rem; padding: .8rem .9rem; border-radius: 16px; background: linear-gradient(135deg, #1b3b39, var(--pt-card)); border: 1px solid #8fe3c055; }
-.pt-customer small { color: var(--pt-soft); font-size: .74rem; }
-.pt-customer strong { font-size: 1.1rem; overflow-wrap: anywhere; }
-.pt-checks { display: flex; gap: .8rem; color: #8ea3c4; font-size: .8rem; }
-.pt-checks i { display: inline-flex; align-items: center; gap: .25rem; font-style: normal; }
-.pt-checks i.is-ok { color: #8fe3c0; }
 .pt-cancel { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 46px; border-radius: 12px; border: 1px solid #47618c; color: #d2e2ff; font-weight: 600; }
 .pt-cancel:hover { border-color: #f0a48f; color: #ffc5bc; }
 .pt-fine { color: #8ea3c4; font-size: .76rem; line-height: 1.45; }

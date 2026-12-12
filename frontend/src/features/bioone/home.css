@@ -357,11 +357,6 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
   background: #b7e8df;
   box-shadow: 0 8px 0 rgb(183 232 223 / 52%);
 }
-.future-card {
-  grid-column: span 2;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  min-height: 212px;
-}
 /* Desktop: Solutions and everything below share one narrower content width. */
 @media (min-width: 851px) {
   .solution-block .container,
@@ -371,33 +366,34 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
 /* Desktop: compact cards, shorter than the default so the section reads as a tidy grid. */
 @media (min-width: 851px) {
   .core-card { min-height: clamp(210px, 17vw, 240px); }
-  .future-card { min-height: clamp(132px, 10.5vw, 150px); }
   .core-copy { padding-block: clamp(18px, 2vw, 26px); }
   .core-copy h3 { margin-block: 6px 8px; }
-  .core-card:not(.future-card) .core-copy h3 { font-size: clamp(32px, 3.4vw, 46px); }
+  .core-card .core-copy h3 { font-size: clamp(32px, 3.4vw, 46px); }
   .core-copy .core-link { margin-top: 14px; }
   .core-card .solution-art { padding-block: 10px; }
-  .core-card:not(.future-card) .solution-object-pivot { width: min(100%, 150px); }
+  .core-card .solution-object-pivot { width: min(100%, 150px); }
 }
-.future-card[data-tone="coral"] { --product-accent: #ffcbc8; --product-tint: 234 117 127; }
-.future-card[data-tone="sky"] { --product-accent: #bfeaff; --product-tint: 96 173 233; }
-.future-card[data-tone="amber"] { --product-accent: #ffe5a6; --product-tint: 229 168 73; }
-.future-card .core-copy .core-category { color: #b8cce8; }
-.future-card .core-copy h3 { font-size: clamp(28px, 3.2vw, 43px); overflow-wrap: anywhere; }
-@media (min-width: 851px) { .future-card .core-copy h3 { font-size: clamp(24px, 2.4vw, 32px); } }
-.future-card .core-copy p { overflow-wrap: anywhere; }
-.future-art {
-  display: grid;
-  place-items: center;
-  width: min(100%, 76px);
-  aspect-ratio: 1;
-  border: 1px solid rgb(var(--product-tint) / 36%);
-  border-radius: 18px;
-  background: linear-gradient(145deg, rgb(var(--product-tint) / 23%), rgb(var(--product-tint) / 8%));
-  box-shadow: inset 0 1px 0 rgb(238 247 255 / 18%);
-  color: var(--product-accent);
+.future-card[data-tone="yellow"] { --product-accent: #ffe8a3; --product-tint: 236 176 40; }
+.future-card[data-tone="red"] { --product-accent: #ffc2c6; --product-tint: 232 72 88; }
+.future-card[data-tone="yellow"] .solution-object {
+  --object-y: -20deg; --object-roll: -8deg;
+  --object-face: linear-gradient(145deg, #e0a92f, #9a6a14 64%, #77510f);
+  --object-edge: #c09133;
 }
-.future-art svg { width: 44%; height: auto; stroke-width: 1.9; }
+.future-card[data-tone="red"] .solution-object {
+  --object-y: 20deg; --object-roll: 8deg;
+  --object-face: linear-gradient(145deg, #e0505c, #a02634 64%, #7b1c28);
+  --object-edge: #c4525d;
+}
+.future-card .solution-object-palm { color: #fff3d0; }
+.future-card[data-tone="red"] .solution-object-details { background: #ffd0d3; box-shadow: 0 8px 0 rgb(255 208 211 / 52%); }
+.future-card[data-tone="yellow"] .solution-object-details { background: #fff0c2; box-shadow: 0 8px 0 rgb(255 240 194 / 52%); }
+.core-soon {
+  padding: 5px 12px; border: 1px solid rgb(var(--product-tint) / 45%); border-radius: 999px;
+  background: rgb(var(--product-tint) / 14%); font-size: 12.5px;
+}
+/* B1Care is the furthest out: a little quieter than the other three. */
+.future-card[data-tone="red"] { filter: saturate(.8); }
 @media (prefers-reduced-motion: no-preference) {
   a.core-card { transition: transform 150ms var(--ease), border-color 150ms ease; }
   .core-card::after { transition: opacity 220ms ease; }
@@ -449,7 +445,6 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
 @media (651px <= width < 1000px) {
   .core-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .core-card { grid-column: span 2; }
-  .future-card:last-child { grid-column: 2 / span 2; }
 }
 @media (max-width:850px) {
   .intro-text h1 { font-size: clamp(36px, 5.8vw, 50px); }
@@ -532,11 +527,6 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
     font-size: clamp(12px, 2.7vw, 14px);
   }
   .core-card .core-link svg { width: 13px; height: 13px; }
-  .future-card { border-radius: 14px; }
-  .future-card > .solution-art { height: clamp(49px, 13vw, 66px); }
-  .future-card .future-art { width: clamp(34px, 8vw, 46px); border-radius: 11px; }
-  .future-card > .core-copy { align-items: center; padding: 0 clamp(6px, 1.5vw, 10px) 10px; text-align: center; }
-  .future-card .core-copy h3 { margin-block: 4px 5px; font-size: clamp(16px, 3.5vw, 23px); }
   .research-heading p { margin-block-start: 8px; }
   .research-topics { gap: clamp(6px, 1.6vw, 12px); }
   .research-card { border-radius: 14px; }

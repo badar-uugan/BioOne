@@ -1,0 +1,384 @@
+/* B1Attend student dashboard. It reuses the B1Pay wallet shell (wallet.css: .pw-top, .pw-tabs, .pw-bottom, .pw-card, …)
+   and only swaps the palette to B1Attend green and adds the attendance pieces. Scoped to .pw.ba. */
+.pw.ba { --service-accent: var(--accent); --accent-ink: #fff; }
+.pw.ba[data-theme="dark"] {
+  --bg: #0a1712; --panel: #142820; --panel2: #1b3429; --line: #25402f; --text: #eef8f2; --muted: #8fb0a0; --accent: #10b981; --accent-ink: #03231a;
+  --ok: #34d399; --bad: #f0707a; --fill: rgb(255 255 255 / 6%); --fill-line: rgb(255 255 255 / 13%);
+  --st-present: #34d399; --st-late: #f5b14a; --st-absent: #f0707a; --st-excused: #7ea2ff;
+  --b1attend-present: #34d399; --b1attend-late: #f5b14a; --b1attend-absent: #f0707a; --b1attend-excused: #7ea2ff;
+  --b1attend-present-bg: rgb(52 211 153 / 14%); --b1attend-late-bg: rgb(245 177 74 / 14%); --b1attend-absent-bg: rgb(240 112 122 / 14%); --b1attend-excused-bg: rgb(126 162 255 / 14%);
+}
+.pw.ba[data-theme="light"] {
+  --bg: #f0f6f2; --panel: #fff; --panel2: #e6f1ea; --line: #d5e5db; --text: #0f2a20; --muted: #55705f; --accent: #047857; --accent-ink: #fff;
+  --ok: #047857; --bad: #b3402b; --hero-ink: #0f2a20; --hero-soft: rgb(15 42 32 / 66%);
+  --st-present: #047857; --st-late: #9a5f00; --st-absent: #b3402b; --st-excused: #34507f;
+  --b1attend-present: #047857; --b1attend-late: #8a5600; --b1attend-absent: #a33a28; --b1attend-excused: #34507f;
+  --b1attend-present-bg: #e1f4eb; --b1attend-late-bg: #fff2d6; --b1attend-absent-bg: #fde7e2; --b1attend-excused-bg: #e6edfb;
+}
+.pw.ba .pname { --pname-blue: var(--accent); }
+.ba .pw-brand { --pname-blue: var(--st-present); }
+
+/* Home */
+.ba-home { grid-template-areas: "hero main" "card main"; grid-template-rows: auto 1fr; }
+.ba-home .pw-sheet { display: contents; }
+.ba-main { grid-area: main; display: grid; gap: 1.2rem; min-width: 0; align-content: start; }
+.ba-idcard { grid-area: card; min-width: 0; }
+.ba-sub { display: block; margin-top: .25rem; color: var(--muted); font-size: .84rem; }
+.ba-badge { display: inline-flex; align-items: center; gap: .35rem; flex: none; padding: .3rem .7rem; border-radius: 999px; background: var(--fill); border: 1px solid var(--fill-line); color: var(--muted); font-size: .78rem; font-weight: 650; white-space: nowrap; }
+.ba-badge.is-on { color: var(--st-present); background: color-mix(in srgb, var(--st-present) 13%, transparent); border-color: color-mix(in srgb, var(--st-present) 30%, transparent); }
+.ba-rate { display: flex; align-items: center; gap: 1.1rem; }
+.ba-rate > div { display: grid; gap: .1rem; min-width: 0; }
+.ba-rate span { color: var(--muted); font-size: .9rem; }
+.ba-rate strong { font-size: 1.7rem; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ba-rate small { color: var(--muted); font-size: .82rem; }
+.ba-ring { flex: none; }
+.ba-ring-track { fill: none; stroke: var(--fill-line); stroke-width: 9; }
+.ba-ring-fill { fill: none; stroke: var(--st-present); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.22, 1, .36, 1); }
+.ba-ring-text { fill: var(--text); font-size: 25px; font-weight: 680; font-variant-numeric: tabular-nums; }
+
+.ba-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.ba-stat { gap: .2rem; }
+.ba-stat span { color: var(--muted); font-size: .86rem; }
+.ba-stat strong { font-size: 2rem; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ba-stat small { color: var(--muted); font-size: .78rem; }
+.ba-stat.is-bad strong { color: var(--st-absent); }
+
+.ba-list { display: grid; gap: .1rem; }
+.ba-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 56px; padding: .55rem .6rem; border-radius: 14px; transition: background .15s; }
+a.ba-row:hover { background: var(--fill); }
+.ba-row + .ba-row, .ba-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.ba-row-main { display: grid; gap: .1rem; min-width: 0; flex: 1; }
+.ba-row-main strong { font-size: .96rem; font-weight: 620; overflow-wrap: anywhere; }
+.ba-row-main small, .ba-muted { color: var(--muted); font-size: .82rem; }
+.ba-live { display: inline-flex; align-items: center; gap: .4rem; color: var(--st-present); font-size: .82rem; font-weight: 650; white-space: nowrap; }
+.ba-live i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: ba-pulse 1.6s infinite; }
+@keyframes ba-pulse { 50% { opacity: .3; } }
+.ba-status { display: inline-flex; align-items: center; gap: .3rem; flex: none; padding: .22rem .65rem; border-radius: 999px; font-size: .76rem; font-weight: 650; white-space: nowrap; background: var(--fill); color: var(--muted); }
+.ba-status.is-present { background: var(--b1attend-present-bg); color: var(--b1attend-present); }
+.ba-status.is-late { background: var(--b1attend-late-bg); color: var(--b1attend-late); }
+.ba-status.is-absent { background: var(--b1attend-absent-bg); color: var(--b1attend-absent); }
+.ba-status.is-excused { background: var(--b1attend-excused-bg); color: var(--b1attend-excused); }
+
+/* Week bars */
+.ba-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; align-items: end; height: 170px; }
+.ba-bars li { display: grid; grid-template-rows: 1fr auto; gap: .4rem; height: 100%; justify-items: center; }
+.ba-bar-col { display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 34px; border-radius: 10px; background: var(--fill); overflow: hidden; }
+.ba-bar-col i { display: block; width: 100%; height: var(--h); min-height: 4px; border-radius: 10px; background: var(--st-present); transition: height .6s cubic-bezier(.22, 1, .36, 1); }
+.ba-bar-col i.is-low { background: var(--st-late); }
+.ba-bar-col i.is-none { background: transparent; }
+.ba-bars small { color: var(--muted); font-size: .76rem; }
+.ba-bars .is-today small { color: var(--text); font-weight: 700; }
+
+/* Classes */
+.ba-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.ba-grid.is-wide { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.ba-grid a { display: block; height: 100%; }
+.ba-course { gap: .35rem; height: 100%; }
+.ba-code { display: inline-flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .78rem; font-weight: 650; letter-spacing: .02em; }
+.ba-code em { font-style: normal; padding: .1rem .5rem; border-radius: 999px; background: color-mix(in srgb, var(--st-present) 16%, transparent); color: var(--st-present); }
+.ba-course strong { font-size: 1.02rem; font-weight: 650; overflow-wrap: anywhere; }
+.ba-course-rate { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-top: .5rem; }
+.ba-course-rate b { font-size: 1.7rem; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ba-course-rate small { color: var(--muted); font-size: .8rem; }
+.ba-bar { display: block; height: 6px; border-radius: 999px; background: var(--fill-line); overflow: hidden; }
+.ba-bar i { display: block; height: 100%; border-radius: inherit; background: var(--st-present); }
+.ba-bar i[data-low] { background: var(--st-late); }
+.ba-courses { display: grid; gap: .9rem; }
+.ba-courses .pw-card-head h2 { font-size: 1.15rem; }
+
+/* Schedule */
+.ba-week-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.ba-day.is-today { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--st-present) 55%, transparent); }
+.ba-time { flex: none; min-width: 3.4rem; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--st-present); }
+.ba-room { display: inline-flex; align-items: center; gap: .3rem; flex: none; color: var(--muted); font-size: .8rem; }
+
+/* Attendance */
+.ba-att-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1rem; align-items: stretch; }
+.ba-ring-card { grid-auto-flow: column; justify-content: start; align-items: center; gap: 1.2rem; }
+.ba-ring-card > div { display: grid; gap: .15rem; }
+.ba-big { font-size: 1.8rem; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ba-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.ba-tile { gap: .15rem; padding: 1rem 1.1rem; }
+.ba-tile span { color: var(--muted); font-size: .84rem; }
+.ba-tile strong { font-size: 1.7rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+.ba-tile.is-present strong { color: var(--st-present); } .ba-tile.is-late strong { color: var(--st-late); }
+.ba-tile.is-absent strong { color: var(--st-absent); } .ba-tile.is-excused strong { color: var(--st-excused); }
+
+
+/* Settings */
+.ba-set-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.ba-set-card { position: sticky; top: 1rem; }
+.ba-bio .ba-row { min-height: 52px; }
+.ba-ok, .ba-missing { display: inline-flex; align-items: center; gap: .3rem; font-style: normal; font-size: .82rem; font-weight: 650; white-space: nowrap; }
+.ba-ok { color: var(--st-present); } .ba-missing { color: var(--st-late); }
+.ba-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ba .b1attend-ghost.is-danger { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 1.2rem; border-radius: 12px; background: var(--fill); border: 1px solid var(--fill-line); color: var(--st-absent); font-weight: 650; font-size: 1rem; }
+.ba .b1attend-ghost.is-danger:hover { border-color: var(--st-absent); }
+
+/* Pieces reused from the older B1Attend screens (excuse form, class requests, week table, delete dialog) */
+.ba .b1attend-card { display: grid; gap: .9rem; padding: clamp(1rem, 2.2vw, 1.4rem); border-radius: 20px; background: var(--panel); border: 1px solid var(--line); color: var(--text); min-width: 0; }
+.ba .b1attend-card h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1.05rem; font-weight: 650; }
+.ba .b1attend-card h2 svg { color: var(--st-present); }
+.ba .b1attend-field { color: var(--muted); font-weight: 560; }
+.ba :is(.b1attend-field input, .b1attend-field select, .b1attend-excuse select, .b1attend-search) { min-height: 48px; border-radius: 12px; border: 1px solid var(--fill-line); background: var(--fill); color: var(--text); font: inherit; }
+.ba .b1attend-search input { color: var(--text); }
+.ba :is(.b1attend-field input, .b1attend-field select):focus-visible { outline: none; border-color: var(--accent); box-shadow: none; }
+.ba .b1attend-excuse { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.ba .b1attend-excuse-reason { grid-column: 1 / -1; }
+.ba .b1attend-btn { min-height: 48px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.ba .b1attend-btn.is-small { min-height: 40px; }
+.ba .b1attend-btn.is-outline { background: var(--fill); color: var(--text); box-shadow: inset 0 0 0 1px var(--fill-line); }
+.ba .b1attend-btn.is-danger { background: var(--st-absent); color: #fff; }
+.ba .b1attend-muted { color: var(--muted); }
+.ba .b1attend-ok, .ba p.b1attend-ok { color: var(--st-present); } .ba .b1attend-error { color: var(--st-absent); }
+.ba .b1attend-class-cards li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 14px; background: var(--fill); box-shadow: none; }
+.ba .b1attend-class-cards small, .ba .b1attend-requests small { color: var(--muted); }
+.ba .b1attend-class-cards .course-code { margin: 0; color: var(--muted); font-size: .76rem; font-weight: 650; }
+.ba .b1attend-requests li { border-color: var(--line); background: var(--fill); }
+.ba .b1attend-requests li.is-pending { border-color: color-mix(in srgb, var(--st-late) 45%, transparent); background: var(--b1attend-late-bg); }
+.ba .b1attend-pill, .ba .b1attend-request-state { background: var(--fill); }
+.ba .b1attend-pill.is-present, .ba .b1attend-pill.is-req-approved, .ba .b1attend-request-state.is-approved { background: var(--b1attend-present-bg); color: var(--b1attend-present); }
+.ba .b1attend-pill.is-late, .ba .b1attend-pill.is-req-pending, .ba .b1attend-request-state.is-pending { background: var(--b1attend-late-bg); color: var(--b1attend-late); }
+.ba .b1attend-pill.is-absent, .ba .b1attend-pill.is-req-rejected, .ba .b1attend-request-state.is-rejected { background: var(--b1attend-absent-bg); color: var(--b1attend-absent); }
+.ba .b1attend-weeks-table th, .ba .b1attend-weeks-table td { border-color: var(--line); }
+.ba .b1attend-weeks-table thead th { background: var(--fill); }
+.ba .b1attend-weeks-table td.is-late, .ba .b1attend-legend-row .is-late { color: var(--st-late); }
+.ba .b1attend-legend-row { margin: 0; }
+.ba .b1attend-card-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.ba .b1attend-modal { background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 24px 60px rgb(0 0 0 / 45%); }
+.ba .b1attend-modal p { color: var(--muted); }
+.ba .b1attend-modal-icon { background: var(--b1attend-absent-bg); color: var(--st-absent); }
+.ba .b1attend-method { display: inline-flex; align-items: center; gap: .25rem; }
+
+@media (min-width: 900px) { .ba-bottom-gap { display: none; } }
+@media (max-width: 899px) {
+  .ba-home { grid-template-areas: "hero" "sheet"; grid-template-rows: none; }
+  .ba-home .pw-sheet { display: grid; }
+  .ba-main, .ba-idcard { grid-area: auto; }
+  .ba-main { gap: 1.1rem; }
+  .ba-set-grid, .ba-att-top { grid-template-columns: minmax(0, 1fr); }
+  .ba-set-card { position: static; }
+  .ba-rate { justify-content: center; }
+  .ba-hero-rate { flex-direction: column; }
+  
+}
+@media (max-width: 640px) {
+  .ba-stats { gap: .6rem; } .ba-stat strong { font-size: 1.6rem; }
+  .ba-grid { grid-template-columns: minmax(0, 1fr); } .ba-week-list { grid-template-columns: minmax(0, 1fr); }
+  .ba-tiles { gap: .6rem; } .ba-ring-card { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .ba-ring-fill, .ba-bar-col i { transition: none; } .ba-live i { animation: none; } }
+
+/* Hello block: the badge sits under the name so a long name keeps the full width. */
+.ba-home .pw-hello { flex-direction: column; align-items: flex-start; gap: .8rem; }
+.ba-home .pw-hello > div { min-width: 0; max-width: 100%; }
+.ba-home .pw-hello h1 { overflow-wrap: break-word; }
+
+
+/* The student card's fingerprint tile follows the B1Attend green instead of the wallet's grey. */
+.ba-idc .reflective-card { --rc-tile: rgb(52 211 153 / 18%); --rc-tile-edge: rgb(167 243 208 / 34%); --rc-tile-highlight: rgb(255 255 255 / 18%); --rc-muted: #7ee8bd; }
+.ba-idc .reflective-card__tile { background: rgb(52 211 153 / 18%); color: #7ee8bd; }
+
+/* Schedule: lecture = green, lab / seminar = amber (by kind, not by class) */
+.ba-sched { --k-lecture: var(--st-present); --k-lab: var(--st-late); }
+.ba-cal { gap: 1.1rem; }
+.ba-cal-head { display: flex; align-items: center; gap: .8rem; }
+.ba-cal-range { flex: 1; text-align: center; display: grid; gap: .1rem; }
+.ba-cal-range h2 { justify-content: center; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.ba-cal-range small { color: var(--muted); }
+.ba-today-btn { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--fill-line); background: var(--fill); font-size: .86rem; font-weight: 600; }
+.ba-legend { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: .84rem; color: var(--muted); }
+.ba-legend li { display: inline-flex; align-items: center; gap: .45rem; }
+.ba-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.ba-legend .is-lecture i { background: var(--k-lecture); } .ba-legend .is-lab i { background: var(--k-lab); }
+
+.ba-grid-week { display: grid; grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr)); gap: 0 .35rem; align-items: start; }
+.ba-gw-head { display: grid; justify-items: center; gap: .1rem; padding: .55rem 0; border-radius: 14px; background: var(--fill); }
+.ba-gw-head small { color: var(--muted); font-size: .78rem; } .ba-gw-head b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.ba-gw-head.is-today { background: color-mix(in srgb, var(--st-present) 18%, transparent); }
+.ba-gw-head.is-today b { color: var(--st-present); }
+.ba-gw-hours { grid-column: 1; grid-row: 2; display: grid; }
+.ba-gw-hours span { color: var(--muted); font-size: .74rem; font-variant-numeric: tabular-nums; transform: translateY(-.5em); }
+.ba-gw-col { position: relative; grid-row: 2; margin-top: 0; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0 calc(64px - 1px), var(--line) calc(64px - 1px) 64px); }
+.ba-block { position: absolute; inset-inline: 3px; display: grid; align-content: start; gap: .1rem; padding: .45rem .6rem; border-radius: 12px; border-left: 4px solid var(--kc); background: color-mix(in srgb, var(--kc) 16%, var(--panel)); color: var(--text); overflow: hidden; transition: transform .15s, box-shadow .15s; }
+.ba-block:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -14px var(--kc); }
+.ba-block.is-lecture, .ba-dl-card.is-lecture { --kc: var(--k-lecture); }
+.ba-block.is-lab, .ba-dl-card.is-lab { --kc: var(--k-lab); }
+.ba-block b { color: var(--kc); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.ba-block strong { font-size: .84rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ba-block small { color: var(--muted); font-size: .74rem; }
+
+.ba-daystrip, .ba-daylist { display: none; }
+.ba-daystrip { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
+.ba-daystrip button { display: grid; justify-items: center; gap: .15rem; padding: .55rem 0 .45rem; border-radius: 14px; background: var(--fill); color: var(--text); border: 0; }
+.ba-daystrip small { color: var(--muted); font-size: .76rem; } .ba-daystrip b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.ba-daystrip i { width: 5px; height: 5px; border-radius: 50%; background: transparent; } .ba-daystrip i.has { background: var(--st-present); }
+.ba-daystrip button.is-today b { color: var(--st-present); }
+.ba-daystrip button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.ba-daystrip button[aria-pressed="true"] small, .ba-daystrip button[aria-pressed="true"] b { color: var(--accent-ink); }
+.ba-daystrip button[aria-pressed="true"] i.has { background: var(--accent-ink); }
+.ba-dl { display: grid; gap: .8rem; margin-top: .6rem; }
+.ba-dl li { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: .8rem; align-items: start; }
+.ba-dl-time { display: grid; gap: .1rem; font-variant-numeric: tabular-nums; } .ba-dl-time b { font-size: 1rem; } .ba-dl-time small { color: var(--muted); font-size: .76rem; }
+.ba-dl-card { display: grid; gap: .3rem; padding: .85rem 1rem; border-radius: 16px; border-left: 4px solid var(--kc); background: color-mix(in srgb, var(--kc) 14%, var(--panel)); }
+.ba-dl-kind { color: var(--kc); font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.ba-dl-card strong { font-size: 1.02rem; font-weight: 650; }
+.ba-dl-card small { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .84rem; }
+
+@media (max-width: 760px) {
+  .ba-grid-week { display: none; }
+  .ba-daystrip { display: grid; } .ba-daylist { display: block; }
+}
+
+.ba-home .pw-hello h1 { text-transform: none; }
+
+/* ---------- Teacher demo (/b1attend/demo-teacher): same shell, instructor content ---------- */
+.ba-t-top { grid-template-columns: auto 1fr; padding-top: 5.5rem; }
+.ba-teacher { min-height: 100vh; }
+.ba-t-title { justify-self: center; display: inline-flex; align-items: center; gap: .45rem; color: var(--hero-ink); font-size: .9rem; font-weight: 600; opacity: .85; }
+.ba-t-page { display: grid; gap: 1.2rem; width: 100%; max-width: 1080px; margin-inline: auto; padding: 1.5rem clamp(1rem, 3vw, 2.4rem) 4rem; align-content: start; }
+.ba-t-intro { display: grid; gap: .4rem; max-width: 46rem; }
+.ba-t-kicker { color: var(--muted); font-size: .86rem; font-weight: 600; }
+.ba-t-intro h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 650; letter-spacing: -.03em; line-height: 1.1; text-transform: none; overflow-wrap: anywhere; }
+.ba-t-lead { color: var(--muted); font-size: 1rem; line-height: 1.55; }
+.ba-t-search { display: flex; align-items: center; gap: .6rem; max-width: 26rem; min-height: 48px; padding: 0 1rem; border-radius: 16px; background: var(--panel); border: 1px solid var(--fill-line); color: var(--muted); }
+.ba-t-search:focus-within { border-color: var(--accent); }
+.ba-t-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; }
+.ba-t-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; list-style: none; margin: 0; padding: 0; }
+.ba-t-picks button { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: .9rem; width: 100%; min-height: 84px; padding: 1rem 1.2rem; border-radius: 22px; background: var(--panel); border: 1px solid var(--fill-line); color: var(--text); font: inherit; text-align: start; cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
+.ba-t-picks button:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.ba-t-picks button:active { transform: scale(.985); }
+.ba-t-picks button > svg { color: var(--muted); }
+.ba-t-avatar { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--st-present) 18%, transparent); color: var(--st-present); font-weight: 650; font-size: .95rem; }
+.ba-t-pick-body { display: grid; gap: .15rem; min-width: 0; }
+.ba-t-pick-body strong { font-size: 1.02rem; font-weight: 650; }
+.ba-t-pick-body small { color: var(--muted); font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-t-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ba-t-none { grid-column: 1 / -1; padding: 1rem; color: var(--muted); }
+.ba-t-foot { color: var(--muted); font-size: .84rem; }
+
+/* Class view: the existing teacher components, laid out like the dashboard cards. */
+.ba-teacher .b1attend-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 1.2rem; align-items: start; margin: 0; }
+.ba-teacher .b1attend-side { position: sticky; top: 1rem; display: grid; gap: .6rem; padding: 1rem; border-radius: 24px; background: var(--panel); border: 1px solid var(--fill-line); box-shadow: none; }
+.ba-teacher .b1attend-label { color: var(--muted); font-size: .86rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.ba-teacher .b1attend-course-list { display: grid; gap: .5rem; }
+.ba-teacher .b1attend-course { display: grid; gap: .15rem; padding: .8rem .9rem; border-radius: 16px; background: var(--fill); border: 1px solid transparent; color: var(--text); transition: border-color .15s, background .15s; }
+.ba-teacher .b1attend-course:hover { border-color: var(--fill-line); }
+.ba-teacher .b1attend-course.is-active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ba-teacher .b1attend-course strong { font-size: .95rem; font-weight: 650; }
+.ba-teacher .b1attend-course small, .ba-teacher .course-code { color: var(--muted); font-size: .78rem; }
+.ba-teacher .service-panel:not(.b1attend-term-panel), .ba-teacher .b1attend-card { border-radius: 24px; background: var(--panel); border: 1px solid var(--fill-line); box-shadow: none; overflow: hidden; }
+.ba-teacher .attendance-panel > .panel-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.4rem; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--text); font-weight: 650; font-size: .9rem; }
+.ba-teacher .attendance-panel > .panel-body { display: grid; gap: 1rem; padding: 1.3rem 1.4rem; }
+.ba-teacher .class-header h2, .ba-teacher .b1attend-card h2 { font-size: 1.4rem; font-weight: 650; letter-spacing: -.02em; }
+.ba-teacher .attendance-panel > .panel-foot { padding: 0 1.4rem 1.1rem; color: var(--muted); font-size: .82rem; }
+.ba-teacher .b1attend-card { padding: 1.2rem 1.4rem; }
+.ba-teacher .session-status { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-radius: 14px; background: color-mix(in srgb, var(--st-present) 14%, transparent); color: var(--text); font-size: .9rem; }
+.ba-teacher .b1attend-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.ba-teacher .b1attend-stats div { display: grid; gap: .2rem; padding: .8rem .9rem; border-radius: 16px; background: var(--fill); }
+.ba-teacher .b1attend-stats dt { color: var(--muted); font-size: .78rem; }
+.ba-teacher .b1attend-stats dd { margin: 0; font-size: 1.5rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+.ba-teacher .b1attend-stats .is-present dd { color: var(--st-present); } .ba-teacher .b1attend-stats .is-late dd { color: var(--st-late); }
+.ba-teacher .b1attend-stats .is-absent dd { color: var(--st-absent); } .ba-teacher .b1attend-stats .is-excused dd { color: var(--st-excused); }
+.ba-teacher .b1attend-chips button, .ba-teacher .b1attend-weekpick button { border-radius: 999px; }
+.ba-teacher .b1attend-chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+
+@media (max-width: 899px) {
+  .ba-teacher .b1attend-grid { grid-template-columns: minmax(0, 1fr); }
+  .ba-teacher .b1attend-side { position: static; }
+  .ba-teacher .b1attend-course-list { grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); overflow-x: auto; padding-bottom: .2rem; }
+  .ba-teacher .b1attend-two { grid-template-columns: minmax(0, 1fr); }
+  .ba-teacher .b1attend-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .ba-t-top { grid-template-columns: auto auto; justify-content: space-between; }
+  .ba-t-title { display: none; }
+  .ba-t-picks { grid-template-columns: minmax(0, 1fr); }
+  .ba-t-picks button { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .ba-t-count { display: none; }
+}
+.ba-teacher .b1attend-two { align-items: start; gap: 1.2rem; }
+.ba-teacher .b1attend-card h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-size: 1.15rem; }
+.ba-teacher .b1attend-card h2 svg { color: var(--accent); }
+.ba-teacher .b1attend-main { gap: 1.2rem; }
+.ba-teacher .class-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.ba-teacher .class-header > div:first-child { min-width: 0; flex: 1 1 14rem; }
+.ba-teacher .b1attend-header-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .ba-teacher .class-header { display: grid; }
+  .ba-teacher .b1attend-header-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .ba-teacher .b1attend-header-actions .b1attend-btn { justify-content: center; min-height: 44px; padding-inline: .6rem; font-size: .88rem; }
+  .ba-teacher .attendance-panel > .panel-body { padding: 1.1rem; }
+}
+.ba-teacher .service-back { --pname-blue: var(--st-present); padding-inline: 0; } .ba-teacher .service-back:hover { color: var(--text); }
+
+/* Camera check-in: a calm dark card in the dashboard's emerald, no device bezel, nothing cut off on phones. */
+.ba-teacher .b1attend-term { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 1rem; margin: 0; }
+.ba-teacher .b1attend-term .pos-device { padding: 0; background: none; box-shadow: none; border-radius: 22px; }
+.ba-teacher .b1attend-term-panel.pay-panel { max-width: none; border-radius: 22px; background: #0d2a24; border: 1px solid rgb(167 243 208 / 14%); overflow: hidden; }
+.ba-teacher .b1attend-term-panel .panel-bar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .8rem 1.1rem; background: rgb(16 185 129 / 16%); border-bottom: 1px solid rgb(167 243 208 / 12%); color: #d6f5e8; font-size: .86rem; }
+.ba-teacher .b1attend-term-panel .panel-bar span { color: inherit; }
+.ba-teacher .b1attend-term-panel .pos-sim-badge { padding: .3rem .7rem; border-radius: 999px; background: rgb(52 211 153 / 18%); color: #7ee8bd; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.ba-teacher .b1attend-term-panel .panel-body { display: block; min-height: 0; padding: 1.2rem; color: #eaf7f1; }
+.ba-teacher .b1attend-term-panel .pos-stage h2, .ba-teacher .b1attend-term-panel h2 { color: #f2fbf6; font-size: 1.35rem; font-weight: 650; letter-spacing: -.02em; }
+.ba-teacher .b1attend-term-panel .pos-viewfinder, .ba-teacher .b1attend-term-panel .pos-palmcap { background: #08181a; border: 1px solid rgb(167 243 208 / 12%); border-radius: 18px; max-width: 100%; }
+.ba-teacher .b1attend-term-panel .pos-fineprint { color: rgb(214 245 232 / 62%); font-size: .8rem; }
+.ba-teacher .b1attend-term-live.b1pay-card { background: var(--panel); border: 1px solid var(--fill-line); color: var(--text); border-radius: 22px; box-shadow: none; }
+.ba-teacher .b1attend-term-live h2 { color: var(--text); font-size: 1.1rem; }
+@media (max-width: 899px) { .ba-teacher .b1attend-term { grid-template-columns: minmax(0, 1fr); } }
+.ba-teacher .b1attend-term-panel .cap { --cap-size: min(68vw, 320px, 48vh); --cap-lit: #34d399; color: #eaf7f1; }
+.ba-teacher .b1attend-term-panel .pos-palmcap { padding: 1rem .5rem; overflow: hidden; }
+
+/* Roster beside the camera: tick | name and details | status, one row height, three counts in one line. */
+.ba-teacher .b1attend-term-live { padding: 1.2rem; align-self: start; }
+.ba-teacher .b1attend-term-live h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .9rem; }
+.ba-teacher .b1attend-term-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 0 0 1rem; }
+.ba-teacher .b1attend-term-counts div { display: grid; justify-items: start; gap: .35rem; padding: .7rem .8rem; border-radius: 14px; background: var(--fill); }
+.ba-teacher .b1attend-term-counts dd { font-size: 1.5rem; font-weight: 680; line-height: 1; }
+.ba-teacher .b1attend-check-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.ba-teacher .b1attend-check-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: .75rem; min-height: 64px; padding: .6rem 0; border-top: 1px solid var(--line); }
+.ba-teacher .b1attend-check-list li:first-child { border-top: 0; }
+.ba-teacher .b1attend-check-list li > span:nth-child(2) { display: grid; gap: .15rem; min-width: 0; }
+.ba-teacher .b1attend-check-list strong { font-size: .95rem; font-weight: 650; overflow-wrap: anywhere; }
+.ba-teacher .b1attend-check-list small { color: var(--muted); font-size: .78rem; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; }
+.ba-teacher .b1attend-check-list li > .b1attend-muted { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.ba-teacher .b1attend-tick { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--fill-line); color: transparent; }
+.ba-teacher .b1attend-check-list li.is-checked .b1attend-tick { background: var(--st-present); border-color: var(--st-present); color: #fff; }
+@media (max-width: 899px) { .ba-teacher .b1attend-term-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1279px) { .ba-teacher .b1attend-term { grid-template-columns: minmax(0, 1fr); } }
+.ba-teacher .b1attend-term-counts { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+.ba-teacher .b1attend-term-counts dt { max-width: 100%; }
+
+/* Close check-in sits in the status bar, next to the live count, so it is always in view while the class is open. */
+.ba-teacher .session-status { flex-wrap: wrap; }
+.ba-teacher .session-status > span { flex: 1 1 10rem; }
+.ba-teacher .b1attend-btn.is-close { min-height: 40px; padding: 0 1rem; border-radius: 999px; background: var(--st-absent); color: #fff; border: 0; font-weight: 650; font-size: .88rem; }
+.ba-teacher .b1attend-btn.is-close:hover { filter: brightness(1.08); }
+.ba-teacher .b1attend-btn.is-close:active { transform: scale(.97); }
+@media (max-width: 700px) { .ba-teacher .b1attend-btn.is-close { width: 100%; justify-content: center; min-height: 44px; } }
+
+/* Check-in progress uses B1Pay's scan animations (palm: 1:N search through the class, face: tick ring). */
+.ba-teacher .ba-verify { display: grid; align-content: center; min-height: min(46vh, 400px); padding: .6rem 0; }
+.ba-teacher .ba-verify .sv { --sv-accent: #7ee8bd; }
+
+/* Result card: tidy receipt grid, centred person chip. */
+.ba-teacher .b1attend-term-result { text-align: center; justify-items: center; }
+.ba-teacher .b1attend-result-person { padding: .5rem 1.2rem .5rem .5rem; background: rgb(52 211 153 / 12%); border: 1px solid rgb(167 243 208 / 14%); }
+.ba-teacher .b1attend-term-panel .pos-receipt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.2rem; width: 100%; margin: .4rem 0 0; padding: 1rem 1.2rem; border-radius: 16px; background: rgb(255 255 255 / 5%); text-align: start; }
+.ba-teacher .b1attend-term-panel .pos-receipt div { display: grid; gap: .15rem; margin: 0; }
+.ba-teacher .b1attend-term-panel .pos-receipt dt { color: rgb(214 245 232 / 62%); font-size: .78rem; }
+.ba-teacher .b1attend-term-panel .pos-receipt dd { margin: 0; color: #f2fbf6; font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ba-teacher .b1attend-term-panel .panel-action { width: 100%; justify-content: center; min-height: 48px; border-radius: 14px; font-weight: 650; }
+
+/* B1Attend is green: the shared B1Pay scan animation is recoloured from blue to emerald inside the teacher check-in. */
+.ba-teacher .sv-view { background: radial-gradient(circle at 50% 40%, #145244, #07201b); }
+.ba-teacher .st { color: #7ee8bd; }
+.ba-teacher .st-cell rect { fill: #11302a; stroke: #2b5f51; }
+.ba-teacher .st-cell { color: #5f9484; }
+.ba-teacher .st-cell.is-on rect { fill: #1f5a45; stroke: #6ee7b7; }
+.ba-teacher .st-cell.is-on { color: #c6f7e2; }
+.ba-teacher .st-root rect { fill: #14402f; stroke: #6ee7b7; }
+.ba-teacher .st-lines line { stroke: rgb(110 231 183 / 14%); }
+.ba-teacher .st-path line { stroke: #6ee7b7; }
+.ba-teacher .sv .sv-ticks line { stroke: rgb(255 255 255 / 14%); }
+.ba-teacher .sv.is-busy .sv-ticks line { stroke: color-mix(in srgb, #6ee7b7 55%, transparent); }

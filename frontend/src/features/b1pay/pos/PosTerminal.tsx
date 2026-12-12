@@ -7,7 +7,6 @@ import { MerchantGlyph } from '../data/MerchantGlyph'
 import { PalmCapture } from '../../account/PalmCapture'
 import { FaceCapture } from '../../account/FaceCapture'
 import { ScanVerify } from './ScanVerify'
-import { shotUrl } from './shotUrl'
 import { ApiError, type HistoryRow, type PaySession } from '../data/types'
 import { money, useFormat } from '../format'
 import { useB1payLanguage } from '../i18n'
@@ -29,9 +28,9 @@ type Paid = { amount: number; customer: string; merchant: string; pin: boolean; 
 type Phase =
   | { name: 'amount' }
   | { name: 'ready' } // the customer reviews merchant and amount and starts the payment
-  | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string; shot?: string }
+  | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string }
   | { name: 'recognized'; session: PaySession } // palm matched: who it is, shown on its own before the face step
-  | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string; shot?: string }
+  | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string }
   | { name: 'pin'; session: PaySession; error?: string }
   | { name: 'paying'; session: PaySession }
   | { name: 'success'; paid: Paid }
@@ -154,8 +153,7 @@ export function PosTerminal() {
   /** Step 1: palm 1:N. The server stores who was identified; nothing is charged. */
   const palmDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
     feedback.scan()
-    const shot = shotUrl('palm', samples[0])
-    setPhase({ name: 'palm', session: current, busy: true, attempt, shot })
+    setPhase({ name: 'palm', session: current, busy: true, attempt })
     try {
       const r = await pay.palm(current.session_id, samples)
       setGallery(r.gallery_size ?? 0)
@@ -170,7 +168,7 @@ export function PosTerminal() {
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
-      setPhase({ name: 'palm', session: current, busy: false, attempt, reason, shot })
+      setPhase({ name: 'palm', session: current, busy: false, attempt, reason })
     }
   }, [fail])
 
@@ -197,8 +195,7 @@ export function PosTerminal() {
   /** Step 2: face 1:1 against the customer the palm identified. Then either a PIN or the automatic payment. */
   const faceDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
     feedback.scan()
-    const shot = shotUrl('face', samples[0])
-    setPhase({ name: 'face', session: current, busy: true, attempt, shot })
+    setPhase({ name: 'face', session: current, busy: true, attempt })
     try {
       const r = await pay.face(current.session_id, samples[0])
       if (r.matched) {
@@ -214,7 +211,7 @@ export function PosTerminal() {
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
-      setPhase({ name: 'face', session: current, busy: false, attempt, reason, shot })
+      setPhase({ name: 'face', session: current, busy: false, attempt, reason })
     }
   }, [fail, confirm])
 
@@ -278,14 +275,6 @@ export function PosTerminal() {
         </div>
 
         <div className="pt-bottom">
-          {session?.customer && phase.name !== 'success' && phase.name !== 'failed' && (
-            <div className="pt-customer">
-              <small>{t('Customer')}</small>
-              <strong>{session.customer}</strong>
-              <span className="pt-checks"><i className={session.palm_ok ? 'is-ok' : undefined}><Hand size={13} aria-hidden="true" />{t('Palm')}</i>
-                <i className={session.face_ok ? 'is-ok' : undefined}><ScanFace size={13} aria-hidden="true" />{t('Face')}</i></span>
-            </div>
-          )}
           {locked && phase.name !== 'paying' && <button type="button" className="pt-cancel" onClick={reset}><X size={16} aria-hidden="true" />{t('Cancel payment')}</button>}
           {locked && <p className="pt-fine">{t('Payment in progress. The merchant and amount are locked.')}</p>}
           {!locked && <p className="pt-fine">{t('Demo wallet with fictional money. Powered by BioOne.')}</p>}
@@ -337,7 +326,7 @@ export function PosTerminal() {
                       : <FaceCapture key={phase.attempt} needed={1} onDone={samples => void faceDone(phase.session, samples, phase.attempt)} onCancel={reset} />}</div>
                   ) : (
                     <div className="pt-camera pt-verify">
-                      <ScanVerify kind={phase.name} state={phase.busy ? 'busy' : 'miss'} shot={phase.shot}
+                      <ScanVerify kind={phase.name} state={phase.busy ? 'busy' : 'miss'}
                         label={phase.busy
                           ? phase.name === 'palm' ? t('1:N palm search across B1Pay customers…') : t('Verifying your face…')
                           : t(phase.reason ?? '')} />

@@ -11,6 +11,7 @@ import Aurora from '../../../shared/Aurora'
 import { AURORA, useAurora, usePayTheme } from './theme'
 import './wallet.css'
 import { ProductName } from '../../../shared/ProductName'
+import { ProductNavbar } from '../../../shared/ProductNavbar'
 
 const NAV = [
   { to: '/b1pay/dashboard', label: 'Home', icon: House },
@@ -86,6 +87,7 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
             glow={0.8} speed={1.1} layers={2} brightness={theme === 'light' ? 1 : 1.05} mouseInteraction={false} />
         </div>
       )}
+      <ProductNavbar current="b1pay" tone={theme} />
       <header className="pw-top">
         <Link to="/b1pay/dashboard" className="pw-brand" aria-label="B1Pay"><span><ProductName name="B1Pay" /></span></Link>
         <TabBar className="pw-tabs" aria-label={t('B1Pay navigation')} items={textTabs} value={current} link={RouterLink} />

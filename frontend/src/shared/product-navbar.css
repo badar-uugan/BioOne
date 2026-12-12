@@ -1,0 +1,122 @@
+/* Signed-in product pages (B1Pay wallet, B1Attend dashboard): glass at the top, and the room it takes. */
+.product-nav-wrap { height: 72px; }
+.product-nav { position: fixed; z-index: 60; top: 0; left: 0; right: 0; max-width: 1080px; margin-inline: auto; padding: 10px clamp(16px, 3vw, 38px); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.product-nav > * { pointer-events: auto; }
+.product-nav-brand, .product-nav-group { box-sizing: border-box; height: 44px; }
+.product-nav-brand { display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; }
+.product-nav-brand a { display: inline-flex; color: inherit; text-decoration: none; font-size: 1rem; font-weight: 500; }
+.product-nav-group { --lg-control-size: 36px; --lg-control-pad: 14px; --lg-control-font: 14px; display: inline-flex; align-items: center; gap: 12px; padding: 4px 8px; border-radius: 999px; }
+.product-nav-initials { font-size: .9rem; font-weight: 650; letter-spacing: .02em; }
+.product-nav-row { display: inline-flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; white-space: nowrap; }
+.product-nav-note { font-size: .75rem; opacity: .65; white-space: nowrap; }
+
+/* Three equal round buttons; the language one is a circle with its two letters, not a wide pill. */
+.product-nav-group .lg-button { width: 36px; height: 36px; min-height: 0; min-width: 0; padding: 0; justify-content: center; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+/* Menus open below their button, not over it. */
+.product-nav-group .lg-menu-card { top: calc(100% + 14px); transform-origin: calc(100% - 20px) 0; }
+/* The button stays where it is while its menu is open below. */
+.product-nav-group .lg-menu > .lg-button[aria-expanded="true"] { opacity: 1 !important; }
+
+/* On the home bar (dark glass) the group sits in a dark colour scheme and keeps its own 44px height. */
+.nav-actions-dark { display: inline-flex; color-scheme: dark; color: #fff; }
+/* Inside the home bar the group is compact so it fits the bar's height, on phones too. */
+.nav-actions-dark .product-nav-group { height: 46px; gap: 6px; padding: 4px; }
+.nav-actions-dark .product-nav-group .lg-button { width: 38px; height: 38px; font-size: 13px; }
+.nav-actions-dark .product-nav-group .lg-button svg { width: 20px; height: 20px; }
+.nav-actions-dark .product-nav-initials { font-size: .85rem; }
+.nav-actions-dark .product-nav-group .lg-menu-card { top: calc(100% + 18px); }
+/* The home bar clips what falls below it; let it show the open glass menu. */
+.card-nav__panel:has(.lg-menu-card[data-phase]) { overflow: visible; }
+
+/* Richer rows in the two glass menus: a title with a line under it, a header with the avatar. */
+.product-nav-stack { display: grid; gap: 1px; text-align: start; min-width: 0; }
+.product-nav-stack strong { font-size: .95rem; font-weight: 600; line-height: 1.25; }
+.product-nav-stack small { font-size: .78rem; font-weight: 400; opacity: .65; line-height: 1.25; }
+.product-nav-head { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 220px; padding-block: 4px; white-space: nowrap; }
+.product-nav-head .product-nav-stack strong { font-size: 1.02rem; }
+.product-nav-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: rgb(120 160 255 / 22%); font-size: 1.05rem; font-weight: 650; }
+.product-nav-group .lg-menu-card { min-width: 290px; }
+.product-nav-head { min-width: 0; }
+
+/* Phone: the solutions button opens a Glisse bottom sheet with a 2×2 grid of products. */
+.product-sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 4px 8px; }
+.product-sheet-tile {
+  position: relative; display: grid; align-content: start; gap: 2px; min-height: 118px; padding: 14px; text-align: start;
+  border: 0; border-radius: 18px; background: rgb(128 140 170 / 16%); color: inherit; font: inherit; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+.product-sheet-tile:disabled { cursor: default; opacity: .55; }
+.product-sheet-tile[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--tile-hue); }
+.product-sheet-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: 12px; color: var(--tile-hue); background: color-mix(in srgb, var(--tile-hue) 20%, transparent); }
+.product-sheet-lock { position: absolute; top: 14px; right: 14px; opacity: .7; }
+.product-sheet-tile strong { font-size: 1.02rem; font-weight: 600; }
+.product-sheet-tile small { font-size: .78rem; opacity: .65; }
+.product-sheet-foot { margin: 6px 0 4px; text-align: center; font-size: .8rem; opacity: .6; }
+
+/* Wide screens: the solutions and account panels are a card of glass under their button, with the phone sheet's content. */
+.product-nav-anchor { position: relative; display: inline-flex; }
+.product-pop { position: absolute; z-index: 5; top: calc(100% + 14px); right: 0; box-sizing: border-box; width: 340px; padding: 16px; border-radius: 26px; text-align: start; }
+.product-pop-title { padding: 2px 6px 12px; }
+.product-pop-title strong { font-size: 1.08rem; font-weight: 600; }
+.product-pop .product-sheet-grid { padding: 0 0 4px; }
+.product-pop .product-sheet-tile { min-height: 112px; }
+.product-pop-profile { display: grid; gap: 12px; }
+.product-pop-person { display: flex; align-items: center; gap: 12px; padding: 2px 4px; }
+.product-pop-manage { width: 100%; justify-content: space-between; }
+.product-pop-rows { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid light-dark(rgb(20 40 90 / 12%), rgb(255 255 255 / 12%)); }
+.product-pop-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px;
+  background: transparent; color: inherit; font: inherit; font-size: .95rem; text-align: start; cursor: pointer;
+}
+.product-pop-row > span { flex: 1; }
+.product-pop-row small { font-size: .75rem; opacity: .65; }
+.product-pop-row > svg:last-child { opacity: .55; }
+.product-pop-row:hover:not(:disabled) { background: light-dark(rgb(20 40 90 / 7%), rgb(255 255 255 / 9%)); }
+.product-pop-row:disabled { opacity: .5; cursor: default; }
+.product-pop-row[data-destructive] { color: light-dark(#d03a3a, #ff8a8a); }
+/* The home bar clips what falls below it; let it show the open card. */
+.card-nav__panel:has(.product-pop) { overflow: visible; }
+@media (max-width: 700px) { .product-pop { display: none; } }
+
+/* Legible over the busy hero: a denser frost under the glass; and it grows out of its button, shrinking back on close. */
+.product-pop {
+  background: light-dark(rgb(255 255 255 / 92%), rgb(10 17 34 / 93%));
+  color: light-dark(#14213a, #f2f6ff);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5);
+  transform-origin: calc(100% - 28px) 0;
+  animation: product-pop-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.product-pop[data-state="closed"] { animation: product-pop-out 110ms ease-in both; pointer-events: none; }
+.product-pop .product-sheet-tile { background: light-dark(rgb(30 60 130 / 8%), rgb(150 165 200 / 20%)); }
+@keyframes product-pop-in { from { opacity: 0; transform: scale(.9) translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes product-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.94) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .product-pop, .product-pop[data-state="closed"] { animation-duration: 1ms; } }
+
+.product-sheet-tile:disabled { opacity: .7; }
+
+/* The bottom sheet follows the theme too: pale backing and dark text in light mode, dark backing and light text in dark mode. */
+.lg-sheet-panel:has(.product-sheet-grid), .lg-sheet-panel:has(.product-pop-profile) {
+  background: light-dark(rgb(255 255 255 / 92%), rgb(10 17 34 / 93%));
+  color: light-dark(#14213a, #f2f6ff);
+}
+.lg-sheet-panel .product-sheet-tile { background: light-dark(rgb(30 60 130 / 8%), rgb(150 165 200 / 20%)); }
+
+/* A small "BioOne Hub" label before the grid button on wide screens; a phone has no room for it. */
+.product-nav-hubtext { padding: 0 6px 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: .85rem; font-weight: 600; letter-spacing: .01em; white-space: nowrap; cursor: pointer; opacity: .9; }
+@media (max-width: 700px) { .product-nav-hubtext { display: none; } }
+
+/* Home bar: the pill holding the hub and account buttons is a light, clear glass, not a dark slab. */
+.nav-actions-dark .product-nav-group { background: rgb(255 255 255 / 16%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%); }
+.nav-actions-dark .product-nav-group .lg-button { background: rgb(255 255 255 / 16%); }
+
+/* Profile popover: narrower and shorter than the hub card. */
+.product-pop:has(.product-pop-profile) { width: 292px; padding: 12px; border-radius: 22px; }
+.product-pop-profile { gap: 8px; }
+.product-pop-profile .product-nav-avatar { width: 34px; height: 34px; font-size: .92rem; }
+.product-pop-profile .product-nav-head .product-nav-stack strong { font-size: .94rem; }
+.product-pop-profile .product-nav-stack small { font-size: .74rem; }
+.product-pop-profile .product-pop-person { padding: 0 2px; }
+.product-pop-profile .product-pop-manage { min-height: 38px; font-size: .88rem; }
+.product-pop-profile .product-pop-rows { gap: 0; padding-top: 6px; }
+.product-pop-profile .product-pop-row { min-height: 38px; padding-block: 0; gap: 10px; font-size: .88rem; border-radius: 12px; }
+.product-pop-profile .product-pop-row svg { width: 16px; height: 16px; }

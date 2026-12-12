@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowRight, CreditCard, Hand, ScanFace } from 'lucide-react'
-import { useEffect, useRef, type ComponentProps } from 'react'
+import { ArrowDown, ArrowRight, CreditCard, Hand, KeyRound, ScanFace } from 'lucide-react'
+import { useEffect, useRef, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { animate } from 'motion/mini'
 import { useInView, useReducedMotion } from 'motion/react'
 import { Link } from 'react-router-dom'
@@ -42,13 +42,12 @@ function SolutionName({ name }: { name: string }) {
   return <h3><ProductName name={name} /></h3>
 }
 
-function ProductArt({ payment }: { payment: boolean }) {
+function ProductArt({ payment, icon: Icon, accessory }: { payment: boolean; icon: ComponentType<{ className?: string }>; accessory: ReactNode }) {
   const artRef = useRef<HTMLDivElement>(null)
   const pivotRef = useRef<HTMLDivElement>(null)
   const animationRef = useRef<ReturnType<typeof animate> | null>(null)
   const inView = useInView(artRef, { amount: 0.25 })
   const reducedMotion = useReducedMotion()
-  const Icon = payment ? CreditCard : ScanFace
 
   useEffect(() => {
     const pivot = pivotRef.current
@@ -82,7 +81,7 @@ function ProductArt({ payment }: { payment: boolean }) {
         <div className="solution-object">
           <div className="solution-object-face">
             <Icon className="solution-object-symbol" />
-            {payment ? <Hand className="solution-object-palm" /> : <span className="solution-object-details" />}
+            {accessory}
           </div>
         </div>
       </div>
@@ -138,19 +137,19 @@ export function Home() {
                 <p>{t(summary)}</p>
                 <span className="core-link">{t('Explore product')} <ArrowRight size={16} aria-hidden="true" /></span>
               </div>
-              <ProductArt payment={pay} />
+              <ProductArt payment={pay} icon={pay ? CreditCard : ScanFace} accessory={pay ? <Hand className="solution-object-palm" /> : <span className="solution-object-details" />} />
             </Link>
           })}
-          {futureProducts.map(({ name, category, icon: Icon, tone }) => (
+          {futureProducts.map(({ name, category, summary, status, icon, tone }, index) => (
             <article key={name} className="glass-card core-card future-card" data-tone={tone}>
               <div className="core-copy">
-                <p className="core-category">{t('Coming soon')}</p>
+                <p className="core-category">{t(category)}</p>
                 <SolutionName name={name} />
-                <p>{t(category)}</p>
+                <p>{t(summary)}</p>
+                <span className="core-link core-soon">{t(status)}</span>
               </div>
-              <div className="solution-art" aria-hidden="true">
-                <div className="future-art"><Icon size={28} /></div>
-              </div>
+              <ProductArt payment={index % 2 === 0} icon={icon}
+                accessory={index % 2 === 0 ? <KeyRound className="solution-object-palm" /> : <span className="solution-object-details" />} />
             </article>
           ))}
         </AnimatedContent>

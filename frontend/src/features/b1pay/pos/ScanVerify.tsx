@@ -1,15 +1,27 @@
 import { Hand, ScanFace, X } from 'lucide-react'
+import { useReducedMotion } from 'motion/react'
+import { SearchTree } from './SearchTree'
 import './scanVerify.css'
 
 const TICKS = 72
 
 /**
  * Shown while the server checks a palm or face, and when it could not: the same round viewfinder and tick ring as the
- * live camera, so the screen does not jump. Busy: a bright comet runs round the ring and a scan band sweeps the sample.
+ * live camera, so the screen does not jump. Busy: a bright comet runs round the ring while a soft radar sweep and pulses play over the icon. The captured image is never shown.
  * Missed: the ring turns red once and the sample is dimmed.
  */
-export function ScanVerify({ kind, state, shot, label }: { kind: 'palm' | 'face'; state: 'busy' | 'miss'; shot?: string; label: string }) {
+export function ScanVerify({ kind, state, label }: { kind: 'palm' | 'face'; state: 'busy' | 'miss'; label: string }) {
   const Guide = kind === 'palm' ? Hand : ScanFace
+  const reduce = Boolean(useReducedMotion())
+  // Palm is a 1:N search across the customers: shown as a palm hopping through a gallery. Face is a 1:1 check: the ring.
+  if (kind === 'palm' && state === 'busy') {
+    return (
+      <div className="sv is-palm is-busy is-tree" role="status">
+        <SearchTree reduce={reduce} />
+        <p className="sv-label">{label}</p>
+      </div>
+    )
+  }
   return (
     <div className={`sv is-${kind} is-${state}`} role="status">
       <div className="sv-ring">
@@ -21,8 +33,12 @@ export function ScanVerify({ kind, state, shot, label }: { kind: 'palm' | 'face'
           })}
         </svg>
         <div className="sv-view">
-          {shot ? <img className="sv-shot" src={shot} alt="" /> : <Guide className="sv-guide" size={64} strokeWidth={1} aria-hidden="true" />}
-          {state === 'busy' && <div className="sv-band" aria-hidden="true" />}
+          {state === 'busy' && <>
+            <span className="sv-radar" aria-hidden="true" />
+            <span className="sv-pulse" aria-hidden="true" />
+            <span className="sv-pulse is-late" aria-hidden="true" />
+          </>}
+          <Guide className="sv-guide" size={64} strokeWidth={1.2} aria-hidden="true" />
           {state === 'miss' && <span className="sv-miss" aria-hidden="true"><X size={30} strokeWidth={2.2} /></span>}
         </div>
       </div>

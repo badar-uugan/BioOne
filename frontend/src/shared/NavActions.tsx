@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { ArrowUpRight, Check, ChevronRight, GraduationCap, HeartPulse, Lock, LogOut, ScanLine, Settings, ShieldCheck, UserRound, Wallet } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Button, Glass, Sheet } from 'glisse'
+import 'glisse/styles.css'
+import { useLanguage } from '../app/language'
+import { signOut, useSession } from '../features/b1pay/data/accounts'
+import { useB1attendSession } from '../features/b1attend/data/auth'
+import './product-navbar.css'
+
+const phone = '(max-width: 700px)'
+function useIsPhone() {
+  return useSyncExternalStore(
+    (notify) => { const q = window.matchMedia(phone); q.addEventListener('change', notify); return () => q.removeEventListener('change', notify) },
+    () => window.matchMedia(phone).matches,
+    () => false,
+  )
+}
+
+type Panel = 'hub' | 'profile' | null
+
+/**
+ * The round buttons in one sheet of Glisse liquid glass: optionally the language, the solutions this account has (one sign-in, no
+ * second login) and the account. The solutions and account panels are a card of Glisse glass under their button on a wide screen
+ * and a Glisse bottom Sheet on a phone, with the same content. `current` marks the product the page belongs to; the home bar has none.
+ */
+export function NavActions({ current, showLanguage = true }: { current?: 'b1pay' | 'b1attend'; showLanguage?: boolean }) {
+  const { language, setLanguage, t } = useLanguage()
+  const navigate = useNavigate()
+  const paySession = useSession()
+  const attendSession = useB1attendSession()
+  const services = [...(paySession?.account.services ?? []), ...(attendSession?.mode === 'api' && attendSession.role === 'student' ? ['b1attend'] : [])]
+  const person = paySession?.account ?? (attendSession?.mode === 'api' && attendSession.role === 'student' ? { name: attendSession.name, email: attendSession.email } : null)
+  const initials = (person?.name ?? '').split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
+  const hasPay = services.includes('b1pay')
+
+  const isPhone = useIsPhone()
+  const [panel, setPanel] = useState<Panel>(null)
+  // The card stays mounted a moment after it closes so it can shrink back into its button.
+  const [mounted, setMounted] = useState<Panel>(null)
+  const show = (next: Panel) => {
+    setPanel(next)
+    if (next) setMounted(next)
+  }
+  const anchor = useRef<HTMLDivElement>(null)
+  const close = () => show(null)
+  const go = (path: string) => { close(); navigate(path) }
+
+  // A wide screen's card closes on a press outside it and on Escape; the Sheet does both itself.
+  useEffect(() => {
+    if (!panel || isPhone) return
+    const onDown = (event: PointerEvent) => { if (!anchor.current?.contains(event.target as Node)) setPanel(null) }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setPanel(null) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [panel, isPhone])
+
+  const tile = (id: string, name: string, text: string, icon: ReactNode, hue: string, path?: string) => {
+    const member = id === 'b1pay' || id === 'b1attend' ? services.includes(id) : false
+    const locked = !path || !member
+    return (
+      <button key={id} type="button" className="product-sheet-tile" style={{ '--tile-hue': hue } as CSSProperties}
+        disabled={locked} aria-current={id === current ? 'page' : undefined} onClick={() => path && go(path)}>
+        <span className="product-sheet-icon" aria-hidden="true">{icon}</span>
+        {locked ? <Lock size={14} className="product-sheet-lock" aria-hidden="true" /> : id === current && <Check size={14} className="product-sheet-lock" aria-label={t('Current')} />}
+        <strong>{name}</strong>
+        <small>{path && !member ? t('Not activated') : !path ? t('Coming soon') : text}</small>
+      </button>
+    )
+  }
+  const hub = (
+    <>
+      <div className="product-sheet-grid">
+        {tile('b1pay', 'B1Pay', t('Payment'), <Wallet size={22} />, '#6c9cff', '/b1pay/dashboard')}
+        {tile('b1attend', 'B1Attend', t('Class attendance'), <GraduationCap size={22} />, '#46d193', '/b1attend/dashboard')}
+        {tile('b1pass', 'B1Pass', t('Access'), <ScanLine size={22} />, '#f0c04a')}
+        {tile('b1care', 'B1Care', t('Health'), <HeartPulse size={22} />, '#f0646f')}
+      </div>
+      <p className="product-sheet-foot">{t('One account. Many solutions.')}</p>
+    </>
+  )
+
+  const row = (icon: ReactNode, label: string, onClick: () => void, opts: { disabled?: boolean; note?: string; destructive?: boolean } = {}) => (
+    <button type="button" className="product-pop-row" data-destructive={opts.destructive ? '' : undefined} disabled={opts.disabled} onClick={onClick}>
+      {icon}<span>{label}</span>
+      {opts.note ? <small>{opts.note}</small> : !opts.destructive && <ChevronRight size={16} aria-hidden="true" />}
+    </button>
+  )
+  const profile = person && (
+    <div className="product-pop-profile">
+      <div className="product-pop-person">
+        <span className="product-nav-avatar" aria-hidden="true">{initials || '·'}</span>
+        <span className="product-nav-stack"><strong>{person.name}</strong><small>BioOne Account</small></span>
+      </div>
+      <Button className="product-pop-manage" onClick={() => go('/profile')}>{t('Manage account')}<ArrowUpRight size={16} aria-hidden="true" /></Button>
+      <div className="product-pop-rows">
+        {row(<UserRound size={18} />, t('Personal information'), () => go('/profile'))}
+        {row(<ShieldCheck size={18} />, t('Biometrics and security'), () => go('/b1pay/biometrics'), { disabled: !hasPay, note: hasPay ? undefined : t('Not activated') })}
+        {row(<Settings size={18} />, t('Profile and settings'), () => go(current === 'b1pay' ? '/b1pay/settings' : '/profile'))}
+      </div>
+      <div className="product-pop-rows">
+        {row(<LogOut size={18} />, t('Sign out'), () => { close(); void signOut(); navigate('/') }, { destructive: true })}
+      </div>
+    </div>
+  )
+
+  const toggle = (next: Exclude<Panel, null>) => show(panel === next ? null : next)
+  const popover = (id: Exclude<Panel, null>, title: string, content: ReactNode) => (
+    isPhone ? (
+      <Sheet open={panel === id} onOpenChange={(open) => !open && close()} title={id === 'hub' ? title : undefined} aria-label={title} closeButton>
+        {content}
+      </Sheet>
+    ) : mounted === id && (
+      <Glass className="product-pop" role="dialog" aria-label={title} data-panel={id} data-state={panel === id ? 'open' : 'closed'}
+        onAnimationEnd={() => { if (panel !== id) setMounted(null) }}>
+        {id === 'hub' && <div className="product-pop-title"><strong>{title}</strong></div>}
+        {content}
+      </Glass>
+    )
+  )
+
+  return (
+    <div className="product-nav-anchor" ref={anchor}>
+      <Glass className="product-nav-group">
+        {showLanguage && (
+          <Button aria-label={language === 'mn' ? 'EN · Англи хэл рүү солих' : 'МН · Switch to Mongolian'}
+            onClick={() => setLanguage(language === 'mn' ? 'en' : 'mn')}>{language === 'mn' ? 'EN' : 'МН'}</Button>
+        )}
+        {!current && <button type="button" className="product-nav-hubtext" tabIndex={-1} aria-hidden="true" onClick={() => toggle('hub')}>BioOne Hub</button>}
+        <Button aria-label={t('BioOne Solutions')} aria-haspopup="dialog" aria-expanded={panel === 'hub'} onClick={() => toggle('hub')}><GridIcon /></Button>
+        {person && (
+          <Button aria-label={`${t('Account')}: ${person.name}`} aria-haspopup="dialog" aria-expanded={panel === 'profile'} onClick={() => toggle('profile')}>
+            <span className="product-nav-initials">{initials || '·'}</span>
+          </Button>
+        )}
+      </Glass>
+      {popover('hub', 'BioOne Ecosystem', hub)}
+      {profile && popover('profile', t('Account'), profile)}
+    </div>
+  )
+}
+
+function GridIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
+    </svg>
+  )
+}

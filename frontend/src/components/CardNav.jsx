@@ -150,6 +150,8 @@ const CardNav = ({
   closeMenuLabel,
   utility,
   footer,
+  menuActions,
+  forceNarrow,
   intro = true,
   defaultOpen = false,
   open: openProp,
@@ -326,12 +328,12 @@ const CardNav = ({
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
-    const measure = () => setNarrow(root.offsetWidth < NARROW);
+    const measure = () => setNarrow(forceNarrow ?? root.offsetWidth < NARROW);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, []);
+  }, [forceNarrow]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -503,11 +505,13 @@ const CardNav = ({
                 data-tinted={item.bgColor ? '' : undefined}
                 style={item.bgColor ? { background: item.bgColor, color: item.textColor } : undefined}
               >
-                <div className={CARD_HEAD}>
-                  <span className={LABEL}>{item.label}</span>
-                  {item.description && <p className={DESCRIPTION}>{item.description}</p>}
-                </div>
-                <ul className={LINKS}>
+                {!item.hideHead && (
+                  <div className={CARD_HEAD}>
+                    <span className={LABEL}>{item.label}</span>
+                    {item.description && <p className={DESCRIPTION}>{item.description}</p>}
+                  </div>
+                )}
+                {item.node ? item.node : <ul className={LINKS}>
                   {(item.links ?? []).map((link, linkIndex) => (
                     <li key={`${link.href ?? link.label}-${linkIndex}`}>
                       {anchor(
@@ -532,19 +536,19 @@ const CardNav = ({
                       )}
                     </li>
                   ))}
-                </ul>
+                </ul>}
               </div>
             ))}
           </div>
           {footer && <div className="card-nav__footer">{footer}</div>}
-          {narrow && cta && (
+          {narrow && (menuActions || cta) && (
             <div
               className="card-nav__menu-actions"
               ref={element => {
                 cardRefs.current[items.length] = element;
               }}
             >
-              {ctaButton(cta, true)}
+              {menuActions ?? ctaButton(cta, true)}
             </div>
           )}
         </div>

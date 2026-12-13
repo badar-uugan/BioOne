@@ -16,6 +16,10 @@ export interface CardNavItem {
   className?: string
   textColor?: string
   links: CardNavLink[]
+  /** Custom content in place of the list of links (used by the phone menu). */
+  node?: ReactNode
+  /** Hide the card's label and description. */
+  hideHead?: boolean
 }
 
 export interface CardNavCta {
@@ -47,6 +51,10 @@ export interface CardNavProps {
   closeMenuLabel?: string
   utility?: ReactNode
   footer?: ReactNode
+  /** Replaces the register button row at the bottom of the open menu on narrow screens. */
+  menuActions?: ReactNode
+  /** Force (true) or forbid (false) the narrow layout instead of measuring the width. */
+  forceNarrow?: boolean
   intro?: boolean
   defaultOpen?: boolean
   open?: boolean

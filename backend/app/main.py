@@ -5,6 +5,8 @@ from .admin import router as admin_router
 from .api import router
 from .profile import router as profile_router
 from .attend import router as attend_router
+from .b1pass import router as b1pass_router
+from .b1care import router as b1care_router
 from .face import router as face_router
 from .pay import router as pay_router, wallet_router
 from .db import engine
@@ -16,6 +18,8 @@ app.include_router(face_router)
 app.include_router(pay_router)
 app.include_router(wallet_router)
 app.include_router(attend_router)
+app.include_router(b1pass_router)
+app.include_router(b1care_router)
 app.include_router(admin_router)
 
 

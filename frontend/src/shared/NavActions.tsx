@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, ChevronRight, GraduationCap, HeartPulse, Lock, LogOut, ScanLine, Settings, ShieldCheck, UserRound, Wallet } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronRight, GraduationCap, HeartPulse, Lock, LogOut, Settings, ShieldCheck, TicketCheck, UserRound, Wallet } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Glass, Sheet } from 'glisse'
 import 'glisse/styles.css'
@@ -24,7 +24,7 @@ type Panel = 'hub' | 'profile' | null
  * second login) and the account. The solutions and account panels are a card of Glisse glass under their button on a wide screen
  * and a Glisse bottom Sheet on a phone, with the same content. `current` marks the product the page belongs to; the home bar has none.
  */
-export function NavActions({ current, showLanguage = true }: { current?: 'b1pay' | 'b1attend'; showLanguage?: boolean }) {
+export function NavActions({ current, showLanguage = true }: { current?: 'b1pay' | 'b1attend' | 'b1pass' | 'b1care'; showLanguage?: boolean }) {
   const { language, setLanguage, t } = useLanguage()
   const navigate = useNavigate()
   const paySession = useSession()
@@ -57,7 +57,7 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
   }, [panel, isPhone])
 
   const tile = (id: string, name: string, text: string, icon: ReactNode, hue: string, path?: string) => {
-    const member = id === 'b1pay' || id === 'b1attend' ? services.includes(id) : false
+    const member = id === 'b1pass' || id === 'b1care' ? !!person : id === 'b1pay' || id === 'b1attend' ? services.includes(id) : false
     const locked = !path || !member
     return (
       <button key={id} type="button" className="product-sheet-tile" style={{ '--tile-hue': hue } as CSSProperties}
@@ -74,8 +74,8 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
       <div className="product-sheet-grid">
         {tile('b1pay', 'B1Pay', t('Payment'), <Wallet size={22} />, '#6c9cff', '/b1pay/dashboard')}
         {tile('b1attend', 'B1Attend', t('Class attendance'), <GraduationCap size={22} />, '#46d193', '/b1attend/dashboard')}
-        {tile('b1pass', 'B1Pass', t('Access'), <ScanLine size={22} />, '#f0c04a')}
-        {tile('b1care', 'B1Care', t('Health'), <HeartPulse size={22} />, '#f0646f')}
+        {tile('b1pass', 'B1Pass', t('Tickets'), <TicketCheck size={22} />, '#f0c04a', '/b1pass/dashboard')}
+        {tile('b1care', 'B1Care', t('Health'), <HeartPulse size={22} />, '#f0646f', '/b1care/dashboard')}
       </div>
       <p className="product-sheet-foot">{t('One account. Many solutions.')}</p>
     </>

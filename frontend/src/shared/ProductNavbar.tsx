@@ -7,7 +7,7 @@ import { NavActions } from './NavActions'
 import './product-navbar.css'
 
 /** The bar on the signed-in B1Pay and B1Attend pages: BioOne home in glass on the left, the three round buttons on the right. */
-export function ProductNavbar({ current, tone }: { current: 'b1pay' | 'b1attend'; tone: 'light' | 'dark' }) {
+export function ProductNavbar({ current, tone }: { current: 'b1pay' | 'b1attend' | 'b1pass' | 'b1care'; tone: 'light' | 'dark' }) {
   const { t } = useLanguage()
   return (
     <div className="product-nav-wrap" style={{ colorScheme: tone }}>

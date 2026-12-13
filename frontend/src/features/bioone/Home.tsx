@@ -1,10 +1,10 @@
-import { ArrowDown, ArrowRight, CreditCard, Hand, KeyRound, ScanFace } from 'lucide-react'
+import { ArrowDown, ArrowRight, CreditCard, Hand, HeartPulse, KeyRound, ScanFace, TicketCheck } from 'lucide-react'
 import { useEffect, useRef, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { animate } from 'motion/mini'
 import { useInView, useReducedMotion } from 'motion/react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
-import { activeProducts, futureProducts } from '../../app/products'
+import { activeProducts, demoProducts, futureProducts } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
@@ -139,6 +139,20 @@ export function Home() {
               </div>
               <ProductArt payment={pay} icon={pay ? CreditCard : ScanFace} accessory={pay ? <Hand className="solution-object-palm" /> : <span className="solution-object-details" />} />
             </Link>
+          })}
+          {demoProducts.map(({ name, path, category, summary }) => {
+            const care = name === 'B1Care'
+            return (
+              <Link key={path} to={path} className={`glass-card core-card ${care ? 'care-card' : 'pass-card'}`} data-tone={care ? 'red' : 'violet'}>
+                <div className="core-copy">
+                  <p className="core-category">{t(category)}</p>
+                  <SolutionName name={name} />
+                  <p>{t(summary)}</p>
+                  <span className="core-link">{t('Explore product')} <ArrowRight size={16} aria-hidden="true" /></span>
+                </div>
+                <ProductArt payment={false} icon={care ? HeartPulse : TicketCheck} accessory={<span className="solution-object-details" />} />
+              </Link>
+            )
           })}
           {futureProducts.map(({ name, category, summary, status, icon, tone }, index) => (
             <article key={name} className="glass-card core-card future-card" data-tone={tone}>

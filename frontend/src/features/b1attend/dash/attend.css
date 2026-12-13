@@ -391,3 +391,4 @@ a.ba-row:hover { background: var(--fill); }
   .ba .b1attend-excuse { grid-template-columns: minmax(0, 1fr); }
   .ba .b1attend-excuse .b1attend-btn { justify-self: stretch; justify-content: center; }
 }
+.pw.ba :is(.pw-bottom, .pw-tabs) { --lg-tab-selected: var(--accent); }

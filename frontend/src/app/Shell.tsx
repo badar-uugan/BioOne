@@ -1,12 +1,12 @@
 import { useLanguage } from './language'
 import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { GraduationCap, Globe, ScanLine } from 'lucide-react'
+import { GraduationCap, Globe, ScanLine, Stethoscope, TicketCheck } from 'lucide-react'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
 import CardNav, { type CardNavItem } from '../components/CardNav'
 import { BrandContent, Logo } from '../shared/Logo'
 import { registrationLink } from '../features/account/registration'
-import { activeProducts, products } from './products'
+import { activeProducts, demoProducts, products } from './products'
 import { useSession } from '../features/b1pay/data/accounts'
 import { useB1attendSession } from '../features/b1attend/data/auth'
 import { ProductName } from '../shared/ProductName'
@@ -65,7 +65,7 @@ function Navigation() {
     ...(hasAttend ? [{ name: 'B1Attend', href: '/b1attend/dashboard' }] : []),
   ]
 
-  const ownEntries = [...activeProducts.map(product => `${product.path}/login`), '/b1pay/demo-pos', '/b1attend/demo-teacher']
+  const ownEntries = [...activeProducts.map(product => `${product.path}/login`), '/b1pay/demo-pos', '/b1attend/demo-teacher', '/b1pass/demo-gate', '/b1pass/demo-organizer', '/b1care/demo-doctor', '/b1care/demo-clinic']
 
   const items: CardNavItem[] = [
     {
@@ -91,11 +91,23 @@ function Navigation() {
           active: currentLink === '/b1attend/demo-teacher',
           content: <TryTile icon={<GraduationCap size={20} />} title={t('Teacher demo')} text={t('Attendance system')} />,
         },
+        {
+          label: t('Organizer demo'),
+          href: '/b1pass/demo-organizer',
+          active: currentLink === '/b1pass/demo-organizer' || currentLink.startsWith('/b1pass/demo-organizer/'),
+          content: <TryTile icon={<TicketCheck size={20} />} title={t('Organizer demo')} text={t('Tickets and gate')} />,
+        },
+        {
+          label: t('Doctor demo'),
+          href: '/b1care/demo-doctor',
+          active: currentLink === '/b1care/demo-doctor' || currentLink.startsWith('/b1care/demo-doctor/'),
+          content: <TryTile icon={<Stethoscope size={20} />} title={t('Doctor demo')} text={t('Clinic queue')} />,
+        },
       ],
     },
     {
       label: t('Products'),
-      links: activeProducts.map((product) => ({
+      links: [...activeProducts, ...demoProducts].map((product) => ({
         label: product.name,
         content: <ProductName name={product.name} />,
         href: product.path,
@@ -214,7 +226,7 @@ export function Shell() {
 
   useEffect(() => {
     const path = pathname.toLowerCase().replace(/\/$/, '') || '/'
-    const product = products.find((item) => path === item.path || path.startsWith(item.path + '/'))
+    const product = [...products, ...demoProducts].find((item) => path === item.path || path.startsWith(item.path + '/'))
     document.title = `${t(titles[path] ?? product?.name ?? 'Page not found')} | BioOne`
   }, [pathname, t])
 

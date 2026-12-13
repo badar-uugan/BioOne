@@ -57,7 +57,7 @@ export async function apiLogout() {
 }
 
 /** Only same-site product paths are valid return destinations (no open redirect). */
-const allowedNext = /^\/(b1pay|b1attend)(\/[A-Za-z0-9\-_/]*)?$|^\/profile$/
+const allowedNext = /^\/(b1pay|b1attend|b1pass|b1care)(\/[A-Za-z0-9\-_/]*)?$|^\/profile$/
 export function safeNext(value: string | null | undefined): string | null {
   return value && allowedNext.test(value) ? value : null
 }

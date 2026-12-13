@@ -1,0 +1,23 @@
+/* B1Pass and B1Care product pages: same panel as B1Pay and B1Attend, in their own accent. */
+.ml-panel { --ml-bg: #101c34; --ml-bar: #152641; --ml-line: #304667; --ml-accent: #a9cbff; --ml-on: #102342; --ml-text: #b9cbe4; background: var(--ml-bg); color: #f3f7ff; border-color: var(--ml-line); }
+[data-tone="pass"] .ml-panel { --ml-bg: #1c170a; --ml-bar: #2a2210; --ml-line: #4a3d17; --ml-accent: #f5c518; --ml-on: #261d00; --ml-text: #d8cba3; }
+[data-tone="care"] .ml-panel { --ml-bg: #1e1017; --ml-bar: #2d1620; --ml-line: #55252f; --ml-accent: #f4727f; --ml-on: #2a0710; --ml-text: #e0bfc5; }
+.ml-panel .panel-bar { background: var(--ml-bar); border-color: var(--ml-line); }
+.ml-panel .panel-bar span:last-child { color: var(--ml-accent); }
+.ml-panel .panel-foot { color: var(--ml-text); border-color: var(--ml-line); }
+.ml-benefits { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.ml-benefits li { display: grid; grid-template-columns: auto 1fr; gap: .85rem; align-items: start; }
+.ml-benefits li > svg { margin-top: .15rem; color: var(--ml-accent); }
+.ml-benefits span { display: grid; gap: .15rem; }
+.ml-benefits small { color: var(--ml-text); font-size: .86rem; line-height: 1.5; }
+.ml-cta { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1.4rem; }
+.ml-cta .panel-action { margin-top: 0; gap: .5rem; background: var(--ml-accent); color: var(--ml-on); }
+.ml-cta .panel-action:only-child { grid-column: 1 / -1; }
+.ml-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 10px; border: 1px solid var(--ml-line); color: #fff; font-weight: 600; }
+.ml-outline:hover { border-color: var(--ml-accent); background: var(--ml-bar); }
+.ml-demo { display: grid; grid-template-columns: auto 1fr auto; gap: .85rem; align-items: center; margin-top: 1rem; padding: .9rem 1rem; border: 1px dashed var(--ml-line); border-radius: 14px; color: inherit; }
+.ml-demo:hover { border-color: var(--ml-accent); background: var(--ml-bar); }
+.ml-demo + .ml-demo { margin-top: .6rem; }
+.ml-demo span { display: grid; gap: .1rem; }
+.ml-demo small { color: var(--ml-text); font-size: .82rem; }
+@media (max-width: 520px) { .ml-cta { grid-template-columns: 1fr; } }

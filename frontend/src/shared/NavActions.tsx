@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, ChevronRight, GraduationCap, HeartPulse, Lock, LogOut, Settings, ShieldCheck, TicketCheck, UserRound, Wallet } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronRight, GraduationCap, House, Plus, HeartPulse, LogOut, ShieldCheck, TicketCheck, Wallet } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Glass, Sheet } from 'glisse'
 import 'glisse/styles.css'
@@ -31,8 +31,8 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
   const attendSession = useB1attendSession()
   const services = [...(paySession?.account.services ?? []), ...(attendSession?.mode === 'api' && attendSession.role === 'student' ? ['b1attend'] : [])]
   const person = paySession?.account ?? (attendSession?.mode === 'api' && attendSession.role === 'student' ? { name: attendSession.name, email: attendSession.email } : null)
+  const photo = (paySession?.account.avatar ?? (attendSession?.mode === 'api' ? attendSession.avatar : null)) || null
   const initials = (person?.name ?? '').split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
-  const hasPay = services.includes('b1pay')
 
   const isPhone = useIsPhone()
   const [panel, setPanel] = useState<Panel>(null)
@@ -56,16 +56,16 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
   }, [panel, isPhone])
 
-  const tile = (id: string, name: string, text: string, icon: ReactNode, hue: string, path?: string) => {
-    const member = id === 'b1pass' || id === 'b1care' ? !!person : id === 'b1pay' || id === 'b1attend' ? services.includes(id) : false
-    const locked = !path || !member
+  // The hub lists only the solutions this account has; the rest are added from the profile.
+  const tile = (id: string, name: string, text: string, icon: ReactNode, hue: string, path: string) => {
+    if (!services.includes(id as never)) return null
     return (
       <button key={id} type="button" className="product-sheet-tile" style={{ '--tile-hue': hue } as CSSProperties}
-        disabled={locked} aria-current={id === current ? 'page' : undefined} onClick={() => path && go(path)}>
+        aria-current={id === current ? 'page' : undefined} onClick={() => go(path)}>
         <span className="product-sheet-icon" aria-hidden="true">{icon}</span>
-        {locked ? <Lock size={14} className="product-sheet-lock" aria-hidden="true" /> : id === current && <Check size={14} className="product-sheet-lock" aria-label={t('Current')} />}
+        {id === current && <Check size={14} className="product-sheet-lock" aria-label={t('Current')} />}
         <strong>{name}</strong>
-        <small>{path && !member ? t('Not activated') : !path ? t('Coming soon') : text}</small>
+        <small>{text}</small>
       </button>
     )
   }
@@ -77,6 +77,8 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
         {tile('b1pass', 'B1Pass', t('Tickets'), <TicketCheck size={22} />, '#f0c04a', '/b1pass/dashboard')}
         {tile('b1care', 'B1Care', t('Health'), <HeartPulse size={22} />, '#f0646f', '/b1care/dashboard')}
       </div>
+      <button type="button" className="product-sheet-add" onClick={() => go('/profile#services')}><Plus size={16} aria-hidden="true" />{t('Add a solution')}</button>
+      {isPhone && <button type="button" className="product-sheet-home" onClick={() => go('/')}><House size={18} aria-hidden="true" />{t('BioOne home')}</button>}
       <p className="product-sheet-foot">{t('One account. Many solutions.')}</p>
     </>
   )
@@ -90,14 +92,12 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
   const profile = person && (
     <div className="product-pop-profile">
       <div className="product-pop-person">
-        <span className="product-nav-avatar" aria-hidden="true">{initials || '·'}</span>
+        <span className="product-nav-avatar" aria-hidden="true">{photo ? <img className="product-nav-photo" src={photo} alt="" /> : initials || '·'}</span>
         <span className="product-nav-stack"><strong>{person.name}</strong><small>BioOne Account</small></span>
       </div>
       <Button className="product-pop-manage" onClick={() => go('/profile')}>{t('Manage account')}<ArrowUpRight size={16} aria-hidden="true" /></Button>
       <div className="product-pop-rows">
-        {row(<UserRound size={18} />, t('Personal information'), () => go('/profile'))}
-        {row(<ShieldCheck size={18} />, t('Biometrics and security'), () => go('/b1pay/biometrics'), { disabled: !hasPay, note: hasPay ? undefined : t('Not activated') })}
-        {row(<Settings size={18} />, t('Profile and settings'), () => go(current === 'b1pay' ? '/b1pay/settings' : '/profile'))}
+        {row(<ShieldCheck size={18} />, t('Biometrics and security'), () => go('/profile/biometrics'))}
       </div>
       <div className="product-pop-rows">
         {row(<LogOut size={18} />, t('Sign out'), () => { close(); void signOut(); navigate('/') }, { destructive: true })}
@@ -131,7 +131,7 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
         <Button aria-label={t('BioOne Solutions')} aria-haspopup="dialog" aria-expanded={panel === 'hub'} onClick={() => toggle('hub')}><GridIcon /></Button>
         {person && (
           <Button aria-label={`${t('Account')}: ${person.name}`} aria-haspopup="dialog" aria-expanded={panel === 'profile'} onClick={() => toggle('profile')}>
-            <span className="product-nav-initials">{initials || '·'}</span>
+            {photo ? <img className="product-nav-photo" src={photo} alt="" /> : <span className="product-nav-initials">{initials || '·'}</span>}
           </Button>
         )}
       </Glass>

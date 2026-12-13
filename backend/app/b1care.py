@@ -207,9 +207,10 @@ class ProfileBody(BaseModel):
 
 def profile_view(r) -> dict:
     if r is None:
-        return {"bloodType": None, "allergies": None, "emergencyName": None, "emergencyPhone": None, "birthDate": None, "checkinConsent": False}
+        return {"bloodType": None, "allergies": None, "emergencyName": None, "emergencyPhone": None, "birthDate": None, "checkinConsent": False, "sex": None}
     return {"bloodType": r.blood_type, "allergies": r.allergies, "emergencyName": r.emergency_name, "emergencyPhone": r.emergency_phone,
-            "birthDate": r.birth_date.isoformat() if r.birth_date else None, "checkinConsent": r.checkin_consent}
+            "birthDate": r.birth_date.isoformat() if r.birth_date else None, "checkinConsent": r.checkin_consent,
+            "sex": getattr(r, "sex", None)}
 
 
 @router.get("/me")

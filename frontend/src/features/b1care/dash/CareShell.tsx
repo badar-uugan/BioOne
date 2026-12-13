@@ -17,6 +17,8 @@ import '../care.css'
 const BASE = '/b1care'
 /** Red and pale rose, B1Care's accent. */
 const STOPS = ['#d62839', '#f4727f', '#ffd0d4']
+/** Dark mode: deep tones of the same colour, so white labels and the wordmark stay readable over the aurora. */
+const DARK_STOPS = ['#6e1120', '#a31c2e', '#7f1624']
 const NAV = [
   { to: `${BASE}/dashboard`, en: 'Home', mn: 'Нүүр', icon: House, exact: true },
   { to: `${BASE}/appointments`, en: 'Appointments', mn: 'Захиалга', icon: CalendarDays },
@@ -66,7 +68,7 @@ function Dashboard({ person }: { person: Person }) {
   return (
     <div className="pw bc" data-theme={theme}>
       <div className="pw-aurora" aria-hidden="true">
-        <Aurora key={theme} colorStops={STOPS} lightMode={theme === 'light'} height={0.6} amplitude={1.05} blend={0.65}
+        <Aurora key={theme} colorStops={theme === 'light' ? STOPS : DARK_STOPS} lightMode={theme === 'light'} height={0.6} amplitude={1.05} blend={0.65}
           glow={0.75} speed={1.1} layers={2} brightness={theme === 'light' ? 1 : 1.05} mouseInteraction={false} />
       </div>
       <ProductNavbar current="b1care" tone={theme} />

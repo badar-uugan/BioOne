@@ -1,0 +1,38 @@
+.has-ascii { position: relative; isolation: isolate; background: #060c19; }
+.page-ascii-top { position: absolute; inset: 0 0 auto; height: 100svh; z-index: -1; pointer-events: none; }
+/* The same soft darkening the home page puts behind its headline, so the text stays readable. */
+.page-ascii-top::after { position: absolute; inset: 0; content: ''; background: linear-gradient(180deg, transparent 64%, #060c19 99%), radial-gradient(ellipse at 23% 55%, rgb(6 12 25 / 76%) 0%, rgb(6 12 25 / 48%) 25%, transparent 61%); }
+@media (prefers-reduced-motion: reduce) { .page-ascii-top canvas { opacity: .6; } }
+
+/* B1Pay and B1Attend landing pages: the same dark look as the profile. The panel on the right keeps its own dark card. */
+.service-page.has-ascii { background: #060c19; color: #f3f7ff; --muted: #c9d5ec; --line: rgb(255 255 255 / 14%); }
+.service-page.has-ascii .service-back { color: #d3def2; }
+.service-page.has-ascii .service-back:hover { color: #fff; }
+.service-page.has-ascii { --service-accent: #6f95ff; }
+.service-page.has-ascii[data-product="B1Attend"] { --service-accent: #34c38f; }
+.service-page.has-ascii .service-register { color: #fff; background: #3b6df0; }
+.service-page.has-ascii[data-product="B1Attend"] .service-register { background: #0f8a63; }
+
+/* B1Pass and B1Care landing pages use the dark `.pw` theme on the same background. */
+.pw.has-ascii { background: #060c19; color: #f3f7ff; }
+.pw.has-ascii :is(h1, h2, h3) { color: #f3f7ff; }
+
+/* Accents for the B1Pass and B1Care pages (same layout as B1Pay and B1Attend). */
+.service-page.has-ascii[data-product="B1Pass"] { --service-accent: #f5c518; }
+.service-page.has-ascii[data-product="B1Care"] { --service-accent: #f4727f; }
+.service-page.has-ascii[data-product="B1Pass"] .service-register { background: #f5c518; color: #261d00; }
+.service-page.has-ascii[data-product="B1Care"] .service-register { background: #d62839; color: #fff; }
+
+.service-page.has-ascii .service-description { color: #d3def2; text-shadow: 0 1px 12px rgb(6 12 25 / 70%); }
+.service-page.has-ascii .service-intro h1, .service-page.has-ascii .service-name { text-shadow: 0 2px 24px rgb(6 12 25 / 60%); }
+
+/* The panel on the right is glass: the ASCII shows through it. */
+.service-page.has-ascii .service-panel { background: rgb(16 28 52 / 58%); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); box-shadow: none; }
+.service-page.has-ascii[data-product="B1Attend"] .service-panel { background: rgb(12 43 40 / 58%); }
+.service-page.has-ascii .ml-panel { background: color-mix(in srgb, var(--ml-bg) 58%, transparent); }
+.service-page.has-ascii .service-panel .panel-bar { background: rgb(255 255 255 / 6%); }
+
+/* The back link sits on a small liquid-glass pill so it reads over the ASCII. */
+.service-back-glass { display: inline-flex; width: fit-content; border-radius: 999px; }
+.service-back-glass .service-back { min-height: 40px; padding-inline: 16px 18px; color: #f3f7ff; font-weight: 500; }
+.service-page.has-ascii .service-back-glass .service-back { color: #f3f7ff; }

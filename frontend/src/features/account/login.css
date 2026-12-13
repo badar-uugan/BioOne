@@ -29,7 +29,9 @@
   --tone: #7ea6ff; display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 18px;
   border-radius: 16px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f;
 }
-.login-product.is-attend { --tone: #5fd6a4; }
+.login-product.is-b1attend { --tone: #5fd6a4; }
+.login-product.is-b1pass { --tone: #f5c518; }
+.login-product.is-b1care { --tone: #f4727f; }
 .login-product[aria-current="true"] { background: #ffffff22; box-shadow: inset 0 0 0 1px #ffffff40; }
 .login-product::before { content: ''; width: 8px; height: 8px; margin-top: 9px; border-radius: 50%; background: var(--tone); }
 .login-product strong { display: block; font-size: 1.15rem; font-weight: 620; letter-spacing: -.02em; }
@@ -43,3 +45,24 @@
   .login-page .login-card { border-radius: 22px; }
 }
 .login-page { padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+
+/* Dark glass on the ASCII background, same as register and the profile. */
+.login-page.with-ascii .login-card { background: rgb(10 18 36 / 72%); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-color: rgb(255 255 255 / 12%); color: #f3f7ff; box-shadow: none; }
+.login-page.with-ascii .login-head h1 { color: #f3f7ff; }
+.login-page.with-ascii .login-forgot, .login-page.with-ascii .login-foot a { color: #8fb0ff; }
+.login-page.with-ascii .login-foot { border-top-color: rgb(255 255 255 / 12%); }
+.login-page.with-ascii .login-aside { background: rgb(255 255 255 / 4%); border-left: 1px solid rgb(255 255 255 / 10%); }
+.login-page.with-ascii .login-aside::before { content: none; }
+.login-page.with-ascii .login-product { background: rgb(255 255 255 / 5%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%); }
+.login-page.with-ascii .login-product[aria-current="true"] { background: rgb(255 255 255 / 10%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%); }
+.login-page.with-ascii .login-product small { color: #9fb0cc; }
+@media (max-width: 860px) { .login-page.with-ascii .login-card { border-left: 1px solid rgb(255 255 255 / 12%); } }
+
+/* Right panel: dot centred on the name line, "B1" in the product's own colour, even padding. */
+.login-page.with-ascii .login-aside { gap: 24px; padding: clamp(24px, 3.6vw, 48px); }
+.login-page.with-ascii .login-products { gap: 12px; }
+.login-page.with-ascii .login-product { grid-template-columns: 10px minmax(0, 1fr); gap: 14px; align-items: start; padding: 18px 20px; }
+.login-page.with-ascii .login-product::before { width: 10px; height: 10px; margin-top: 9px; }
+.login-page.with-ascii .login-product strong { font-size: 1.1rem; line-height: 28px; }
+.login-page.with-ascii .login-product small { margin-top: 2px; line-height: 1.5; }
+.login-page.with-ascii .login-product .pname-b1 { color: var(--tone); }

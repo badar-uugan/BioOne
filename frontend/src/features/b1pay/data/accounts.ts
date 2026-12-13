@@ -6,9 +6,9 @@ import { useSyncExternalStore } from 'react'
 import { sha256 } from '../../../shared/backend'
 import { apiLogin, apiLogout, onAccountChange, refreshAccount, type ApiMe } from '../../../shared/session'
 
-export type Service = 'b1pay' | 'b1attend'
+export type Service = 'b1pay' | 'b1attend' | 'b1pass' | 'b1care'
 // `admin` is only a hint for showing a link to /admin; the console re-checks the role on every request.
-export type Account = { id: string; name: string; email: string; services: Service[]; admin?: boolean }
+export type Account = { id: string; name: string; email: string; services: Service[]; admin?: boolean; avatar?: string | null }
 export type Session = { mode: 'api' | 'demo'; account: Account; token?: string }
 type StoredAccount = Account & { passwordHash: string; createdAt: number }
 
@@ -80,8 +80,8 @@ export async function signIn(loginRaw: string, password: string): Promise<Result
 }
 
 const fromApi = (me: ApiMe): Account => ({
-  id: me.id, name: me.full_name, email: me.email ?? me.username,
-  services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1attend'),
+  id: me.id, name: me.full_name, email: me.email ?? me.username, avatar: me.avatar ?? null,
+  services: me.services.filter((s): s is Service => s === 'b1pay' || s === 'b1attend' || s === 'b1pass' || s === 'b1care'),
   admin: me.role === 'admin',
 })
 

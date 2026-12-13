@@ -19,6 +19,8 @@ import './attend.css'
 const BASE = '/b1attend/dashboard'
 /** Emerald and mint: no yellow-green, so the background stays clean. */
 const STOPS = ['#10b981', '#82cfad', '#bcebd9']
+/** Dark mode: deep tones of the same colour, so white labels and the wordmark stay readable over the aurora. */
+const DARK_STOPS = ['#0a4d37', '#0f7a55', '#0b5f43']
 const NAV = [
   { to: BASE, label: 'Home', icon: House, exact: true },
   { to: `${BASE}/classes`, label: 'Classes', icon: GraduationCap },
@@ -78,7 +80,7 @@ function Dashboard({ session }: { session: B1attendSession }) {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     const before = { meta: meta?.content, html: document.documentElement.style.backgroundColor, body: document.body.style.backgroundColor }
     const page = theme === 'light' ? '#f0f6f2' : '#0a1712'
-    if (meta) meta.content = theme === 'light' ? '#f0f6f2' : STOPS[0]
+    if (meta) meta.content = theme === 'light' ? '#f0f6f2' : DARK_STOPS[0]
     document.documentElement.style.backgroundColor = page
     document.body.style.backgroundColor = page
     return () => {
@@ -92,7 +94,7 @@ function Dashboard({ session }: { session: B1attendSession }) {
   return (
     <div className="pw ba" data-theme={theme}>
       <div className="pw-aurora" aria-hidden="true">
-        <Aurora key={theme} colorStops={STOPS} lightMode={theme === 'light'} height={0.62} amplitude={1.1} blend={0.65}
+        <Aurora key={theme} colorStops={theme === 'light' ? STOPS : DARK_STOPS} lightMode={theme === 'light'} height={0.62} amplitude={1.1} blend={0.65}
           glow={0.8} speed={1.1} layers={2} brightness={theme === 'light' ? 1 : 1.05} mouseInteraction={false} />
       </div>
       <ProductNavbar current="b1attend" tone={theme} />

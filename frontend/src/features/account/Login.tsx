@@ -1,3 +1,4 @@
+import { SiteBackdrop } from '../../shared/SiteBackdrop'
 import { useState } from 'react'
 import { LogIn } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
@@ -7,7 +8,7 @@ import { useLanguage } from '../../app/language'
 import { registrationLink } from './registration'
 import { landingFor } from './landing'
 import { signIn, useSession } from '../b1pay/data/accounts'
-import { activeProducts } from '../../app/products'
+import { activeProducts, demoProducts } from '../../app/products'
 import { ProductName } from '../../shared/ProductName'
 import './register.css'
 import './login.css'
@@ -33,11 +34,13 @@ export function Login() {
 
   if (session?.mode === 'api') return <Navigate to={landingFor(session.account.services, next, from)} replace />
 
-  const origin = from === 'b1pay' || from === 'b1attend' ? from : null
-  const originName = activeProducts.find(product => product.path === `/${origin}`)?.name
+  const origin = from === 'b1pay' || from === 'b1attend' || from === 'b1pass' || from === 'b1care' ? from : null
+  const solutions = [...activeProducts, ...demoProducts]
+  const originName = solutions.find(product => product.path === `/${origin}`)?.name
 
   return (
-    <main className="registration login-page">
+    <main className="registration login-page with-ascii">
+      <div className="page-ascii" aria-hidden="true"><SiteBackdrop /></div>
       <div className="login-card">
         <section className="login-form" aria-labelledby="login-title">
           <div className="login-head">
@@ -70,11 +73,11 @@ export function Login() {
             <Link to={registrationLink(next ?? (from ? `/${from}` : '/'))}>{t('Create an account')}</Link>
           </p>
         </section>
-        <aside className="login-aside" aria-label={t('One account, two products')}>
-          <h2>{t('One account, two products')}</h2>
+        <aside className="login-aside" aria-label={t('One account, four solutions')}>
+          <h2>{t('One account, four solutions')}</h2>
           <ul className="login-products">
-            {activeProducts.map(product => (
-              <li key={product.path} className={`login-product${product.name === 'B1Attend' ? ' is-attend' : ''}`} aria-current={product.name === originName ? 'true' : undefined}>
+            {solutions.map(product => (
+              <li key={product.path} className={`login-product is-${product.path.slice(1)}`} aria-current={product.name === originName ? 'true' : undefined}>
                 <span><strong><ProductName name={product.name} /></strong><small>{t(product.summary)}</small></span>
               </li>
             ))}

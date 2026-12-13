@@ -93,4 +93,8 @@ export const pay2English: Record<string, string> = {
   inconsistent_samples: 'The captures did not match each other. Try again.', palm_consent_required: 'Palm consent is required.',
   enrollment_session_expired: 'The enrollment session expired. Enter your password again.', enrollment_session_required: 'The enrollment session expired. Enter your password again.',
   bad_credentials: 'Wrong password.',
+  'Your PIN and payment rules for B1Pay.': 'B1Pay-ийн PIN ба төлбөрийн дүрмүүд.',
+  'Palm and face': 'Алга ба нүүр',
+  'Manage palm and face': 'Алга, нүүрээ удирдах',
+  'They belong to your BioOne account. Change them there, once a day.': 'Эдгээр нь таны BioOne бүртгэлийнх. Тэнд өдөрт нэг удаа солино.',
 }

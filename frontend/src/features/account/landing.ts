@@ -9,6 +9,7 @@ export function landingFor(services: string[], next: string | null, from: string
     if (services.includes(product)) return next
     return '/profile'
   }
+  if (from === 'b1pass' || from === 'b1care') return `/${from}/dashboard`
   const origin: Service | null = from === 'b1pay' || from === 'b1attend' ? from : null
   if (origin && services.includes(origin)) return `/${origin}/dashboard`
   const first = (['b1pay', 'b1attend'] as const).find(service => services.includes(service))

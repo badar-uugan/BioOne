@@ -13,7 +13,7 @@ export function ProductNavbar({ current, tone }: { current: 'b1pay' | 'b1attend'
     <div className="product-nav-wrap" style={{ colorScheme: tone }}>
       <nav className="product-nav" aria-label={t('Primary')}>
         <Glass className="product-nav-brand"><Link to="/" aria-label={t('BioOne home')}><BrandContent wordmarkOnly /></Link></Glass>
-        <NavActions current={current} />
+        <NavActions current={current} showLanguage={false} />
       </nav>
     </div>
   )

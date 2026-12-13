@@ -32,7 +32,7 @@ export function ResearchCards({ background }: { background: ReactNode }) {
   }, [nearViewport])
 
   return (
-    <section className="research-section" aria-labelledby="research-heading">
+    <section className="research-section" id="next-technology" tabIndex={-1} aria-labelledby="research-heading">
       <div className="section-ascii" aria-hidden="true">
         {background}
       </div>

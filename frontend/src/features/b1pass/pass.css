@@ -39,7 +39,7 @@
 .bp-status.is-used { color: var(--st-used); }
 .bp-status.is-expired { color: var(--st-expired); background: color-mix(in srgb, var(--st-expired) 14%, transparent); }
 .bp-status.is-cancelled { color: var(--st-cancelled); background: color-mix(in srgb, var(--st-cancelled) 14%, transparent); }
-.bp-skel i { display: block; height: 14px; margin: .5rem 0; border-radius: 8px; background: var(--fill); animation: bp-pulse 1.4s ease-in-out infinite; }
+.bp-skel i { display: block; height: 14px; margin: .5rem 0; border-radius: 8px; }
 @keyframes bp-pulse { 50% { opacity: .45; } }
 .bp-empty { display: grid; justify-items: center; gap: .5rem; padding: 2rem 1rem; text-align: center; color: var(--muted); }
 .bp-empty > span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--panel2); color: var(--accent); }
@@ -301,7 +301,7 @@ a.bp-row:hover { background: var(--fill); }
 .pw.bp .bp-btn { color: var(--accent-ink); } .pw.bp .bp-btn.is-ghost { color: var(--text); }
 
 .bp-skel-page { display: grid; gap: 1.2rem; }
-.bp-skel-title { display: block; width: min(320px, 70%); height: 38px; border-radius: 12px; background: var(--fill); animation: bp-pulse 1.4s ease-in-out infinite; }
+.bp-skel-title { display: block; width: min(320px, 70%); height: 38px; border-radius: 12px; }
 .bp-skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .bp-skel-card { padding: 1.1rem; border-radius: 22px; min-height: 150px; }
 .bp-skel i { height: 16px; }
@@ -309,3 +309,7 @@ a.bp-row:hover { background: var(--fill); }
 /* Back link on the product landing: one quiet line above the kicker. */
 .bp-hero-copy .service-back { display: inline-flex; align-items: center; gap: .4rem; width: fit-content; margin-bottom: .9rem; color: var(--muted); font-size: .9rem; font-weight: 550; }
 .bp-hero-copy .service-back:hover { color: var(--text); }
+
+/* Dark mode: the selected tab keeps white text (the accent colour is for light mode); the wordmark takes a light tint of the accent. */
+.pw.bp[data-theme="dark"] :is(.pw-bottom, .pw-tabs) { --lg-tab-selected: #fff; }
+.pw.bp[data-theme="dark"] .pw-brand .pname { --pname-blue: color-mix(in srgb, var(--accent) 40%, #fff); }

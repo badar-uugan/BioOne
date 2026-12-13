@@ -392,3 +392,7 @@ a.ba-row:hover { background: var(--fill); }
   .ba .b1attend-excuse .b1attend-btn { justify-self: stretch; justify-content: center; }
 }
 .pw.ba :is(.pw-bottom, .pw-tabs) { --lg-tab-selected: var(--accent); }
+
+/* Dark mode: the selected tab keeps white text (the accent colour is for light mode); the wordmark takes a light tint of the accent. */
+.pw.ba[data-theme="dark"] :is(.pw-bottom, .pw-tabs) { --lg-tab-selected: #fff; }
+.pw.ba[data-theme="dark"] .pw-brand .pname { --pname-blue: color-mix(in srgb, var(--accent) 40%, #fff); }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQuery } from '../../../shared/query'
 import type { Session } from './accounts'
 import { ApiError, type FinanceView, type SecurityView, type WalletTx, type WalletView } from './types'
 
@@ -13,20 +14,13 @@ async function postJson(path: string, body: unknown) {
 
 /** The signed-in customer's demo wallet, read from the server ledger (/api/wallet). Fictional money. */
 export function useWallet(session: Session) {
-  const [view, setView] = useState<WalletView | null>(null)
-  const [error, setError] = useState(false)
+  // Cached across routes: leaving B1Pay and coming back shows the last balance at once and refreshes it behind.
+  // A POS payment lands on the server, so poll gently instead of keeping a private copy in the browser.
   const userId = session.account.id
-
-  const load = useCallback(async () => {
-    try { setView(await getJson<WalletView>('/api/wallet')); setError(false) } catch { setError(true) }
-  }, [])
-
-  // A POS payment lands on the server, so poll gently instead of keeping a copy in the browser.
-  useEffect(() => {
-    const first = setTimeout(() => void load(), 0)
-    const timer = setInterval(() => void load(), 8000)
-    return () => { clearTimeout(first); clearInterval(timer) }
-  }, [load, userId])
+  const query = useQuery<WalletView>(`wallet/${userId}`, () => getJson<WalletView>('/api/wallet'), { staleMs: 8000, every: 8000 })
+  const view = query.data ?? null
+  const error = Boolean(query.error) && !view
+  const load = query.refetch
 
   return {
     view, error, reload: load,
@@ -85,24 +79,14 @@ export function useTransactions(filter: TxFilter) {
 }
 
 export function useTransaction(id: string | undefined) {
-  const [tx, setTx] = useState<WalletTx | null | undefined>(undefined)
-  useEffect(() => {
-    let alive = true
-    getJson<WalletTx>(`/api/wallet/transactions/${id}`).then(t => { if (alive) setTx(t) }, () => { if (alive) setTx(null) })
-    return () => { alive = false }
-  }, [id])
-  return tx
+  const query = useQuery<WalletTx>(id ? `wallet/tx/${id}` : null, () => getJson<WalletTx>(`/api/wallet/transactions/${id}`), { staleMs: 60_000 })
+  if (query.data) return query.data
+  return query.error ? null : undefined
 }
 
 export function useFinance() {
-  const [view, setView] = useState<FinanceView | null>(null)
-  const [error, setError] = useState(false)
-  useEffect(() => {
-    let alive = true
-    getJson<FinanceView>('/api/wallet/finance').then(v => { if (alive) setView(v) }, () => { if (alive) setError(true) })
-    return () => { alive = false }
-  }, [])
-  return { view, error }
+  const query = useQuery<FinanceView>('wallet/finance', () => getJson<FinanceView>('/api/wallet/finance'), { staleMs: 30_000 })
+  return { view: query.data ?? null, error: Boolean(query.error) && !query.data }
 }
 
 export type { SecurityView }

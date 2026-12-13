@@ -120,3 +120,8 @@
 .product-pop-profile .product-pop-rows { gap: 0; padding-top: 6px; }
 .product-pop-profile .product-pop-row { min-height: 38px; padding-block: 0; gap: 10px; font-size: .88rem; border-radius: 12px; }
 .product-pop-profile .product-pop-row svg { width: 16px; height: 16px; }
+
+/* The sheet focuses its first tile when it opens; on a phone that showed as a second "selected" outline on B1Pay. Only the current product gets an outline;
+   keyboard focus is a soft fill instead, so the two can never be confused. */
+.product-sheet-tile:focus, .product-sheet-tile:focus-visible { outline: none; }
+.product-sheet-tile:focus-visible:not([aria-current="page"]) { background: light-dark(rgb(30 60 130 / 16%), rgb(150 165 200 / 32%)); }

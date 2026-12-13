@@ -598,3 +598,23 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
   .home-cta-actions { flex-direction: column; align-items: stretch; max-width: 356px; margin-inline: auto; gap: 10px; }
   .home-cta-actions a { flex: none; width: 100%; min-height: 50px; padding-inline: 18px; font-size: 15px; white-space: nowrap; }
 }
+
+/* B1Pass: a live demo card in yellow, shaped like the future cards but linked. */
+.pass-card { --product-accent: #ffe8a3; --product-tint: 236 176 40; }
+.pass-card .solution-object {
+  --object-y: -20deg; --object-roll: -8deg;
+  --object-face: linear-gradient(145deg, #e0a92f, #9a6a14 64%, #77510f);
+  --object-edge: #c09133;
+}
+.pass-card .solution-object-details { background: #fff0c2; box-shadow: 0 8px 0 rgb(255 240 194 / 52%); }
+a.pass-card:focus-visible { outline: 2px solid #ffe8a3; outline-offset: 3px; }
+
+/* B1Care: a live demo card in red, linked like the B1Pass card. */
+.care-card { --product-accent: #ffd0d4; --product-tint: 214 40 57; }
+.care-card .solution-object {
+  --object-y: -20deg; --object-roll: -8deg;
+  --object-face: linear-gradient(145deg, #e5485a, #b3202f 64%, #8f1a27);
+  --object-edge: #c9303f;
+}
+.care-card .solution-object-details { background: #ffe4e6; box-shadow: 0 8px 0 rgb(255 228 230 / 52%); }
+a.care-card:focus-visible { outline: 2px solid #ffd0d4; outline-offset: 3px; }

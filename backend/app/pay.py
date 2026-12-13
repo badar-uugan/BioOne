@@ -20,6 +20,7 @@ from sqlalchemy import text
 from bioone_ai.face import infer as face_infer
 from bioone_ai.palm import infer as palm_infer
 
+from .b1pass import issue_pass, pass_by_tx, sold_out
 from .api import easy_pin, ensure_wallet, event, mask_name, palm_search, session_user_id
 from .config import settings
 from .db import engine
@@ -517,6 +518,114 @@ def top_up(body: TopUpBody, request: Request):
                      {"u": user_id, "w": str(w.id), "a": body.amount, "b": w.balance})
         event(conn, user_id, "wallet_topup", "success", {"amount": body.amount})
     return {"balance": w.balance}
+
+
+class PassPurchaseBody(BaseModel):
+    event_id: str = Field(min_length=1, max_length=64)
+    type_id: str = Field(min_length=1, max_length=64)  # the price comes from the server's ticket type, never from the browser
+    sample: str  # one face frame, compared 1:1 with the signed-in customer's enrolled face
+    pin: str | None = Field(default=None, max_length=8)
+
+
+def pass_receipt(conn, tx, title: str, duplicate: bool) -> dict:
+    return {"status": "paid", "transaction_id": str(tx.id), "amount": -tx.amount, "merchant": title, "balance_after": tx.balance_after,
+            "pin_verified": tx.pin_verified, "duplicate": duplicate, "pass": pass_by_tx(conn, tx.id)}
+
+
+def earlier_purchase(conn, user_id: str, key: str):
+    return conn.execute(text(TX_COLUMNS.replace("select id,", "select id, idempotency_key,") +
+                             "where user_id = :u and idempotency_key = :k"), {"u": user_id, "k": key}).first()
+
+
+@wallet_router.post("/pass-purchase")
+def pass_purchase(body: PassPurchaseBody, request: Request, idempotency_key: str = Header(min_length=8, max_length=80)):
+    """Buy a B1Pass ticket or membership straight from the signed-in customer's B1Pay wallet.
+
+    The account is already known (session cookie), so the face check is 1:1 against that customer only: no search, and a face that
+    is not theirs never pays. Same PIN rule, lock, biometric pause, balance check and atomic debit as the POS. The price is read
+    from the ticket type on the server. The debit, the ledger row and the pass are one transaction; the same Idempotency-Key
+    never charges or issues twice, and the last ticket of a type can only go to one buyer."""
+    with engine.begin() as conn:
+        user_id = member(conn, request)
+        rate_limit("pass-purchase:" + user_id, 20)
+        ensure_wallet(conn, user_id)
+        done = earlier_purchase(conn, user_id, idempotency_key)
+        if done:
+            return pass_receipt(conn, done, done.merchant_name, True)
+        t = conn.execute(text("select t.id, t.price, t.name, e.title from b1pass.pass_types t join b1pass.events e on e.id = t.event_id "
+                              "where t.id = :t and t.event_id = :e"), {"t": body.type_id, "e": body.event_id}).first()
+        if t is None:
+            raise HTTPException(404, "pass_type_not_found")
+        amount, title = t.price, f"B1Pass · {t.title}"
+        if sold_out(conn, t.id):
+            return {"status": "failed", "reason": "soldout"}
+        sec = conn.execute(text("select pin_hash, biometric_payment_enabled as on_, locked_until > now() as locked "
+                                "from b1pay.payment_security where user_id = :u"), {"u": user_id}).one()
+        if not sec.on_ or sec.locked:
+            return {"status": "failed", "reason": "biometric_payment_disabled" if not sec.on_ else "pin_locked"}
+        pin_used = pin_needed(conn, user_id, amount)
+        if pin_used and not sec.pin_hash:
+            return {"status": "failed", "reason": "pin_not_set"}
+        if pin_used and not body.pin:
+            return {"status": "failed", "reason": "pin_required"}
+        balance_now = conn.execute(text("select balance from b1pay.wallets where user_id = :u"), {"u": user_id}).scalar_one()
+        if balance_now < amount:
+            return {"status": "failed", "reason": "insufficient_balance"}
+    # Face 1:1 outside the transaction (model inference is slow). 409 not_enrolled / 422 bad frame pass through.
+    matched, similarity = verify_user_face(user_id, body.sample)
+    with engine.begin() as conn:
+        event(conn, user_id, "pass_face_verify", "success" if matched else "failure", {"amount": amount})
+    if not matched:
+        return {"status": "failed", "reason": "face_mismatch"}
+    with engine.begin() as conn:
+        # Everything is read again under the wallet lock: a concurrent payment or a retry may have changed it.
+        wallet_row = conn.execute(text("select id, balance from b1pay.wallets where user_id = :u for update"), {"u": user_id}).one()
+        done = earlier_purchase(conn, user_id, idempotency_key)
+        if done:
+            return pass_receipt(conn, done, done.merchant_name, True)
+        sec = conn.execute(text("select pin_hash, biometric_payment_enabled as on_, locked_until > now() as locked "
+                                "from b1pay.payment_security where user_id = :u for update"), {"u": user_id}).one()
+        if not sec.on_ or sec.locked:
+            return {"status": "failed", "reason": "biometric_payment_disabled" if not sec.on_ else "pin_locked"}
+        pin_used = False
+        if pin_needed(conn, user_id, amount):
+            pin_used = True
+            if not sec.pin_hash:
+                return {"status": "failed", "reason": "pin_not_set"}
+            if not body.pin:
+                return {"status": "failed", "reason": "pin_required"}
+            if not check_password(sec.pin_hash, body.pin):
+                wrong = conn.execute(text("update b1pay.payment_security set failed_pin_attempts = failed_pin_attempts + 1, "
+                                          "updated_at = now() where user_id = :u returning failed_pin_attempts"),
+                                     {"u": user_id}).scalar_one()
+                event(conn, user_id, "pass_pin", "failure", {})
+                if wrong >= settings.max_pin_attempts:
+                    conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, "
+                                      "locked_until = now() + make_interval(secs => :l) where user_id = :u"),
+                                 {"u": user_id, "l": settings.pin_lock_seconds})
+                    event(conn, user_id, "pay_locked", "failure", {"seconds": settings.pin_lock_seconds})
+                    return {"status": "failed", "reason": "too_many_pin_attempts", "locked_seconds": settings.pin_lock_seconds}
+                return {"status": "failed", "reason": "pin_incorrect", "attempts_left": settings.max_pin_attempts - wrong}
+        if wallet_row.balance < amount:
+            return {"status": "failed", "reason": "insufficient_balance"}
+        if sold_out(conn, t.id, lock=True):  # the type row is locked now: the last ticket goes to one buyer
+            return {"status": "failed", "reason": "soldout"}
+        after = conn.execute(text("update b1pay.wallets set balance = balance - :a, updated_at = now() where user_id = :u "
+                                  "returning balance"), {"a": amount, "u": user_id}).scalar_one()
+        conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, locked_until = null where user_id = :u"),
+                     {"u": user_id})
+        tx_id = conn.execute(text(
+            "insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, terminal_id, "
+            "idempotency_key, merchant_name, merchant_category, authentication_method, palm_verified, face_verified, "
+            "pin_verified, status, completed_at) "
+            "values (:u, :w, 'payment', :a, :b, 'b1pass-web', :k, :mn, 'service', :am, false, true, :pin, 'completed', now()) "
+            "returning id"),
+            {"u": user_id, "w": str(wallet_row.id), "a": -amount, "b": after, "k": idempotency_key, "mn": title,
+             "am": "face_pin" if pin_used else "face", "pin": pin_used}).scalar_one()
+        issue_pass(conn, user_id, t.id, str(tx_id), f"BP-{str(tx_id)[:8].upper()}")
+        event(conn, user_id, "pass_purchase", "success", {"amount": amount, "type": t.id})
+        return {"status": "paid", "transaction_id": str(tx_id), "amount": amount, "merchant": title, "balance_after": after,
+                "pin_verified": pin_used, "duplicate": False, "pass": pass_by_tx(conn, tx_id)}
 
 
 class PinBody(BaseModel):

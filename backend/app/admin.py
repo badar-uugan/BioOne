@@ -23,7 +23,7 @@ from .config import settings
 from .db import engine
 from .face import store_face_template
 from .runtime_settings import PALM_KEYS, palm_thresholds
-from .security import SESSION_COOKIE, SESSION_MAX_AGE, check_password, issue_session_token, rate_limit
+from .security import forget_sessions, SESSION_COOKIE, SESSION_MAX_AGE, check_password, issue_session_token, rate_limit
 
 router = APIRouter(prefix="/api/admin")
 Modality = Literal["palm", "face"]
@@ -257,6 +257,7 @@ def patch_user(user_id: UUID, body: UserPatch, request: Request):
             if fields.get("status") == "suspended":  # suspension ends every open session immediately
                 conn.execute(text("update core.sessions set revoked_at = now() where user_id = :u and revoked_at is null"),
                              {"u": target})
+                forget_sessions()
             if body.student is not None:
                 conn.execute(text(
                     "insert into b1attend.profiles (user_id, university, student_id, program) values (:u, :un, :s, :p) "

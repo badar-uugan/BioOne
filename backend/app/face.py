@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from bioone_ai.face import infer
 
-from .api import Service, client_ip, eligible_gallery, event, mask_name, rank
+from .api import Service, client_ip, eligible_gallery, ensure_change_allowed, event, mask_name, rank
 from .config import settings
 from .db import engine
 from .security import current_user_id, rate_limit
@@ -82,6 +82,8 @@ def verify_user_face(user_id: str, encoded: str) -> tuple[bool, float]:
 
 def store_face_template(user_id: str, samples: list[str], actor: str | None = None) -> dict:
     """Embed, check consistency and store a new face template (replaces the active one). `actor`: admin id, for the audit."""
+    if actor is None:
+        ensure_change_allowed(user_id, "face")
     model = load_model()
     # Enrollment is the reference for every later payment: one unusable frame rejects the whole attempt.
     vectors = np.stack([frame_vector(s, model) for s in samples])

@@ -1,3 +1,4 @@
+import { SiteBackdrop } from '../../shared/SiteBackdrop'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, GraduationCap, Hand, HeartPulse, ScanFace, ShieldCheck, TicketCheck, TriangleAlert, Wallet } from 'lucide-react'
@@ -27,7 +28,7 @@ const choices: { id: Choice; name: string; icon: typeof Wallet; summary: string;
 ]
 type Step = 'services' | 'details' | 'consent' | 'reauth' | 'palm' | 'face' | 'done'
 type VerifyResult = { matched: boolean; score: number; threshold: number }
-type Me = { full_name: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
+type Me = { full_name: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean; biometric_next_change?: { palm: string | null; face: string | null } }
 const registerSteps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
 // /register?enroll=b1attend: a signed-in user adds or replaces palm and face templates; no new account.
 const enrollSteps: Step[] = ['reauth', 'palm', 'face', 'done']
@@ -49,6 +50,8 @@ const errorText: Record<string, string> = {
   enrollment_session_expired: 'The enrollment session expired. Start again.',
   enrollment_session_required: 'The enrollment session expired. Start again.',
   too_many_requests: 'Too many attempts. Wait a minute and try again.',
+  biometric_change_limit: 'Your palm and face can each be changed once a day. Try again later.',
+  b1pay_required: 'B1Pass and B1Care need B1Pay.',
   network: 'The server could not be reached.',
 }
 
@@ -97,7 +100,9 @@ export function Register() {
   }
   const [params] = useSearchParams()
   const enrollFor = params.get('enroll') === 'b1attend' ? 'b1attend' : null
-  const steps = enrollFor ? enrollSteps : registerSteps
+  // /register?enroll=b1attend&only=palm|face: from the profile, change just one biometric.
+  const only = enrollFor && (params.get('only') === 'palm' || params.get('only') === 'face') ? params.get('only') as 'palm' | 'face' : null
+  const steps: Step[] = enrollFor ? (only ? ['reauth', only, 'done'] : enrollSteps) : registerSteps
   const [step, setStep] = useState<Step>(enrollFor ? 'reauth' : 'services')
   // Enrollment mode: who is signed in (undefined while checking, null when not signed in).
   const [me, setMe] = useState<Me | null | undefined>(enrollFor ? undefined : null)
@@ -134,6 +139,7 @@ export function Register() {
   // Move focus to the new step so keyboard and screen-reader users land at its start.
   useEffect(() => { stepRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }) }, [step])
   const index = steps.indexOf(step)
+  const waitUntil = only && me ? me.biometric_next_change?.[only] ?? null : null
   const fail = (code: string) => { setErrorCode(code); setError(errorText[code] ?? 'Something went wrong. Try again.') }
   const loginPath = enrollFor === 'b1attend' || services.includes('b1attend') ? '/b1attend/login' : '/b1pay/login'
 
@@ -176,6 +182,7 @@ export function Register() {
       b1attend: services.includes('b1attend')
         ? { university: form.university, student_id: normalizeStudentId(form.studentId), program: form.program }
         : undefined,
+      extras,
       b1care_birth_date: extras.includes('b1care') && form.birthDate ? form.birthDate : undefined,
       b1care_sex: extras.includes('b1care') && form.sex ? form.sex : undefined,
       b1care_blood_type: extras.includes('b1care') && form.bloodType ? form.bloodType : undefined,
@@ -198,7 +205,7 @@ export function Register() {
     setBusy(false)
     if (!response.ok) return fail(response.status === 422 ? 'bad_credentials' : response.code)
     setReauthPassword('')
-    go('palm')
+    go(only ?? 'palm')
   }
 
   async function finishEnrollment() {
@@ -281,7 +288,7 @@ export function Register() {
               <span className="service-tile-icon"><Icon aria-hidden="true" /></span>
               <strong>{name}</strong>
               <small>{t(summary)}</small>
-              {needed && <span className="service-tile-fields">{t('Added automatically')}</span>}
+              
               <span className="service-tile-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
             </label>
           )
@@ -363,7 +370,7 @@ export function Register() {
               <span className="form-care-icon"><HeartPulse size={22} aria-hidden="true" /></span>
               <div><h3>B1Care</h3><p>{t('Basic patient details')}</p></div>
             </div>
-            <DatePick label={t('Date of birth')} value={form.birthDate} locale={language === 'mn' ? 'mn-MN' : 'en-US'}
+            <DatePick dark accent="#e0485a" label={t('Date of birth')} value={form.birthDate} locale={language === 'mn' ? 'mn-MN' : 'en-US'}
               onChange={value => setForm(f => ({ ...f, birthDate: value }))} onBlur={() => markBlurred('birthDate')}
               error={touched || blurred.birthDate ? (errors.birthDate ? t(errors.birthDate) : undefined) : undefined} />
             <fieldset className="form-radios">
@@ -445,6 +452,7 @@ export function Register() {
         <Heading title="Register palm and face" text="Confirm your password, then show your palm and your face to the camera. Your new templates replace the old ones." />
         {errorBox}
         <p className="form-note">{t('Signed in as')} <strong>{me.full_name}</strong> · {t('Palm')}: {t(me.palm_enrolled ? 'Enrolled' : 'Not enrolled')} · {t('Face')}: {t(me.face_enrolled ? 'Enrolled' : 'Not enrolled')}</p>
+        {waitUntil && <p className="register-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> {t('You can change this again after')} {new Date(waitUntil).toLocaleString(language === 'mn' ? 'mn-MN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
         <form id="reauth-form" onSubmit={e => { e.preventDefault(); if (reauthPassword) void confirmPassword() }}>
           <label className="register-field">
             <span>{t('Password')}</span>
@@ -453,15 +461,15 @@ export function Register() {
         </form>
       </>
       footer = <>
-        <Link className="btn btn-secondary" to="/b1attend/dashboard"><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</Link>
-        <button type="submit" form="reauth-form" className="btn btn-primary" disabled={busy || !reauthPassword}>
+        <Link className="btn btn-secondary" to={only ? '/profile' : '/b1attend/dashboard'}><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</Link>
+        <button type="submit" form="reauth-form" className="btn btn-primary" disabled={busy || !reauthPassword || Boolean(waitUntil)}>
           {t(busy ? 'Checking…' : 'Continue')} <ArrowRight size={16} aria-hidden="true" />
         </button>
       </>
     }
   } else if (step === 'palm') {
     body = <>
-      <Heading title="Register your palm" text="Step 1 of 2. Show your open palm in three positions: centre, closer, farther. It takes about 20 seconds." />
+      <Heading title="Register your palm" text={only ? 'Show your open palm in three positions: centre, closer, farther. It takes about 20 seconds.' : 'Step 1 of 2. Show your open palm in three positions: centre, closer, farther. It takes about 20 seconds.'} />
       {palmSaved
         ? <SavedCard icon={<Hand size={22} aria-hidden="true" />} text="Palm template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>
@@ -470,11 +478,11 @@ export function Register() {
     </>
     footer = <>
       <span />
-      <button type="button" className="btn btn-primary" disabled={!palmSaved} onClick={() => go('face')}>{t('Continue')} <ArrowRight size={16} aria-hidden="true" /></button>
+      <button type="button" className="btn btn-primary" disabled={!palmSaved} onClick={() => void (only === 'palm' ? finishEnrollment() : go('face'))}>{t(only === 'palm' ? 'Finish' : 'Continue')} <ArrowRight size={16} aria-hidden="true" /></button>
     </>
   } else if (step === 'face') {
     body = <>
-      <Heading title="Register your face" text="Step 2 of 2. Face works as a second option when your hands are busy." />
+      <Heading title="Register your face" text={only ? 'Face works as a second option when your hands are busy.' : 'Step 2 of 2. Face works as a second option when your hands are busy.'} />
       {faceSaved
         ? <SavedCard icon={<ScanFace size={22} aria-hidden="true" />} text="Face template saved" />
         : busy ? <p className="register-wait">{t('Saving…')}</p>
@@ -482,7 +490,7 @@ export function Register() {
       {errorBox}
     </>
     footer = <>
-      {back('palm')}
+      {only === 'face' ? <span /> : back('palm')}
       <button type="button" className="btn btn-primary" disabled={!faceSaved} onClick={() => void (enrollFor ? finishEnrollment() : go('done'))}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
     </>
   } else if (enrollFor) {
@@ -490,13 +498,15 @@ export function Register() {
       <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
         <CheckCircle2 size={48} aria-hidden="true" />
       </motion.div>
-      <h1>{t('Palm and face registered')}</h1>
+      <h1>{t(only === 'palm' ? 'Palm updated' : only === 'face' ? 'Face updated' : 'Palm and face registered')}</h1>
       <ul className="done-summary">
-        <li><Hand size={15} aria-hidden="true" /> {t('Palm')}: {t('saved on the server')}</li>
-        <li><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('saved on the server')}</li>
+        {only !== 'face' && <li><Hand size={15} aria-hidden="true" /> {t('Palm')}: {t('saved on the server')}</li>}
+        {only !== 'palm' && <li><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('saved on the server')}</li>}
       </ul>
       <div className="done-actions">
-        <Link className="btn btn-primary" to="/b1attend/dashboard">{t('Back to B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>
+        {only
+          ? <Link className="btn btn-primary" to="/profile">{t('Back to profile')} <ArrowRight size={16} aria-hidden="true" /></Link>
+          : <Link className="btn btn-primary" to="/b1attend/dashboard">{t('Back to B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>}
       </div>
     </div>
   } else {
@@ -535,7 +545,8 @@ export function Register() {
   }
 
   return (
-    <section className="registration container">
+    <section className="registration container with-ascii">
+      <div className="page-ascii" aria-hidden="true"><SiteBackdrop /></div>
       <div className="registration-card">
         {step !== 'done' && <Progress steps={steps} current={index} />}
         {step !== 'done' && <p className="register-count">{t('Step')} {index + 1} / {steps.length - 1} · {t(stepLabels[step])}</p>}

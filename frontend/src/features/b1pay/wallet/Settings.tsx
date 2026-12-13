@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Globe, KeyRound, LogOut, Moon, Sparkles, Sun, SunMoon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, SegmentedControl } from 'glisse'
@@ -7,10 +7,9 @@ import { PasswordInput } from '../../../shared/PasswordInput'
 import { signOut } from '../data/accounts'
 import { useB1payLanguage } from '../i18n'
 import { useWalletContext } from './context'
+import { useProfile } from '../../account/profileData'
 import { AURORA, AURORA_CHOICES, useAurora, usePayTheme, type PayTheme } from './theme'
 import { GlassCard } from './ui'
-
-type Me = { username: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
 
 const SERVICE_NAME: Record<string, string> = { b1pay: 'B1Pay', b1attend: 'B1Attend' }
 
@@ -19,13 +18,12 @@ export function Settings() {
   const { session } = useWalletContext()
   const [theme, setTheme] = usePayTheme()
   const [aurora, setAurora] = useAurora()
-  const [me, setMe] = useState<Me | null>(null)
+  const me = useProfile().data ?? null
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [open, setOpen] = useState(false)
   function closeForm() { setOpen(false); setCurrent(''); setNext(''); setMsg(null) }
-  useEffect(() => { void api<Me>('/api/auth/me').then(r => { if (r.ok) setMe(r.data) }) }, [])
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault()

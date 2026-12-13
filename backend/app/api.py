@@ -1,7 +1,7 @@
 import base64
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -17,7 +17,7 @@ from bioone_ai.palm import infer
 from .config import settings
 from .db import engine
 from .runtime_settings import palm_thresholds
-from .security import (COOKIE, COOKIE_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, check_password,
+from .security import (forget_sessions, remember_session, session_recently_checked, COOKIE, COOKIE_MAX_AGE, SESSION_COOKIE, SESSION_MAX_AGE, check_password,
                        current_user_id, hash_password, issue_enroll_token, issue_session_token,
                        rate_limit, read_session_token)
 
@@ -58,6 +58,8 @@ class RegisterBody(BaseModel):
     face_consent: bool = False
     pin: str | None = None  # B1Pay: 4 digits, asked at the POS for large payments
     b1attend: AttendProfile | None = None
+    # B1Pass and B1Care memberships; both run on B1Pay's palm/face consent, so B1Pay must be chosen too.
+    extras: list[Literal["b1pass", "b1care"]] = []
     # B1Care: optional starting health profile (date of birth, sex, blood type); the rest is filled in later in the portal
     b1care_birth_date: date | None = None
     b1care_sex: Literal["male", "female", "unspecified"] | None = None
@@ -144,6 +146,9 @@ def register(body: RegisterBody, request: Request, response: Response):
         raise HTTPException(422, "pin_required")
     if "b1attend" in services and not body.b1attend:
         raise HTTPException(422, "student_profile_required")
+    extras = sorted(set(body.extras))
+    if extras and "b1pay" not in services:
+        raise HTTPException(422, "b1pay_required")
     try:
         with engine.begin() as conn:
             user_id = str(conn.execute(text(
@@ -171,18 +176,52 @@ def register(body: RegisterBody, request: Request, response: Response):
                 conn.execute(text("insert into b1attend.profiles (user_id, university, student_id, program) "
                                   "values (:u, :un, :s, :p)"),
                              {"u": user_id, "un": profile.university, "s": profile.student_id, "p": profile.program.strip()})
-            care = {"birth_date": body.b1care_birth_date, "sex": body.b1care_sex, "blood_type": body.b1care_blood_type}
-            care = {k: v for k, v in care.items() if v}
-            if care:  # only the columns that were actually given, so nothing is invented
-                cols = ", ".join(care)
-                conn.execute(text(f"insert into b1care.patient_profiles (user_id, {cols}) values (:u, {', '.join(':' + k for k in care)})"), {"u": user_id, **care})
-            event(conn, user_id, "register", "success", {"services": services})
+            for extra in extras:
+                conn.execute(text("insert into core.user_services (user_id, service_id) values (:u, :s) on conflict do nothing"),
+                             {"u": user_id, "s": extra})
+            save_care_profile(conn, user_id, body.b1care_birth_date, body.b1care_sex, body.b1care_blood_type)
+            event(conn, user_id, "register", "success", {"services": services, "extras": extras})
     except IntegrityError:
         # One generic answer for username, email, phone or student ID clashes.
         raise HTTPException(409, "account_unavailable")
     response.set_cookie(COOKIE, issue_enroll_token(user_id), max_age=COOKIE_MAX_AGE, httponly=True,
                         samesite="lax", secure=settings.cookie_secure)
     return {"user_id": user_id, "services": services, "contact_verified": False}
+
+
+def save_care_profile(conn, user_id: str, birth_date, sex, blood_type) -> None:
+    """Optional starting health profile: only the columns that were actually given, so nothing is invented."""
+    care = {k: v for k, v in {"birth_date": birth_date, "sex": sex, "blood_type": blood_type}.items() if v}
+    if care:
+        cols = ", ".join(care)
+        conn.execute(text(f"insert into b1care.patient_profiles (user_id, {cols}) values (:u, {', '.join(':' + k for k in care)}) "
+                          f"on conflict (user_id) do update set {', '.join(f'{k} = excluded.{k}' for k in care)}"), {"u": user_id, **care})
+
+
+# A person may replace each biometric template once a day. The hour right after the account is made is free,
+# so a failed first registration can be repeated.
+CHANGE_COOLDOWN = "24 hours"
+SETUP_GRACE = "1 hour"
+
+
+def biometric_next_change(conn, user_id: str, modality: str):
+    """When the active template of this modality may be replaced again, or None when it may be replaced now."""
+    return conn.execute(text(
+        "select t.created_at + interval '" + CHANGE_COOLDOWN + "' from core.biometric_templates t join core.users u on u.id = t.user_id "
+        "where t.user_id = :u and t.modality = :m and t.state = 'active' "
+        "and now() - u.created_at > interval '" + SETUP_GRACE + "' and now() - t.created_at < interval '" + CHANGE_COOLDOWN + "'"),
+        {"u": user_id, "m": modality}).scalar()
+
+
+def biometric_updated_at(conn, user_id: str, modality: str):
+    return conn.execute(text("select max(created_at) from core.biometric_templates where user_id = :u and modality = :m and state = 'active'"),
+                        {"u": user_id, "m": modality}).scalar()
+
+
+def ensure_change_allowed(user_id: str, modality: str) -> None:
+    with engine.connect() as conn:
+        if biometric_next_change(conn, user_id, modality):
+            raise HTTPException(429, "biometric_change_limit")
 
 
 def ensure_wallet(conn, user_id: str) -> None:
@@ -210,6 +249,8 @@ def usable_rois(samples: list[str]) -> tuple[list[np.ndarray], str | None]:
 def store_palm_template(user_id: str, samples: list[str], actor: str | None = None) -> dict:
     """Quality gate, consistency check and storage of a new palm template (replaces the active one).
     `actor` is set when an admin enrolls on someone's behalf; it goes into the audit event."""
+    if actor is None:
+        ensure_change_allowed(user_id, "palm")
     good, _ = usable_rois(samples)
     if len(good) < 3:
         raise HTTPException(422, "poor_quality")
@@ -293,33 +334,45 @@ def client_ip(request: Request) -> str:
 
 
 def account_summary(conn, user_id: str) -> dict:
-    user = conn.execute(text("select id, full_name, email, username, role, avatar from core.users where id = :u"),
-                        {"u": user_id}).one()
-    services = [r[0] for r in conn.execute(text(
-        "select service_id from core.user_services where user_id = :u and status = 'active' order by service_id"),
-        {"u": user_id})]
-    palm = conn.execute(text("select exists (select 1 from core.biometric_templates "
-                             "where user_id = :u and modality = 'palm' and state = 'active' and model_name = :m)"),
-                        {"u": user_id, "m": infer.MODEL_NAME}).scalar_one()
-    face = conn.execute(text("select exists (select 1 from core.biometric_templates "
-                             "where user_id = :u and modality = 'face' and state = 'active' and model_name = :m)"),
-                        {"u": user_id, "m": face_infer.MODEL_NAME}).scalar_one()
-    profile = conn.execute(text("select university, student_id, program from b1attend.profiles where user_id = :u"),
-                           {"u": user_id}).first()
-    return {"id": str(user.id), "full_name": user.full_name, "email": user.email, "username": user.username, "role": user.role, "avatar": user.avatar,
-            "services": services, "palm_enrolled": bool(palm), "face_enrolled": bool(face),
-            "student": {"university": profile.university, "student_id": profile.student_id, "program": profile.program}
-            if profile else None}
+    """The whole account in ONE round trip (the hosted database is ~0.35 s away per query)."""
+    row = conn.execute(text(
+        "select u.id, u.full_name, u.email, u.username, u.role, u.avatar, "
+        "  coalesce((select array_agg(s.service_id order by s.service_id) from core.user_services s "
+        "            where s.user_id = u.id and s.status = 'active'), '{}') as services, "
+        "  exists (select 1 from core.biometric_templates t where t.user_id = u.id and t.modality = 'palm' "
+        "          and t.state = 'active' and t.model_name = :pm) as palm, "
+        "  exists (select 1 from core.biometric_templates t where t.user_id = u.id and t.modality = 'face' "
+        "          and t.state = 'active' and t.model_name = :fm) as face, "
+        "  (select max(t.created_at) from core.biometric_templates t where t.user_id = u.id and t.modality = 'palm' and t.state = 'active') as palm_at, "
+        "  (select max(t.created_at) from core.biometric_templates t where t.user_id = u.id and t.modality = 'face' and t.state = 'active') as face_at, "
+        "  now() - u.created_at > interval '" + SETUP_GRACE + "' as past_grace, now() as db_now, "
+        "  p.university, p.student_id, p.program "
+        "from core.users u left join b1attend.profiles p on p.user_id = u.id where u.id = :u"),
+        {"u": user_id, "pm": infer.MODEL_NAME, "fm": face_infer.MODEL_NAME}).one()
+    updated = {"palm": row.palm_at, "face": row.face_at}
+    next_change = {}
+    for m, at in updated.items():  # same rule as biometric_next_change, from the values already read
+        until = at + timedelta(hours=24) if at and row.past_grace and row.db_now - at < timedelta(hours=24) else None
+        next_change[m] = until
+    return {"id": str(row.id), "full_name": row.full_name, "email": row.email, "username": row.username, "role": row.role, "avatar": row.avatar,
+            "services": list(row.services), "palm_enrolled": bool(row.palm), "face_enrolled": bool(row.face),
+            "biometric_next_change": {m: v.isoformat() if v else None for m, v in next_change.items()},
+            "biometric_updated_at": {m: v.isoformat() if v else None for m, v in updated.items()},
+            "student": {"university": row.university, "student_id": row.student_id, "program": row.program}
+            if row.university is not None or row.student_id is not None else None}
 
 
 def session_user_id(request: Request) -> str:
     data = read_session_token(request)
+    if session_recently_checked(data["sid"]):
+        return data["uid"]
     with engine.connect() as conn:
         alive = conn.execute(text(
             "select 1 from core.sessions where id = :s and user_id = :u and revoked_at is null and expires_at > now()"),
             {"s": data["sid"], "u": data["uid"]}).first()
     if not alive:
         raise HTTPException(401, "login_required")
+    remember_session(data["sid"])
     return data["uid"]
 
 
@@ -399,6 +452,7 @@ def change_password(body: PasswordBody, request: Request):
         conn.execute(text("update core.sessions set revoked_at = now() where user_id = :u and id <> :s and revoked_at is null"),
                      {"u": user_id, "s": data["sid"]})
         event(conn, user_id, "password_change", "success")
+    forget_sessions()
     return {"ok": True}
 
 
@@ -412,6 +466,7 @@ def logout(request: Request, response: Response):
         with engine.begin() as conn:
             conn.execute(text("update core.sessions set revoked_at = now() where id = :s and revoked_at is null"),
                          {"s": data["sid"]})
+    forget_sessions()
     response.delete_cookie(SESSION_COOKIE)
     return {"ok": True}
 

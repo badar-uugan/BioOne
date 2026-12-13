@@ -1,11 +1,11 @@
 import { Button } from 'glisse'
 import { useState } from 'react'
-import { Hand, KeyRound, Lock, Power, ScanFace, ShieldCheck } from 'lucide-react'
+import { KeyRound, Lock, Power, ScanFace, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { PasswordInput } from '../../../shared/PasswordInput'
 import { useFormat } from '../format'
 import { useB1payLanguage } from '../i18n'
 import { useWalletContext } from './context'
-import { EnrollFlow } from './EnrollFlow'
 import { plainMoney } from './format'
 import { Pill, GlassCard } from './ui'
 
@@ -16,7 +16,6 @@ export function Biometrics() {
   const f = useFormat()
   const { wallet } = useWalletContext()
   const sec = wallet.view?.security
-  const [enroll, setEnroll] = useState<'palm' | 'face' | null>(null)
   const [pin, setPin] = useState('')
   const [pinPass, setPinPass] = useState('')
   const [pinMsg, setPinMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -43,24 +42,13 @@ export function Biometrics() {
 
   return (
     <div className="pw-stack">
-      <header className="pw-head"><h1>{t('Biometrics and security')}</h1><p>{t('Your palm and face are used only to pay at a B1Pay terminal.')}</p></header>
-      {enroll && <EnrollFlow modality={enroll} onClose={() => setEnroll(null)} onDone={() => void wallet.reload()} />}
-
-      <div className="pw-two">
-        {(['palm', 'face'] as const).map(m => {
-          const state = sec?.biometrics[m]
-          const Icon = m === 'palm' ? Hand : ScanFace
-          return (
-            <GlassCard key={m} className="pw-card pw-bio">
-              <GlassCard className={`pw-txicon is-big${state?.enrolled ? ' is-in' : ''}`}><Icon size={30} strokeWidth={1.6} aria-hidden="true" /></GlassCard>
-              <h2>{t(m === 'palm' ? 'Palm' : 'Face')}</h2>
-              {state ? <Pill tone={state.enrolled ? 'ok' : 'bad'}>{t(state.enrolled ? 'Enrolled' : 'Not enrolled')}</Pill> : <i className="pw-skel pw-skel-line" />}
-              <small>{state?.updated_at ? `${t('Last updated')}: ${f.dateTime(state.updated_at)}` : ''}</small>
-              <Button size="lg" variant={state?.enrolled ? 'glass' : 'filled'} onClick={() => setEnroll(m)}>{t(state?.enrolled ? 'Update' : 'Enroll')}</Button>
-            </GlassCard>
-          )
-        })}
-      </div>
+      <header className="pw-head"><h1>{t('Biometrics and security')}</h1><p>{t('Your PIN and payment rules for B1Pay.')}</p></header>
+      <GlassCard className="pw-card pw-bio-link">
+        <div className="pw-set-row is-first">
+          <span className="pw-set-label"><ScanFace size={18} aria-hidden="true" /><span>{t('Palm and face')}<small className="pw-fine">{t('They belong to your BioOne account. Change them there, once a day.')}</small></span></span>
+          <span className="pw-set-end"><Link className="pw-btn" to="/profile/biometrics">{t('Manage palm and face')}</Link></span>
+        </div>
+      </GlassCard>
 
       <GlassCard className="pw-card" aria-labelledby="rules-title">
         <h2 id="rules-title"><ShieldCheck size={18} aria-hidden="true" />{t('How payments are verified')}</h2>

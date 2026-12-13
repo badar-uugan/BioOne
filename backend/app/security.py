@@ -44,6 +44,28 @@ def current_user_id(request: Request) -> str:
     return data["uid"]
 
 
+# A session id that was checked against core.sessions a moment ago is trusted for a few seconds, so a page that makes
+# several API calls pays for one lookup, not one each. Anything that revokes sessions calls forget_sessions() (this
+# process sees it at once; another process sees it within SESSION_CHECK_TTL).
+SESSION_CHECK_TTL = 10.0
+_session_seen: dict[str, float] = {}
+
+
+def session_recently_checked(sid: str) -> bool:
+    at = _session_seen.get(sid)
+    return at is not None and time.monotonic() - at < SESSION_CHECK_TTL
+
+
+def remember_session(sid: str) -> None:
+    if len(_session_seen) > 5000:
+        _session_seen.clear()
+    _session_seen[sid] = time.monotonic()
+
+
+def forget_sessions() -> None:
+    _session_seen.clear()
+
+
 _hits: dict[str, deque] = defaultdict(deque)
 
 

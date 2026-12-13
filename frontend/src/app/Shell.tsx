@@ -16,6 +16,8 @@ const titles: Record<string, string> = {
   '/': 'Payments and attendance with your palm or face',
   '/register': 'Register',
   '/login': 'Sign in',
+  '/profile': 'Profile',
+  '/profile/biometrics': 'Biometrics and security',
   '/demo-pos': 'B1Pay POS',
   '/b1pay/demo-pos': 'B1Pay POS',
   '/b1attend/demo-teacher': 'B1Attend teacher demo',
@@ -304,7 +306,7 @@ export function Shell() {
       <Navigation />
       <main id="main" ref={main} tabIndex={-1} className="site-main">
         <motion.div
-          key={pathname}
+          key={pathname.startsWith('/profile') ? '/profile' : pathname} // the account pages share one frame, so switching tabs keeps it
           initial={pathname === '/' || reduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}

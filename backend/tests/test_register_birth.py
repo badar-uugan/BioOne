@@ -1,4 +1,5 @@
 """Registration can carry an optional B1Care date of birth; it lands in the health profile and nothing else is invented."""
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -6,6 +7,15 @@ from app.db import engine
 from app.main import app
 
 from .test_register_palm import body
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    """Several accounts are registered here; leave the per-process register limiter empty for the tests after this file."""
+    from app import security
+    security._hits.clear()
+    yield
+    security._hits.clear()
 
 
 def cleanup(uid):

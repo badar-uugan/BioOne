@@ -34,7 +34,7 @@
 .product-nav-stack small { font-size: .78rem; font-weight: 400; opacity: .65; line-height: 1.25; }
 .product-nav-head { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 220px; padding-block: 4px; white-space: nowrap; }
 .product-nav-head .product-nav-stack strong { font-size: 1.02rem; }
-.product-nav-avatar { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: rgb(120 160 255 / 22%); font-size: 1.05rem; font-weight: 650; }
+.product-nav-avatar { overflow: hidden; display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: rgb(120 160 255 / 22%); font-size: 1.05rem; font-weight: 650; }
 .product-nav-group .lg-menu-card { min-width: 290px; }
 .product-nav-head { min-width: 0; }
 
@@ -138,3 +138,9 @@
   .product-nav-brand { display: none; }
   .product-nav-wrap { height: 16px; }
 }
+
+.product-sheet-add { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px auto 4px; padding: 8px 14px; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: .85rem; opacity: .75; cursor: pointer; }
+.product-sheet-add:hover { opacity: 1; background: rgb(127 127 140 / 12%); }
+
+/* The saved profile photo inside the hub's profile button; it lives here because the account stylesheet only loads on account pages. */
+.product-nav-photo { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }

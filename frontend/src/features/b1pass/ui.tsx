@@ -30,14 +30,14 @@ export function Status({ status }: { status: PassStatus }) {
 }
 
 export function Skeleton({ lines = 3 }: { lines?: number }) {
-  return <div className="bp-skel" aria-hidden="true">{Array.from({ length: lines }, (_, index) => <i key={index} style={{ width: `${92 - index * 16}%` }} />)}</div>
+  return <div className="bp-skel" aria-hidden="true">{Array.from({ length: lines }, (_, index) => <i key={index} className="pw-skel" style={{ width: `${92 - index * 16}%` }} />)}</div>
 }
 
 /** Whole-page placeholder while the catalogue and passes load, so an empty state never flashes before the data arrives. */
 export function PageSkeleton({ cards = 3 }: { cards?: number }) {
   return (
     <div className="bp-skel-page" role="status" aria-busy="true" aria-label="Loading">
-      <i className="bp-skel-title" />
+      <i className="pw-skel bp-skel-title" />
       <div className="bp-skel-grid">{Array.from({ length: cards }, (_, index) => <GlassCard key={index} className="bp-skel-card"><Skeleton lines={4} /></GlassCard>)}</div>
     </div>
   )

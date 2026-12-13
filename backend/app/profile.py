@@ -12,9 +12,14 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from .api import account_summary, client_ip, event, session_user_id
+from datetime import date
+from typing import Literal
+
+from .api import (AttendProfile, account_summary, client_ip, easy_pin, ensure_wallet, event, save_care_profile,
+                  session_user_id)
+from .config import settings
 from .db import engine
-from .security import hash_password, rate_limit
+from .security import check_password, forget_sessions, hash_password, rate_limit
 
 router = APIRouter(prefix="/api/auth")
 AVATAR_MAX = 200_000
@@ -67,6 +72,7 @@ def reset_password(body: ResetBody, request: Request):
         conn.execute(text("update core.users set password_hash = :h where id = :u"), {"h": hash_password(body.new_password), "u": uid})
         conn.execute(text("update core.sessions set revoked_at = now() where user_id = :u and revoked_at is null"), {"u": uid})
         event(conn, uid, "password_reset", "success")
+    forget_sessions()
     return {"ok": True}
 
 
@@ -74,7 +80,9 @@ def profile_of(conn, user_id: str) -> dict:
     summary = account_summary(conn, user_id)
     row = conn.execute(text("select phone, avatar from core.users where id = :u"), {"u": user_id}).one()
     return {"id": summary["id"], "username": summary["username"], "full_name": summary["full_name"], "email": summary["email"],
-            "phone": row.phone, "avatar": row.avatar, "student": summary["student"], "services": summary["services"]}
+            "phone": row.phone, "avatar": row.avatar, "student": summary["student"], "services": summary["services"],
+            "palm_enrolled": summary["palm_enrolled"], "face_enrolled": summary["face_enrolled"],
+            "biometric_next_change": summary["biometric_next_change"], "biometric_updated_at": summary["biometric_updated_at"]}
 
 
 @router.get("/profile")
@@ -150,3 +158,75 @@ def update_profile(body: ProfileBody, request: Request):
     except IntegrityError:
         # One generic answer for an email, phone or student ID that belongs to someone else.
         raise HTTPException(409, "account_unavailable")
+
+
+class ActivateBody(BaseModel):
+    service: Literal["b1pay", "b1attend", "b1pass", "b1care"]
+    password: str = Field(min_length=1, max_length=128)  # re-entered: a new membership is a sensitive change
+    consent: bool = False  # B1Pay and B1Attend: use of the palm and face templates, for that service only
+    pin: str | None = None  # B1Pay
+    b1attend: AttendProfile | None = None
+    b1care_birth_date: date | None = None
+    b1care_sex: Literal["male", "female", "unspecified"] | None = None
+    b1care_blood_type: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] | None = None
+
+    @field_validator("b1care_birth_date")
+    @classmethod
+    def birth_in_range(cls, v: date | None) -> date | None:
+        if v is not None and not (date(1900, 1, 1) <= v <= date.today()):
+            raise ValueError("birth_date_out_of_range")
+        return v
+
+
+@router.post("/services", status_code=201)
+def activate_service(body: ActivateBody, request: Request):
+    """Adds one service to the SIGNED-IN account later on: password again, only the fields that service still needs,
+    and its own consent. Never creates a second account. B1Pass and B1Care need B1Pay (they run on its consent)."""
+    user_id = session_user_id(request)
+    rate_limit("activate:" + user_id, 10)
+    with engine.connect() as conn:
+        user = conn.execute(text("select password_hash, status from core.users where id = :u"), {"u": user_id}).one()
+    if not check_password(user.password_hash, body.password) or user.status == "suspended":
+        with engine.begin() as conn:
+            event(conn, user_id, "service_activate", "failure", {"service": body.service})
+        raise HTTPException(401, "bad_credentials")
+    service = body.service
+    try:
+        with engine.begin() as conn:
+            active = {r[0] for r in conn.execute(text("select service_id from core.user_services where user_id = :u and status = 'active'"), {"u": user_id})}
+            if service in active:
+                raise HTTPException(409, "already_active")
+            if service in ("b1pass", "b1care") and "b1pay" not in active:
+                raise HTTPException(409, "b1pay_required")
+            if service in ("b1pay", "b1attend"):
+                if not body.consent:
+                    raise HTTPException(422, "palm_consent_required")
+                for modality in ("palm", "face"):
+                    conn.execute(text(
+                        "insert into core.biometric_consents (user_id, service_id, modality, consent_version, status) "
+                        "select :u, :s, :m, :v, 'granted' where not exists (select 1 from core.biometric_consents "
+                        "where user_id = :u and service_id = :s and modality = :m and status = 'granted')"),
+                        {"u": user_id, "s": service, "m": modality, "v": settings.consent_version})
+            if service == "b1pay":
+                if not body.pin or len(body.pin) != 4 or not body.pin.isdigit() or easy_pin(body.pin):
+                    raise HTTPException(422, "pin_required")
+                ensure_wallet(conn, user_id)
+                conn.execute(text("update b1pay.payment_security set pin_hash = :h, updated_at = now() where user_id = :u"),
+                             {"h": hash_password(body.pin), "u": user_id})
+            if service == "b1attend":
+                if not body.b1attend:
+                    raise HTTPException(422, "student_profile_required")
+                if conn.execute(text("select 1 from b1attend.profiles where user_id = :u"), {"u": user_id}).first():
+                    raise HTTPException(409, "already_active")
+                p = body.b1attend
+                conn.execute(text("insert into b1attend.profiles (user_id, university, student_id, program) values (:u, :un, :s, :p)"),
+                             {"u": user_id, "un": p.university, "s": p.student_id, "p": p.program.strip()})
+            if service == "b1care":
+                save_care_profile(conn, user_id, body.b1care_birth_date, body.b1care_sex, body.b1care_blood_type)
+            conn.execute(text("insert into core.user_services (user_id, service_id, status) values (:u, :s, 'active') "
+                              "on conflict (user_id, service_id) do update set status = 'active', activated_at = now()"),
+                         {"u": user_id, "s": service})
+            event(conn, user_id, "service_activate", "success", {"service": service})
+            return profile_of(conn, user_id)
+    except IntegrityError:
+        raise HTTPException(409, "account_unavailable")  # e.g. the student ID already belongs to someone else

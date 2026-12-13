@@ -256,3 +256,81 @@
 .service-tile { padding: 1rem 1rem .95rem; gap: .1rem; }
 .service-tile small { font-size: .82rem; }
 .service-tile-fields { margin-top: .35rem; font-size: .72rem; }
+
+/* Profile: solutions and biometrics */
+.registration-card.wide { display: grid; gap: 1.6rem; }
+.profile-section { display: grid; gap: .9rem; padding-top: 1.4rem; border-top: 1px solid var(--rg-line); scroll-margin-top: 90px; }
+.profile-section-head h2 { font-size: 1.15rem; font-weight: 650; letter-spacing: -.01em; }
+.profile-section-head p { margin-top: .25rem; color: var(--rg-muted); font-size: .92rem; line-height: 1.5; }
+.svc-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.svc-item { --tone: var(--rg-blue); border: 1px solid var(--rg-line); border-radius: 16px; background: #fff; }
+.svc-item.is-open { border-color: color-mix(in srgb, var(--tone) 45%, var(--rg-line)); background: color-mix(in srgb, var(--tone) 4%, #fff); }
+.svc-row { display: flex; align-items: center; gap: .85rem; padding: .8rem .9rem; }
+.svc-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--tone) 14%, #fff); color: var(--tone); }
+.svc-text { display: grid; min-width: 0; flex: 1; }
+.svc-text strong { font-weight: 600; }
+.svc-text small { color: var(--rg-muted); font-size: .85rem; }
+.svc-on { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem; border-radius: 999px; background: #e6f6ef; color: #0a5e40; font-size: .8rem; font-weight: 600; }
+.svc-wait { color: var(--rg-muted); font-size: .8rem; white-space: nowrap; }
+.svc-add { min-height: 40px; padding-inline: .9rem; white-space: nowrap; }
+.svc-form { display: grid; gap: .9rem; padding: .2rem .9rem 1rem; border-top: 1px solid var(--rg-line); padding-top: 1rem; }
+.svc-note { margin: 0 .9rem .9rem; }
+.consent-card.has-error { border-color: var(--danger, #b91c1c); }
+@media (max-width: 560px) { .svc-row { flex-wrap: wrap; } .svc-text { flex-basis: calc(100% - 60px); } .svc-add, .svc-on { margin-left: 56px; } }
+
+/* Login and register sit on the same ASCII gradient as the home page; the cards are dark glass like the profile. */
+.registration.with-ascii { position: relative; isolation: isolate; overflow: clip; background: #060c19; }
+.registration.with-ascii > .page-ascii { position: absolute; inset: 0 0 auto; height: 100svh; z-index: -1; pointer-events: none; }
+.registration.with-ascii > .page-ascii::after { position: absolute; inset: 0; content: ''; background: linear-gradient(180deg, transparent 64%, #060c19 99%); }
+
+/* Dark glass cards on the ASCII background, matching the profile. Colours come from the variables first, the white surfaces are overridden below. */
+.registration.with-ascii { --rg-ink: #f3f7ff; --rg-muted: #9fb0cc; --rg-line: rgb(255 255 255 / 12%); --rg-soft: rgb(255 255 255 / 6%); --rg-blue: #3b6df0; --rg-teal: #34c38f; color: #f3f7ff; }
+.with-ascii .registration-card, .with-ascii .login-card { background: rgb(10 18 36 / 72%); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #f3f7ff; border-color: rgb(255 255 255 / 12%); box-shadow: none; }
+.with-ascii .login-aside { background: rgb(255 255 255 / 4%); border-left: 1px solid rgb(255 255 255 / 10%); }
+.with-ascii .login-aside::before { content: none; }
+.with-ascii .register-progress .dot, .with-ascii .form-section h3 span, .with-ascii .saved-card > span, .with-ascii .form-care-icon { background: rgb(255 255 255 / 8%); color: #cfd9ee; border-color: rgb(255 255 255 / 16%); }
+.with-ascii .register-progress .is-done .dot { background: #3b6df0; border-color: #3b6df0; color: #fff; }
+.with-ascii .service-tile, .with-ascii .consent-card, .with-ascii .svc-item, .with-ascii .done-summary, .with-ascii .done-verify, .with-ascii .verify { background: rgb(255 255 255 / 4%); border-color: rgb(255 255 255 / 14%); color: #f3f7ff; }
+.with-ascii .service-tile.is-on, .with-ascii .consent-card.is-on, .with-ascii .svc-item.is-open { background: color-mix(in srgb, var(--tone, #3b6df0) 16%, transparent); border-color: var(--tone, #3b6df0); }
+.with-ascii .service-tile-icon, .with-ascii .svc-icon { background: rgb(255 255 255 / 8%); }
+.with-ascii .service-tile-fields { background: rgb(255 255 255 / 8%); color: #cfd9ee; }
+.with-ascii .form-section, .with-ascii .form-b1pay, .with-ascii .form-b1attend, .with-ascii .form-b1pass, .with-ascii .form-b1care { background: rgb(255 255 255 / 4%); border-color: rgb(255 255 255 / 14%); }
+.with-ascii .register-field input, .with-ascii .register-field select, .with-ascii .pin-cell, .with-ascii .login-fields input { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 16%); color: #f3f7ff; }
+.with-ascii .register-field input::placeholder, .with-ascii .login-fields input::placeholder { color: #7285a6; }
+.with-ascii .register-field select { color-scheme: dark; }
+.with-ascii .register-field select option { background: #0d1830; color: #f3f7ff; }
+.with-ascii .register-field input:disabled { background: rgb(255 255 255 / 3%); color: #7285a6; }
+.with-ascii .register-field input:focus-visible, .with-ascii .register-field select:focus-visible, .with-ascii .login-fields input:focus-visible { border-color: #3b6df0; box-shadow: 0 0 0 3px rgb(59 109 240 / 30%); }
+.with-ascii label, .with-ascii legend { color: #cfd9ee; }
+.with-ascii .form-radios i { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 28%); }
+.with-ascii .form-radios label.is-on i { box-shadow: inset 0 0 0 4px #0d1830; }
+.with-ascii .btn-secondary { background: rgb(255 255 255 / 8%); border-color: rgb(255 255 255 / 18%); color: #f3f7ff; }
+.with-ascii .btn-secondary:hover { background: rgb(255 255 255 / 14%); border-color: rgb(255 255 255 / 28%); }
+.with-ascii .btn-primary { background: #3b6df0; color: #fff; }
+.with-ascii .btn-primary:disabled { background: #2b3c66; color: #7f92b8; }
+.with-ascii .register-footer { background: none; border-top-color: rgb(255 255 255 / 12%); }
+.with-ascii .done-mark { background: rgb(52 195 143 / 16%); color: #5fe0b0; box-shadow: 0 0 0 10px rgb(52 195 143 / 8%); }
+.with-ascii .saved-card, .with-ascii .svc-on { background: rgb(52 195 143 / 16%); color: #5fe0b0; border-color: rgb(52 195 143 / 35%); }
+.with-ascii .register-note { background: rgb(245 197 24 / 14%); color: #f5d98a; }
+.with-ascii .verify.ok strong { color: #5fe0b0; }
+.with-ascii .form-error { color: #ff8a8a; }
+.with-ascii .pw-meter-bar i { background: rgb(255 255 255 / 14%); }
+@media (max-width: 700px) { .with-ascii .register-footer { background: rgb(10 18 36 / 92%); border-top-color: rgb(255 255 255 / 12%); } }
+
+.with-ascii .form-note-ok, .with-ascii .form-note { color: #9fb0cc; }
+.with-ascii .form-b1care .form-note-ok svg { color: #f4727f; }
+.with-ascii .form-b1pass .form-note-ok svg { color: #f5c518; }
+
+/* The page is a centred .container: let the dark ground run the full width at any zoom. */
+.registration.with-ascii { max-width: none; width: 100%; }
+/* Continue sits on the right, Back (when shown) on the left. */
+.with-ascii .register-footer > :last-child { margin-left: auto; }
+/* Each service keeps its own accent in the dark form sections. */
+.with-ascii .form-b1pay { background: rgb(59 109 240 / 10%); border-color: rgb(59 109 240 / 45%); }
+.with-ascii .form-b1attend { background: rgb(52 195 143 / 9%); border-color: rgb(52 195 143 / 42%); }
+.with-ascii .form-b1pass { background: rgb(245 197 24 / 8%); border-color: rgb(245 197 24 / 40%); }
+.with-ascii .form-b1care { background: rgb(244 114 127 / 9%); border-color: rgb(244 114 127 / 42%); }
+.with-ascii .form-b1pay h3 span { color: #9fb8ff; border-color: rgb(59 109 240 / 45%); }
+.with-ascii .form-b1attend h3 span { color: #7fe0b8; border-color: rgb(52 195 143 / 42%); }
+.with-ascii .form-b1pass h3 span { color: #f5d98a; border-color: rgb(245 197 24 / 40%); }
+.with-ascii .form-b1care .form-care-icon { color: #f4727f; border-color: rgb(244 114 127 / 42%); }

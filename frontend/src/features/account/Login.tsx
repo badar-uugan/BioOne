@@ -1,3 +1,4 @@
+import { SiteBackdrop } from '../../shared/SiteBackdrop'
 import { useState } from 'react'
 import { LogIn } from 'lucide-react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
@@ -38,7 +39,8 @@ export function Login() {
   const originName = solutions.find(product => product.path === `/${origin}`)?.name
 
   return (
-    <main className="registration login-page">
+    <main className="registration login-page with-ascii">
+      <div className="page-ascii" aria-hidden="true"><SiteBackdrop /></div>
       <div className="login-card">
         <section className="login-form" aria-labelledby="login-title">
           <div className="login-head">

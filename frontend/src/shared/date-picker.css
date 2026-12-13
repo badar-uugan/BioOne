@@ -38,3 +38,13 @@
 .dp-cell[data-disabled], .dp-cell[data-unavailable] { color: #b4bccb; cursor: default; }
 .dp-cell[data-disabled]:hover { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .dp-popover[data-entering], .dp-popover[data-exiting] { animation: none; } }
+
+/* Dark variant (account pages): same structure, ramp from the dark theme */
+.dp-dark .dp-field { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 16%); color: #f3f7ff; }
+.dp-dark .dp-label { color: #cfd9ee; }
+.dp-dark .dp-icon, .dp-dark .dp-open, .dp-dark .dp-seg[data-placeholder], .dp-dark .dp-hint { color: #9fb0cc; }
+.dp-popover.dp-dark { background: #0d1830; color: #f3f7ff; border-color: rgb(255 255 255 / 14%); box-shadow: 0 24px 60px -24px #000; }
+.dp-dark .dp-nav, .dp-dark .dp-selects select { background: rgb(255 255 255 / 8%); border-color: rgb(255 255 255 / 14%); color: #f3f7ff; }
+.dp-dark .dp-nav:hover, .dp-dark .dp-cell[data-hovered] { background: rgb(255 255 255 / 12%); }
+.dp-dark .dp-dow { color: #9fb0cc; }
+.dp-dark .dp-cell[data-disabled], .dp-dark .dp-cell[data-unavailable] { color: #52618a; }

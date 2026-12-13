@@ -1,5 +1,5 @@
 // B1Care client. Everything is read from and written to the backend (backend/app/b1care.py); the browser keeps nothing.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery } from '../../../shared/query'
 
 export type Status = 'scheduled' | 'checked_in' | 'waiting' | 'in_consultation' | 'completed' | 'cancelled' | 'no_show'
 export type Clinic = { id: string; name: string; address: string; image: string }
@@ -39,21 +39,15 @@ export type Loaded<T> = { state: 'loading' } | { state: 'signed_out' } | { state
 
 /** Fetch `path` now, again when `every` ms pass (live queues) and when `reload()` is called. A 401 reads as signed out. */
 export function useApi<T>(path: string | null, every = 0): Loaded<T> {
-  const [value, setValue] = useState<{ path: string; result: Result<T> } | null>(null)
-  const [tick, setTick] = useState(0)
-  const reload = useCallback(() => setTick(n => n + 1), [])
-  const live = useRef(true)
-  useEffect(() => {
-    live.current = true
-    if (!path) return
-    const load = async () => { const result = await call<T>(path); if (live.current) setValue({ path, result }) }
-    const first = setTimeout(() => void load(), 0)
-    const timer = every ? setInterval(() => void load(), every) : undefined
-    return () => { live.current = false; clearTimeout(first); if (timer) clearInterval(timer) }
-  }, [path, every, tick])
-  if (!path || !value || value.path !== path) return { state: 'loading' }
-  if (value.result.ok) return { state: 'ready', data: value.result.data, reload }
-  return value.result.status === 401 ? { state: 'signed_out' } : { state: 'error', error: value.result.error }
+  const query = useQuery<T>(path ? `b1care:${path}` : null, async () => {
+    const result = await call<T>(path!)
+    if (!result.ok) throw result
+    return result.data
+  }, { staleMs: every ? Math.min(every, 3000) : 20_000, every })
+  if (query.data !== undefined) return { state: 'ready', data: query.data, reload: () => void query.refetch() }
+  if (!query.error) return { state: 'loading' }
+  const failure = query.error as { status?: number; error?: string }
+  return failure.status === 401 ? { state: 'signed_out' } : { state: 'error', error: failure.error ?? 'network' }
 }
 
 export const useCatalogue = () => useApi<Catalogue>('/api/b1care/catalogue')

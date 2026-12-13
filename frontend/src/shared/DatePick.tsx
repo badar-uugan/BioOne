@@ -18,6 +18,10 @@ type Props = {
   error?: string
   hint?: string
   onBlur?: () => void
+  /** Dark theme (account pages). */
+  dark?: boolean
+  /** Accent colour of the focused part and the selected day. */
+  accent?: string
 }
 
 const readDate = (value: string): CalendarDate | null => { try { return value ? parseDate(value) : null } catch { return null } }
@@ -48,12 +52,12 @@ function Header({ minYear, locale }: { minYear: number; locale: string }) {
 }
 
 /** A popover calendar date field (segments you can type into, plus a calendar), built on React Aria like shadcn's date picker. */
-export function DatePick({ label, value, onChange, minYear = 1900, locale = 'en-US', error, hint, onBlur }: Props) {
+export function DatePick({ label, value, onChange, minYear = 1900, locale = 'en-US', error, hint, onBlur, dark = false, accent }: Props) {
   const parsed = readDate(value)
   return (
     <I18nProvider locale={locale}>
       <DatePicker
-        className={`dp${error ? ' has-error' : ''}`} value={parsed} onChange={next => onChange(next ? next.toString() : '')} onBlur={onBlur}
+        className={`dp${error ? ' has-error' : ''}${dark ? ' dp-dark' : ''}`} style={accent ? ({ '--dp-accent': accent } as React.CSSProperties) : undefined} value={parsed} onChange={next => onChange(next ? next.toString() : '')} onBlur={onBlur}
         minValue={new CalendarDate(minYear, 1, 1)} maxValue={today()} granularity="day" isInvalid={Boolean(error)}
       >
         <Label className="dp-label">{label}</Label>
@@ -63,7 +67,7 @@ export function DatePick({ label, value, onChange, minYear = 1900, locale = 'en-
           <Button className="dp-open" aria-label="Open calendar"><ChevronRight size={16} aria-hidden="true" className="dp-chevron" /></Button>
         </Group>
         {error ? <Text slot="errorMessage" className="dp-error" role="alert">{error}</Text> : hint && <Text slot="description" className="dp-hint">{hint}</Text>}
-        <Popover className="dp-popover" placement="bottom start" offset={8}>
+        <Popover className={`dp-popover${dark ? ' dp-dark' : ''}`} style={accent ? ({ '--dp-accent': accent } as React.CSSProperties) : undefined} placement="bottom start" offset={8}>
           <Dialog className="dp-dialog">
             <Calendar className="dp-cal" defaultFocusedValue={parsed ?? new CalendarDate(today().year - 25, 1, 1)}>
               <Header minYear={minYear} locale={locale} />

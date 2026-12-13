@@ -17,6 +17,8 @@ import '../pass.css'
 const BASE = '/b1pass'
 /** Warm yellow and pale gold, B1Pass's accent. */
 const STOPS = ['#e8a90c', '#f5c518', '#fbe38a']
+/** Dark mode: deep tones of the same colour, so white labels and the wordmark stay readable over the aurora. */
+const DARK_STOPS = ['#5c4300', '#8a6700', '#6b5000']
 const NAV = [
   { to: `${BASE}/dashboard`, en: 'Home', mn: 'Нүүр', icon: House, exact: true },
   { to: `${BASE}/marketplace`, en: 'Marketplace', mn: 'Зах зээл', icon: Store },
@@ -66,7 +68,7 @@ function Dashboard({ person }: { person: Person }) {
   return (
     <div className="pw bp" data-theme={theme}>
       <div className="pw-aurora" aria-hidden="true">
-        <Aurora key={theme} colorStops={STOPS} lightMode={theme === 'light'} height={0.6} amplitude={1.05} blend={0.65}
+        <Aurora key={theme} colorStops={theme === 'light' ? STOPS : DARK_STOPS} lightMode={theme === 'light'} height={0.6} amplitude={1.05} blend={0.65}
           glow={0.75} speed={1.1} layers={2} brightness={theme === 'light' ? 1 : 1.05} mouseInteraction={false} />
       </div>
       <ProductNavbar current="b1pass" tone={theme} />

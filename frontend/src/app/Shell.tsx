@@ -170,6 +170,7 @@ function DesktopNav({ wide }: { wide: boolean }) {
   ]
 
   return (
+    <>
     <header className="nav-card">
       <CardNav
         logo={<BrandContent wordmarkOnly />}
@@ -202,7 +203,7 @@ function DesktopNav({ wide }: { wide: boolean }) {
         openMenuLabel={t('Open menu')}
         closeMenuLabel={t('Close menu')}
         utility={signedIn
-          ? <span className="nav-actions-dark" data-theme="dark"><NavActions showLanguage={false} /></span>
+          ? (wide ? <span className="nav-actions-dark" data-theme="dark"><NavActions showLanguage={false} /></span> : undefined)
           : wide ? <Link className="nav-signin" to="/login">{t('Sign in')}</Link> : undefined}
         footer={(
           <>
@@ -218,6 +219,9 @@ function DesktopNav({ wide }: { wide: boolean }) {
         className="bio-card-nav"
       />
     </header>
+    {/* On a phone the account buttons sit in a vertical dock at the right edge, in reach of the right thumb. */}
+    {!wide && signedIn && !open && <div className="nav-dock nav-actions-dark" data-theme="dark"><NavActions showLanguage={false} /></div>}
+    </>
   )
 }
 

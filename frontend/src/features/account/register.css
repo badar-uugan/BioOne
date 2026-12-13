@@ -12,7 +12,7 @@
 /* BioOne registration wizard: light card, blue accent (B1Pay blue, B1Attend teal). */
 .registration { --rg-blue: #194ed2; --rg-teal: #0f8a7e; --rg-ink: #0d1726; --rg-muted: #5b6678; --rg-line: #e2e7ef; --rg-soft: #f5f7fb;
   display: grid; justify-items: center; align-content: start; min-height: 100svh; padding-block: calc(6.5rem + env(safe-area-inset-top, 0px)) 4rem; }
-.registration-card { width: min(100%, 660px); padding: clamp(1.25rem, 4vw, 2.4rem); border: 1px solid var(--rg-line); border-radius: 24px; background: #fff; color: var(--rg-ink); box-shadow: 0 30px 80px -45px #1d384e70; overflow: hidden; }
+.registration-card { width: min(100%, 660px); padding: clamp(1.25rem, 4vw, 2.4rem); border: 1px solid var(--rg-line); border-radius: 24px; background: #fff; color: var(--rg-ink); box-shadow: 0 30px 80px -45px #1d384e70; overflow: clip; --rg-pad: clamp(1.25rem, 4vw, 2.4rem); }
 .register-step { display: grid; gap: 1.25rem; }
 .register-heading h1, .register-done h1 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); font-weight: 620; letter-spacing: -.03em; line-height: 1.12; }
 .register-heading p, .register-done > p { color: var(--rg-muted); margin-top: .45rem; line-height: 1.55; }
@@ -187,3 +187,72 @@
 .profile-photo { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .profile-photo > img, .profile-photo > span { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: var(--rg-soft); display: grid; place-items: center; font-size: 2rem; font-weight: 600; color: var(--rg-muted); }
 .profile-photo > div { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* Four solutions: two by two on a phone, product colours on the tiles. B1Pass and B1Care ride on B1Pay, so choosing one locks B1Pay on. */
+.service-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.service-tile.service-b1pass { --tone: #b8860b; }
+.service-tile.service-b1care { --tone: #d62839; }
+.service-tile.is-needed { cursor: default; }
+.service-tile.is-needed:hover { transform: none; box-shadow: none; }
+.service-tile input:disabled ~ .service-tile-check { opacity: .9; }
+
+/* B1Pass and B1Care sections of the details step, in the product colours. */
+.form-b1pass { border-color: #b8860b40; background: #fffaeb; }
+.form-b1care { border-color: #d6283940; background: #fff5f6; }
+.form-note-ok { display: flex; align-items: flex-start; gap: .5rem; color: var(--rg-ink); }
+.form-b1pass .form-note-ok svg { flex: none; margin-top: .1rem; color: #b8860b; }
+.form-b1care .register-field input[type="date"] { min-height: 48px; }
+
+/* B1Care section: icon tile and title, then the optional health basics. */
+.form-care-head { display: flex; align-items: center; gap: .8rem; }
+.form-care-head h3 { font-size: 1.1rem; }
+.form-care-head p { margin: 0; color: var(--rg-muted); font-size: .86rem; }
+.form-care-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 1px solid #d6283933; color: #d62839; }
+.form-radios { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; margin: 0; padding: 0; border: 0; }
+.form-radios legend { padding: 0; margin-bottom: .45rem; font-size: .86rem; font-weight: 600; }
+.form-radios label { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; font-size: .95rem; }
+.form-radios input { position: absolute; opacity: 0; pointer-events: none; }
+.form-radios i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--rg-line); background: #fff; display: grid; place-items: center; transition: border-color .2s, background .2s; }
+.form-radios label.is-on i { border-color: #d62839; background: #d62839; box-shadow: inset 0 0 0 4px #fff; }
+.form-radios label:has(input:focus-visible) i { outline: 3px solid #d6283940; outline-offset: 2px; }
+.form-b1care .form-note-ok svg { flex: none; margin-top: .1rem; color: #d62839; }
+
+/* Four solutions sit in a 2x2 grid and the tiles are compact. */
+.service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.service-tile { padding: .85rem .9rem; gap: .2rem; border-radius: 16px; }
+.service-tile-icon { width: 34px; height: 34px; margin-bottom: .2rem; border-radius: 10px; }
+.service-tile strong { font-size: .98rem; }
+.service-tile small { font-size: .78rem; line-height: 1.35; }
+.service-tile-fields { margin-top: .2rem; font-size: .7rem; padding: .1rem .45rem; }
+.service-tile-check { top: .7rem; right: .7rem; width: 22px; height: 22px; }
+@media (max-width: 480px) {
+  .service-grid { gap: .5rem; }
+  .service-tile { padding: .75rem .7rem; }
+  .service-tile small { font-size: .74rem; }
+  .service-tile-fields { white-space: normal; }
+}
+
+/* Step navigation: one bar pinned to the bottom of the screen while the form scrolls, edge to edge inside the card.
+   (The card clips with overflow: clip, not hidden, so position: sticky still works.) */
+.register-footer {
+  position: sticky; bottom: 0; z-index: 5; align-items: center;
+  margin: 1.6rem calc(var(--rg-pad) * -1) calc(var(--rg-pad) * -1); padding: .8rem var(--rg-pad) calc(.8rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--rg-line); background: #ffffffeb; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.register-footer .btn { min-height: 48px; }
+.register-footer .btn-primary { flex: 1 1 auto; justify-content: center; }
+.register-footer .btn-primary:only-child { margin-left: 0; }
+.register-footer .btn-secondary { flex: 0 0 auto; }
+.register-signin { margin-top: .4rem; text-align: center; }
+@media (min-width: 561px) {
+  .register-footer .btn-primary { flex: 0 1 auto; min-width: 200px; margin-left: auto; }
+}
+@media (max-width: 560px) {
+  .register-footer .btn-secondary { padding-inline: 1rem; }
+}
+
+/* Service tiles: icon, name and a one-word line. Nothing else. */
+.service-grid { gap: .7rem; }
+.service-tile { padding: 1rem 1rem .95rem; gap: .1rem; }
+.service-tile small { font-size: .82rem; }
+.service-tile-fields { margin-top: .35rem; font-size: .72rem; }

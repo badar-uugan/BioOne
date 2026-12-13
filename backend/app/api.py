@@ -1,6 +1,7 @@
 import base64
 import json
 import re
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -57,6 +58,17 @@ class RegisterBody(BaseModel):
     face_consent: bool = False
     pin: str | None = None  # B1Pay: 4 digits, asked at the POS for large payments
     b1attend: AttendProfile | None = None
+    # B1Care: optional starting health profile (date of birth, sex, blood type); the rest is filled in later in the portal
+    b1care_birth_date: date | None = None
+    b1care_sex: Literal["male", "female", "unspecified"] | None = None
+    b1care_blood_type: Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] | None = None
+
+    @field_validator("b1care_birth_date")
+    @classmethod
+    def birth_in_range(cls, v: date | None) -> date | None:
+        if v is not None and not (date(1900, 1, 1) <= v <= date.today()):
+            raise ValueError("birth_date_out_of_range")
+        return v
 
     @field_validator("email")
     @classmethod
@@ -159,6 +171,11 @@ def register(body: RegisterBody, request: Request, response: Response):
                 conn.execute(text("insert into b1attend.profiles (user_id, university, student_id, program) "
                                   "values (:u, :un, :s, :p)"),
                              {"u": user_id, "un": profile.university, "s": profile.student_id, "p": profile.program.strip()})
+            care = {"birth_date": body.b1care_birth_date, "sex": body.b1care_sex, "blood_type": body.b1care_blood_type}
+            care = {k: v for k, v in care.items() if v}
+            if care:  # only the columns that were actually given, so nothing is invented
+                cols = ", ".join(care)
+                conn.execute(text(f"insert into b1care.patient_profiles (user_id, {cols}) values (:u, {', '.join(':' + k for k in care)})"), {"u": user_id, **care})
             event(conn, user_id, "register", "success", {"services": services})
     except IntegrityError:
         # One generic answer for username, email, phone or student ID clashes.

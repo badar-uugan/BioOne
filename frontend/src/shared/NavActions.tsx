@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, ChevronRight, GraduationCap, HeartPulse, Lock, LogOut, Settings, ShieldCheck, TicketCheck, UserRound, Wallet } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronRight, GraduationCap, House, HeartPulse, Lock, LogOut, Settings, ShieldCheck, TicketCheck, UserRound, Wallet } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Glass, Sheet } from 'glisse'
 import 'glisse/styles.css'
@@ -77,6 +77,7 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
         {tile('b1pass', 'B1Pass', t('Tickets'), <TicketCheck size={22} />, '#f0c04a', '/b1pass/dashboard')}
         {tile('b1care', 'B1Care', t('Health'), <HeartPulse size={22} />, '#f0646f', '/b1care/dashboard')}
       </div>
+      {isPhone && <button type="button" className="product-sheet-home" onClick={() => go('/')}><House size={18} aria-hidden="true" />{t('BioOne home')}</button>}
       <p className="product-sheet-foot">{t('One account. Many solutions.')}</p>
     </>
   )

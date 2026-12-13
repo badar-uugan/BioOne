@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Hand, ScanFace, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, GraduationCap, Hand, HeartPulse, ScanFace, ShieldCheck, TicketCheck, TriangleAlert, Wallet } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { activeProducts } from '../../app/products'
 import { useLanguage } from '../../app/language'
 import { api } from './api'
 import { FaceCapture } from './FaceCapture'
@@ -11,11 +10,21 @@ import { say } from '../b1pay/pos/voice'
 import { programGroups, programs } from './programs'
 import { PinInput } from './PinInput'
 import { PasswordInput } from '../../shared/PasswordInput'
+import { DatePick } from '../../shared/DatePick'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
 import { refreshB1attendSession } from '../b1attend/data/auth'
 import './register.css'
 
 type Service = 'b1pay' | 'b1attend'
+/** B1Pass and B1Care are not separate memberships: they run on the B1Pay wallet and its palm and face templates, so picking one adds B1Pay for the account. */
+type Extra = 'b1pass' | 'b1care'
+type Choice = Service | Extra
+const choices: { id: Choice; name: string; icon: typeof Wallet; summary: string; adds?: string }[] = [
+  { id: 'b1pay', name: 'B1Pay', icon: Wallet, summary: 'Pay with biometrics', adds: '' },
+  { id: 'b1attend', name: 'B1Attend', icon: GraduationCap, summary: 'Record class attendance', adds: '' },
+  { id: 'b1pass', name: 'B1Pass', icon: TicketCheck, summary: 'Tickets and memberships', adds: '' },
+  { id: 'b1care', name: 'B1Care', icon: HeartPulse, summary: 'Clinic visits and appointments', adds: '' },
+]
 type Step = 'services' | 'details' | 'consent' | 'reauth' | 'palm' | 'face' | 'done'
 type VerifyResult = { matched: boolean; score: number; threshold: number }
 type Me = { full_name: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean }
@@ -45,15 +54,16 @@ const errorText: Record<string, string> = {
 
 const emptyForm = {
   fullName: '', username: '', password: '', confirm: '', pin: '', pinConfirm: '',
-  university: '', studentId: '', program: programs[0],
+  university: '', studentId: '', program: programs[0], birthDate: '', sex: '', bloodType: '',
 }
+const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 type Form = typeof emptyForm
 type Errors = Partial<Record<keyof Form, string>>
 
 /** Same rule as easy_pin() in backend/app/api.py. */
 const isEasyPin = (pin: string) => new Set(pin).size === 1 || '0123456789'.includes(pin) || '9876543210'.includes(pin)
 
-function validate(form: Form, services: Service[]): Errors {
+function validate(form: Form, services: Service[], extras: Extra[]): Errors {
   const e: Errors = {}
   if (form.fullName.trim().length < 2) e.fullName = 'Enter your full name.'
   if (!/^[A-Za-z0-9_.]{3,32}$/.test(form.username)) e.username = '3–32 letters, digits, _ or .'
@@ -67,6 +77,10 @@ function validate(form: Form, services: Service[]): Errors {
   if (services.includes('b1attend')) {
     if (!findUniversity(form.university)) e.university = 'Choose your university.'
     else if (!isValidStudentId(form.university, form.studentId)) e.studentId = findUniversity(form.university)!.rule
+  }
+  if (extras.includes('b1care') && form.birthDate) {
+    const born = new Date(`${form.birthDate}T00:00:00`)
+    if (Number.isNaN(born.getTime()) || born > new Date() || born.getFullYear() < 1900) e.birthDate = 'Enter a valid date of birth.'
   }
   return e
 }
@@ -92,7 +106,11 @@ export function Register() {
   const [direction, setDirection] = useState(1)
   const [services, setServices] = useState<Service[]>(() => {
     const s = params.get('service')
-    return s === 'b1pay' || s === 'b1attend' ? [s] : []
+    return s === 'b1pay' || s === 'b1attend' ? [s] : s === 'b1pass' || s === 'b1care' ? ['b1pay'] : []
+  })
+  const [extras, setExtras] = useState<Extra[]>(() => {
+    const s = params.get('service')
+    return s === 'b1pass' || s === 'b1care' ? [s] : []
   })
   const [form, setForm] = useState<Form>(emptyForm)
   const [touched, setTouched] = useState(false)
@@ -110,7 +128,7 @@ export function Register() {
   const [palmAttempt, setPalmAttempt] = useState(0)
   const [verifyOpen, setVerifyOpen] = useState(false)
 
-  const errors = useMemo(() => validate(form, services), [form, services])
+  const errors = useMemo(() => validate(form, services, extras), [form, services, extras])
   const strength = passwordStrength(form.password)
 
   // Move focus to the new step so keyboard and screen-reader users land at its start.
@@ -158,6 +176,9 @@ export function Register() {
       b1attend: services.includes('b1attend')
         ? { university: form.university, student_id: normalizeStudentId(form.studentId), program: form.program }
         : undefined,
+      b1care_birth_date: extras.includes('b1care') && form.birthDate ? form.birthDate : undefined,
+      b1care_sex: extras.includes('b1care') && form.sex ? form.sex : undefined,
+      b1care_blood_type: extras.includes('b1care') && form.bloodType ? form.bloodType : undefined,
     })
     setBusy(false)
     if (!response.ok) {
@@ -241,19 +262,26 @@ export function Register() {
 
   if (step === 'services') {
     body = <>
-      <Heading title="Choose your services" text="One BioOne account. Pick B1Pay, B1Attend or both. You can add the other one later." />
+      <Heading title="Choose your services" text="Pick what you need. You can add more later." />
       <fieldset className="service-grid">
         <legend className="sr-only">{t('Select services')}</legend>
-        {activeProducts.map(({ name, path, summary, icon: Icon }) => {
-          const id = path.slice(1) as Service
-          const on = services.includes(id)
+        {choices.map(({ name, id, summary, icon: Icon }) => {
+          const isExtra = id === 'b1pass' || id === 'b1care'
+          const needed = id === 'b1pay' && extras.length > 0
+          const on = isExtra ? extras.includes(id) : services.includes(id)
+          const toggle = (checked: boolean) => {
+            if (isExtra) {
+              setExtras(list => checked ? [...list, id] : list.filter(x => x !== id))
+              if (checked) setServices(list => list.includes('b1pay') ? list : [...list, 'b1pay'])
+            } else setServices(list => checked ? [...list, id] : list.filter(x => x !== id))
+          }
           return (
-            <label className={`service-tile service-${id}${on ? ' is-on' : ''}`} key={path}>
-              <input type="checkbox" checked={on} onChange={e => setServices(s => e.target.checked ? [...s, id] : s.filter(x => x !== id))} />
+            <label className={`service-tile service-${id}${on ? ' is-on' : ''}${needed ? ' is-needed' : ''}`} key={id}>
+              <input type="checkbox" checked={on} disabled={needed} onChange={e => toggle(e.target.checked)} />
               <span className="service-tile-icon"><Icon aria-hidden="true" /></span>
               <strong>{name}</strong>
               <small>{t(summary)}</small>
-              <span className="service-tile-fields">{t(id === 'b1pay' ? 'Adds: demo wallet, PIN' : 'Adds: university, student ID, program')}</span>
+              {needed && <span className="service-tile-fields">{t('Added automatically')}</span>}
               <span className="service-tile-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
             </label>
           )
@@ -323,6 +351,40 @@ export function Register() {
             </div>
           </motion.div>
         )}
+        {extras.includes('b1pass') && (
+          <motion.div key="b1pass" className="form-section form-b1pass" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <h3>B1Pass <span>{t('Tickets')}</span></h3>
+            <p className="form-note form-note-ok"><CheckCircle2 size={16} aria-hidden="true" /> {t('Your passes are collected in your B1Pass wallet automatically. Tickets are paid from your B1Pay wallet.')}</p>
+          </motion.div>
+        )}
+        {extras.includes('b1care') && (
+          <motion.div key="b1care" className="form-section form-b1care" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <div className="form-care-head">
+              <span className="form-care-icon"><HeartPulse size={22} aria-hidden="true" /></span>
+              <div><h3>B1Care</h3><p>{t('Basic patient details')}</p></div>
+            </div>
+            <DatePick label={t('Date of birth')} value={form.birthDate} locale={language === 'mn' ? 'mn-MN' : 'en-US'}
+              onChange={value => setForm(f => ({ ...f, birthDate: value }))} onBlur={() => markBlurred('birthDate')}
+              error={touched || blurred.birthDate ? (errors.birthDate ? t(errors.birthDate) : undefined) : undefined} />
+            <fieldset className="form-radios">
+              <legend>{t('Sex (optional)')}</legend>
+              {([['male', 'Male'], ['female', 'Female'], ['unspecified', 'Prefer not to say']] as const).map(([value, label]) => (
+                <label key={value} className={form.sex === value ? 'is-on' : ''}>
+                  <input type="radio" name="sex" value={value} checked={form.sex === value} onChange={() => setForm(f => ({ ...f, sex: value }))} />
+                  <i aria-hidden="true" />{t(label)}
+                </label>
+              ))}
+            </fieldset>
+            <label className="register-field">
+              {t('Blood type (optional)')}
+              <select name="bloodType" value={form.bloodType} onChange={set('bloodType')}>
+                <option value="">{t('Not sure / fill in later')}</option>
+                {BLOOD_TYPES.map(b => <option key={b} value={b}>{b.replace('-', '−')}</option>)}
+              </select>
+            </label>
+            <p className="form-note form-note-ok"><ShieldCheck size={16} aria-hidden="true" /> {t('A demo health profile. You can add more details later, in your B1Care portal. Nothing medical is asked here.')}</p>
+          </motion.div>
+        )}
       </AnimatePresence>
     </>
     footer = <>
@@ -347,7 +409,9 @@ export function Register() {
             <span>
               <strong>{s === 'b1pay' ? 'B1Pay' : 'B1Attend'}</strong>
               <small>{t(s === 'b1pay'
-                ? 'I allow B1Pay to use my palm and face templates to find my account at the POS (1:N). A match alone never moves money.'
+                ? (extras.length
+                  ? 'I allow B1Pay, and B1Pass and B1Care which run on it, to use my palm and face templates to find my account (1:N). A match alone never moves money or opens a record.'
+                  : 'I allow B1Pay to use my palm and face templates to find my account at the POS (1:N). A match alone never moves money.')
                 : 'I allow B1Attend to use my palm and face templates to record my class attendance.')}</small>
             </span>
           </label>
@@ -436,7 +500,7 @@ export function Register() {
       </div>
     </div>
   } else {
-    const names = services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1Attend')).join(', ')
+    const names = [...services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1Attend')), ...extras.map(x => (x === 'b1pass' ? 'B1Pass' : 'B1Care'))].join(', ')
     body = <div className="register-done" role="status">
       <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
         <CheckCircle2 size={48} aria-hidden="true" />
@@ -463,6 +527,8 @@ export function Register() {
       <div className="done-actions">
         {services.includes('b1pay') && <Link className="btn btn-primary" to="/b1pay">{t('Open B1Pay')} <ArrowRight size={16} aria-hidden="true" /></Link>}
         {services.includes('b1attend') && <Link className={`btn ${services.includes('b1pay') ? 'btn-secondary' : 'btn-primary'}`} to="/b1attend">{t('Open B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+        {extras.includes('b1pass') && <Link className="btn btn-secondary" to="/b1pass/dashboard">{t('Open B1Pass')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+        {extras.includes('b1care') && <Link className="btn btn-secondary" to="/b1care/dashboard">{t('Open B1Care')} <ArrowRight size={16} aria-hidden="true" /></Link>}
         <Link className="btn btn-secondary" to="/">{t('Back to BioOne')}</Link>
       </div>
     </div>
@@ -486,8 +552,8 @@ export function Register() {
             {body}
           </motion.div>
         </AnimatePresence>
-        {footer && <div className="register-footer">{footer}</div>}
         {step === 'services' && <p className="register-signin">{t('Already have an account?')} <Link to={`/${services[0] ?? 'b1pay'}/login`}>{t('Log in')}</Link></p>}
+        {footer && <div className="register-footer">{footer}</div>}
       </div>
     </section>
   )

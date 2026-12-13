@@ -123,5 +123,18 @@
 
 /* The sheet focuses its first tile when it opens; on a phone that showed as a second "selected" outline on B1Pay. Only the current product gets an outline;
    keyboard focus is a soft fill instead, so the two can never be confused. */
-.product-sheet-tile:focus, .product-sheet-tile:focus-visible { outline: none; }
-.product-sheet-tile:focus-visible:not([aria-current="page"]) { background: light-dark(rgb(30 60 130 / 16%), rgb(150 165 200 / 32%)); }
+.product-sheet-grid .product-sheet-tile:is(:focus, :focus-visible) { outline: none; } /* beats wallet.css `.pw :focus-visible`, which loads later */
+.product-sheet-grid .product-sheet-tile:focus-visible:not([aria-current="page"]) { background: light-dark(rgb(30 60 130 / 16%), rgb(150 165 200 / 32%)); }
+
+/* Phone: the language, solutions and account buttons stack in a dock centred on the screen's height, against the right edge. */
+@media (max-width: 700px) {
+  .product-nav .product-nav-group { position: fixed; top: 50%; right: 4px; transform: translateY(-50%); z-index: 40; height: auto; width: 54px; flex-direction: column; justify-content: center; gap: 6px; padding: 6px; border-radius: 27px; }
+  .product-nav .product-nav-group .lg-button { flex: none; width: 42px; height: 42px; }
+}
+
+/* Phone: the BioOne pill leaves the bar (it takes the top row); "BioOne home" is a button in the solutions sheet instead. */
+.product-sheet-home { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 8px); min-height: 48px; margin: 2px 4px 6px; border: 0; border-radius: 14px; background: rgb(127 127 140 / 14%); color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+@media (max-width: 700px) {
+  .product-nav-brand { display: none; }
+  .product-nav-wrap { height: 16px; }
+}

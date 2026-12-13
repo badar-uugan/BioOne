@@ -80,8 +80,9 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
   useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
   const initials = session.account.name.split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase()
   return (
-    <div className="pw" data-theme={theme}>
-      {aurora !== 'off' && (
+    <div className="pw" data-theme={theme} data-wash={aurora === 'blue' ? '' : undefined}>
+      {aurora === 'blue' && <div className="pw-wash" aria-hidden="true" />}
+      {aurora !== 'off' && aurora !== 'blue' && (
         <div className="pw-aurora" aria-hidden="true">
           <Aurora key={aurora} colorStops={AURORA[aurora].stops} lightMode={theme === 'light'} height={0.62} amplitude={1.1} blend={0.65}
             glow={0.8} speed={1.1} layers={2} brightness={theme === 'light' ? 1 : 1.05} mouseInteraction={false} />

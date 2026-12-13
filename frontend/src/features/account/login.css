@@ -29,7 +29,9 @@
   --tone: #7ea6ff; display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 18px;
   border-radius: 16px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f;
 }
-.login-product.is-attend { --tone: #5fd6a4; }
+.login-product.is-b1attend { --tone: #5fd6a4; }
+.login-product.is-b1pass { --tone: #f5c518; }
+.login-product.is-b1care { --tone: #f4727f; }
 .login-product[aria-current="true"] { background: #ffffff22; box-shadow: inset 0 0 0 1px #ffffff40; }
 .login-product::before { content: ''; width: 8px; height: 8px; margin-top: 9px; border-radius: 50%; background: var(--tone); }
 .login-product strong { display: block; font-size: 1.15rem; font-weight: 620; letter-spacing: -.02em; }

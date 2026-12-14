@@ -136,3 +136,11 @@ def test_delete_account_erases_user_and_ends_session(client):
         assert conn.execute(text("select 1 from core.users where id = :u"), {"u": uid}).first() is None
     again = TestClient(app).post("/api/auth/login", json={"login": data["email"], "password": data["password"]})
     assert again.status_code == 401
+
+
+def test_login_is_limited_per_account_even_when_the_ip_changes():
+    security._hits.clear()
+    c = TestClient(app)
+    codes = [c.post("/api/auth/login", json={"login": "no.such.user", "password": "x"}, headers={"x-forwarded-for": f"10.0.0.{i}"}).status_code for i in range(12)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429
+    security._hits.clear()

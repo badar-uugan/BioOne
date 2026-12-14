@@ -59,7 +59,7 @@ def scan(c, session_id, palm):
 
 
 def test_teacher_adds_and_removes_students_by_id(students):
-    c = TestClient(app)
+    c = students["a"]["client"]  # teacher routes need a signed-in account
     first = add(c, COURSE, students["a"]).json()
     assert first["added"] is True and [s["student_id"] for s in first["course"]["roster"]] == [students["a"]["sid"]]
     assert add(c, COURSE, students["a"]).json()["added"] is False  # already on the roster
@@ -68,12 +68,24 @@ def test_teacher_adds_and_removes_students_by_id(students):
     assert after["roster"] == []
 
 
-def test_unknown_course_is_refused():
-    assert TestClient(app).get("/api/b1attend/courses/XX-999").status_code == 404
+def test_unknown_course_is_refused(students):
+    assert students["a"]["client"].get("/api/b1attend/courses/XX-999").status_code == 404
+
+
+def test_teacher_routes_need_a_signed_in_account():
+    anon = TestClient(app)
+    for method, path, *rest in (("get", f"/api/b1attend/courses/{COURSE}"), ("get", f"/api/b1attend/courses/{COURSE}/candidates"),
+                         ("get", "/api/b1attend/students/ABCD1234"), ("get", f"/api/b1attend/courses/{COURSE}/requests"),
+                         ("post", f"/api/b1attend/courses/{COURSE}/roster", {"university": "num", "student_id": "ABCD1234"}), ("post", f"/api/b1attend/courses/{COURSE}/sessions"),
+                         ("post", "/api/b1attend/sessions/00000000-0000-0000-0000-000000000000/close"),
+                         ("post", "/api/b1attend/requests/00000000-0000-0000-0000-000000000000/decide", {"approve": True}),
+                         ("delete", f"/api/b1attend/courses/{COURSE}/roster/00000000-0000-0000-0000-000000000000"),
+                         ("put", "/api/b1attend/sessions/00000000-0000-0000-0000-000000000000/records/00000000-0000-0000-0000-000000000000", {"status": None})):
+        assert getattr(anon, method)(path, **({"json": rest[0]} if rest else {})).status_code == 401, path
 
 
 def test_palm_check_in_searches_only_this_class(students):
-    c = TestClient(app)
+    c = students["a"]["client"]
     add(c, COURSE, students["a"])
     add(c, OTHER, students["b"])  # b is in another class
     sid = open_(c)
@@ -89,7 +101,7 @@ def test_palm_check_in_searches_only_this_class(students):
 
 
 def test_closed_session_takes_no_check_ins_and_manual_edits_work(students):
-    c = TestClient(app)
+    c = students["a"]["client"]
     add(c, COURSE, students["a"])
     sid = open_(c)
     c.post(f"/api/b1attend/sessions/{sid}/close")
@@ -102,7 +114,7 @@ def test_closed_session_takes_no_check_ins_and_manual_edits_work(students):
 
 
 def test_student_sees_only_own_classes_and_records(students):
-    teacher = TestClient(app)
+    teacher = students["b"]["client"]
     add(teacher, COURSE, students["a"])
     add(teacher, COURSE, students["b"])
     sid = open_(teacher)

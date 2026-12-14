@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from .admin import admin_id
 from .api import client_ip, event as log_event, mask_name, palm_search, session_user_id
 from .config import settings
 from .db import engine
@@ -321,7 +322,7 @@ def doctor_row(conn, doctor_id: str):
 @router.get("/doctor/{doctor_id}/dashboard")
 def doctor_dashboard(doctor_id: str, request: Request):
     """Demo role: any signed-in account may open a demo doctor's day. The doctor sees patients who booked with them, nobody else."""
-    session_user_id(request)
+    admin_id(request)
     today = now_local().date()
     start = datetime.combine(today, dtime(0, 0), LOCAL)
     with engine.connect() as conn:
@@ -348,7 +349,7 @@ def owned_appointment(conn, doctor_id: str, appointment_id: str, lock: bool = Fa
 
 @router.post("/doctor/{doctor_id}/appointments/{appointment_id}/start")
 def start_consultation(doctor_id: str, appointment_id: str, request: Request):
-    user_id = session_user_id(request)
+    user_id = admin_id(request)
     with engine.begin() as conn:
         doctor_row(conn, doctor_id)
         row = owned_appointment(conn, doctor_id, appointment_id, lock=True)
@@ -365,7 +366,7 @@ def start_consultation(doctor_id: str, appointment_id: str, request: Request):
 @router.get("/doctor/{doctor_id}/appointments/{appointment_id}")
 def consultation(doctor_id: str, appointment_id: str, request: Request):
     """Patient overview for a live appointment: the optional health profile and earlier records from this clinic. Logged."""
-    user_id = session_user_id(request)
+    user_id = admin_id(request)
     with engine.begin() as conn:
         doctor_row(conn, doctor_id)
         row = owned_appointment(conn, doctor_id, appointment_id)
@@ -399,7 +400,7 @@ class CompleteBody(BaseModel):
 @router.post("/doctor/{doctor_id}/appointments/{appointment_id}/complete")
 def complete_consultation(doctor_id: str, appointment_id: str, body: CompleteBody, request: Request):
     """Write the record (typed by the doctor, never generated) and finish the visit in one transaction."""
-    user_id = session_user_id(request)
+    user_id = admin_id(request)
     with engine.begin() as conn:
         doctor_row(conn, doctor_id)
         row = owned_appointment(conn, doctor_id, appointment_id, lock=True)
@@ -424,7 +425,7 @@ def complete_consultation(doctor_id: str, appointment_id: str, body: CompleteBod
 
 @router.post("/doctor/{doctor_id}/appointments/{appointment_id}/no-show")
 def no_show(doctor_id: str, appointment_id: str, request: Request):
-    session_user_id(request)
+    admin_id(request)
     with engine.begin() as conn:
         doctor_row(conn, doctor_id)
         row = owned_appointment(conn, doctor_id, appointment_id, lock=True)

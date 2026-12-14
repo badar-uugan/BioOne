@@ -160,6 +160,7 @@ def test_teacher_finds_a_b1attend_student_by_id_only_after_enrollment(client):
     data = body(services=["b1attend"])
     student_id = data["b1attend"]["student_id"]
     uid = client.post("/api/auth/register", json=data).json()["user_id"]
+    client.post("/api/auth/login", json={"login": data["username"], "password": data["password"]})  # lookup needs a signed-in account
     assert client.get(f"/api/b1attend/students/{student_id}").status_code == 404  # no membership until palm enrollment
     assert client.post("/api/biometric/palm/enroll", json={"samples": [roi("session1", 33, k) for k in range(4)]}).status_code == 200
     found = client.get(f"/api/b1attend/students/{student_id.lower()}", params={"university": "num"}).json()
@@ -171,4 +172,5 @@ def test_teacher_finds_a_b1attend_student_by_id_only_after_enrollment(client):
 def test_b1pay_only_user_is_not_a_b1attend_student(client):
     data = body(services=["b1pay"])
     client.post("/api/auth/register", json=data)
+    client.post("/api/auth/login", json={"login": data["username"], "password": data["password"]})  # lookup needs a signed-in account
     assert client.get(f"/api/b1attend/students/{data['b1attend']['student_id']}").status_code == 404

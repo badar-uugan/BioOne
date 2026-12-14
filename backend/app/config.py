@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     # Signs the short-lived enrollment cookie. Unset: random per process, so cookies die on restart.
     secret_key: str = secrets.token_urlsafe(32)
     cookie_secure: bool = False  # set true behind HTTPS
+    # Reset by name + phone / student ID is guessable, so it stays off until a code is sent to the owner (email / SMS).
+    password_reset_enabled: bool = False
     consent_version: str = "demo-2026-12"
     # Optional shared secret for /api/biometric/palm/identify (the POS). Empty: open, demo only.
     terminal_key: str = ""

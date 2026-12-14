@@ -49,6 +49,8 @@ class ResetBody(BaseModel):
 @router.post("/password/reset")
 def reset_password(body: ResetBody, request: Request):
     """Sets a new password when the details match. Signs the account out everywhere."""
+    if not settings.password_reset_enabled:
+        raise HTTPException(503, "reset_disabled")
     rate_limit("reset-ip:" + client_ip(request), 10, 900.0)
     key = body.login.strip().lower()
     rate_limit("reset-login:" + key, 5, 900.0)

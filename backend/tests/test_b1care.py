@@ -30,7 +30,7 @@ def make_patient(person, label):
     uid = r.json()["user_id"]
     assert c.post("/api/biometric/face/enroll", json={"samples": [photo(person, k) for k in range(1, 4)]}).status_code == 200
     with engine.begin() as conn:
-        conn.execute(text("update core.users set status = 'active' where id = :u"), {"u": uid})
+        conn.execute(text("update core.users set status = 'active', role = 'admin' where id = :u"), {"u": uid})  # doctor screens are staff-only
     signed_in = TestClient(app)
     assert signed_in.post("/api/auth/login", json={"login": data["email"], "password": data["password"]}).status_code == 200
     return signed_in, uid, person
@@ -266,3 +266,15 @@ def test_profile_is_optional_and_never_invented(people):
     assert fresh["bloodType"] is None and fresh["allergies"] is None and fresh["emergencyName"] is None
     saved = a.put("/api/b1care/profile", json={"blood_type": "O+", "allergies": "  "}).json()["profile"]
     assert saved["bloodType"] == "O+" and saved["allergies"] is None
+
+
+def test_doctor_screens_refuse_ordinary_accounts(people):
+    (a, uid, _), _, _ = people
+    with engine.begin() as conn:
+        conn.execute(text("update core.users set role = 'user' where id = :u"), {"u": uid})
+    try:
+        assert a.get("/api/b1care/doctor/doc-gp/dashboard").status_code == 403
+        assert a.post("/api/b1care/doctor/doc-gp/appointments/x/start").status_code == 403
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("update core.users set role = 'admin' where id = :u"), {"u": uid})

@@ -46,6 +46,7 @@ def audit(conn, admin: str, action: str, target: str | None, detail: dict | None
 def admin_login(body: LoginBody, request: Request, response: Response):
     rate_limit("admin-login:" + client_ip(request), 8)
     key = body.login.strip().lower()
+    rate_limit("login-acct:" + key, 10, 900.0)  # per account: the IP limit can be dodged with a fake X-Forwarded-For
     with engine.connect() as conn:
         row = conn.execute(text("select id, password_hash, status, role from core.users where email = :k or username = :k"),
                            {"k": key}).first()

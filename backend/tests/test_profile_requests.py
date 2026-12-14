@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import security
+from app.config import settings
 from app.db import engine
 from app.main import app
 
@@ -36,7 +37,8 @@ def user():
         conn.execute(text("delete from core.users where id = :u"), {"u": uid})
 
 
-def test_reset_password_needs_matching_details(user):
+def test_reset_password_needs_matching_details(user, monkeypatch):
+    monkeypatch.setattr(settings, "password_reset_enabled", True)
     d = user["data"]
     anon = TestClient(app)
     base = {"login": d["username"], "full_name": "Reset Person", "phone": "+97699112233", "new_password": "brand-new-pass-9"}
@@ -83,7 +85,7 @@ def test_enrollment_request_flow():
     try:
         assert c.post("/api/biometric/palm/enroll", json={"samples": [roi("session1", 71, k) for k in range(4)]}).status_code == 200
         assert c.post("/api/auth/login", json={"login": data["username"], "password": data["password"]}).status_code == 200
-        teacher = TestClient(app)
+        teacher = c  # any signed-in account may act as teacher in the demo
         assert TestClient(app).post("/api/b1attend/requests", json={"course_id": COURSE}).status_code == 401
         assert c.post("/api/b1attend/requests", json={"course_id": "NOPE-1"}).status_code == 404
         made = c.post("/api/b1attend/requests", json={"course_id": COURSE})
@@ -107,8 +109,8 @@ def test_enrollment_request_flow():
 def test_universities_do_not_mix():
     """A МУИС class refuses ШУТИС students and their requests; a session records its kind."""
     security._hits.clear()
-    teacher = TestClient(app)
     c = TestClient(app)
+    teacher = c  # signed in below
     data = body(services=["b1attend"])
     data["b1attend"]["university"] = "must"
     data["b1attend"]["student_id"] = "B123456"
@@ -126,3 +128,9 @@ def test_universities_do_not_mix():
         with engine.begin() as conn:
             conn.execute(text("delete from b1attend.class_sessions where course_id in ('ICSI253','ICSI262')"))
             conn.execute(text("delete from core.users where id = :u"), {"u": uid})
+
+
+def test_reset_is_off_by_default():
+    """Name + phone / student ID are not secrets, so the flow is closed until a code goes to the owner."""
+    r = TestClient(app).post("/api/auth/password/reset", json={"login": "someone", "full_name": "Some One", "phone": "+97699112233", "new_password": "brand-new-pass-9"})
+    assert r.status_code == 503 and r.json()["detail"] == "reset_disabled"

@@ -77,6 +77,7 @@ def find_registered(conn, student_id: str, university: str | None):
 
 @router.get("/students/{student_id}")
 def find_student(student_id: str, request: Request, university: str | None = None):
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-lookup:" + client_ip(request), 60)
     with engine.connect() as conn:
         row = find_registered(conn, student_id, university)
@@ -89,6 +90,7 @@ def find_student(student_id: str, request: Request, university: str | None = Non
 def candidates(course_id: str, request: Request, q: str = ""):
     """Teacher: B1Attend students of this class's own university who are NOT on the roster yet, so one tap adds them
     (no need to type a student ID). Demo: the teacher endpoints have no staff login yet."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-read:" + client_ip(request), 240)
     course_or_404(course_id)
     with engine.connect() as conn:
@@ -125,6 +127,7 @@ def course_state(conn, course_id: str) -> dict:
 @router.get("/courses/{course_id}")
 def get_course(course_id: str, request: Request):
     """Teacher view of one class: roster and session history with every record."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-read:" + client_ip(request), 240)
     with engine.connect() as conn:
         return course_state(conn, course_or_404(course_id))
@@ -138,6 +141,7 @@ class AddBody(BaseModel):
 @router.post("/courses/{course_id}/roster")
 def add_student(course_id: str, body: AddBody, request: Request):
     """Adds a registered B1Attend student (looked up by university + student ID) to the class."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-write:" + client_ip(request), 120)
     course_or_404(course_id)
     if body.university != COURSES[course_id]:
@@ -154,6 +158,7 @@ def add_student(course_id: str, body: AddBody, request: Request):
 @router.delete("/courses/{course_id}/roster/{user_id}")
 def remove_student(course_id: str, user_id: UUID, request: Request):
     """Takes a student off the class. Past attendance records stay for the record."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-write:" + client_ip(request), 120)
     course_or_404(course_id)
     with engine.begin() as conn:
@@ -169,6 +174,7 @@ class OpenBody(BaseModel):
 @router.post("/courses/{course_id}/sessions")
 def open_session(course_id: str, request: Request, body: OpenBody | None = None):
     """Opens check-in for the class (lecture, lab or seminar), or returns the one already open."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-write:" + client_ip(request), 120)
     course_or_404(course_id)
     kind = body.kind if body else "lecture"
@@ -210,6 +216,7 @@ def load_session(conn, session_id: UUID, lock: bool = False):
 
 @router.post("/sessions/{session_id}/close")
 def close_session(session_id: UUID, request: Request):
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-write:" + client_ip(request), 120)
     with engine.begin() as conn:
         row = load_session(conn, session_id, lock=True)
@@ -225,6 +232,7 @@ class RecordBody(BaseModel):
 @router.put("/sessions/{session_id}/records/{user_id}")
 def set_record(session_id: UUID, user_id: UUID, body: RecordBody, request: Request):
     """Teacher correction by hand. Marked as edited."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-write:" + client_ip(request), 240)
     if body.status is not None and body.status not in STATUSES:
         raise HTTPException(422, "invalid_status")
@@ -333,6 +341,7 @@ def my_requests(request: Request):
 @router.get("/courses/{course_id}/requests")
 def course_requests(course_id: str, request: Request):
     """Teacher view: pending requests for the class, with the student's details."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-read:" + client_ip(request), 240)
     course_or_404(course_id)
     with engine.connect() as conn:
@@ -352,6 +361,7 @@ class DecideBody(BaseModel):
 @router.post("/requests/{request_id}/decide")
 def decide_request(request_id: UUID, body: DecideBody, request: Request):
     """Approve adds the student to the class roster in the same transaction; reject only closes the request."""
+    session_user_id(request)  # teacher routes: signed-in accounts only (real staff roles come later)
     rate_limit("attend-write:" + client_ip(request), 120)
     with engine.begin() as conn:
         row = conn.execute(text("select id, course_id, user_id, status from b1attend.enroll_requests where id = :i for update"),

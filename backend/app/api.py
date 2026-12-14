@@ -380,6 +380,8 @@ def session_user_id(request: Request) -> str:
 def login(body: LoginBody, request: Request, response: Response):
     rate_limit("login:" + client_ip(request), 10)
     key = body.login.strip().lower()
+    # Per account, not per IP: X-Forwarded-For is client-written behind the proxy, so the IP limit alone can be dodged.
+    rate_limit("login-acct:" + key, 10, 900.0)
     with engine.connect() as conn:
         row = conn.execute(text("select id, password_hash, status from core.users where email = :k or username = :k"),
                            {"k": key}).first()
@@ -533,10 +535,11 @@ def palm_search(samples: list[str], service: str, candidates=None) -> dict:
     with engine.connect() as conn:
         rows = eligible_gallery(conn, "palm", infer.MODEL_NAME, service, candidates)
     # One score per user: the best of the mean template and that user's enrollment samples (older templates: mean only).
+    limits = {flag: palm_thresholds(flag)[1] for flag in (True, False)}  # read once: each call is a database round trip
     scored = []
     for row in rows:
         value, used = infer.best_score(probe, np.asarray(row.embedding, dtype=np.float32), infer.unpack_vectors(row.samples))
-        scored.append((value, row, palm_thresholds(used)[1]))
+        scored.append((value, row, limits[bool(used)]))
     scored.sort(key=lambda item: item[0] - item[2], reverse=True)  # closest to (or furthest over) its own threshold first
     best = scored[0] if scored else None
     runner_up = max((v for v, _, _ in scored[1:]), default=0.0)

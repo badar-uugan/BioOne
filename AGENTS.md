@@ -21,6 +21,22 @@
 - Frontend-only changes need no Railway or Supabase action. A Railway change means pushing; a Supabase schema change means a migration, and applying it to the hosted database needs the owner's explicit go-ahead.
 - Stop the local frontend and backend dev servers when a work session ends.
 
+### Skill usage policy
+
+- Use Understand Anything for unfamiliar code or architecture.
+- Use Superpowers brainstorming for new features and major changes.
+- Use writing-plans for complex implementations.
+- Use Frontend Design for new pages and UI/UX improvements.
+- Apply Ponytail full to normal implementation tasks.
+- Apply Ponytail lite to minor changes.
+- Use systematic-debugging for bugs.
+- Use verification-before-completion before declaring success.
+- Reuse existing components and services.
+- Avoid unnecessary dependencies and abstractions.
+- Preserve UI/UX quality, security, biometric accuracy, and payment integrity.
+- Never sacrifice correctness for fewer lines of code.
+- Skip unnecessary skill workflows for trivial tasks.
+
 ## 2. Product vision and scope
 
 **BioOne** is a unified biometric ecosystem based on ordinary RGB-camera palmprint and 2D face recognition. No NIR camera or palm-vein recognition is assumed. The Capstone demonstrates practical applications and evaluates biometric recognition scientifically.

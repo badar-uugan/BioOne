@@ -13,7 +13,7 @@ A unified biometric ecosystem powered by RGB palmprint and 2D face recognition.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![ONNX](https://img.shields.io/badge/ONNX-005CED?style=flat-square&logo=onnx&logoColor=white)
 
-**National University of Mongolia · AI Capstone Project**
+**AI ACADEMY ASIA - AI Capstone Project**
 
 [Solutions](#solutions) · [Architecture](#architecture) · [AI Research](#ai-research) · [Getting Started](#getting-started) · [Documentation](#documentation)
 

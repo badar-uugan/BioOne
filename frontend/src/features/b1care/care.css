@@ -62,10 +62,10 @@
 .bc-hello p { color: var(--hero-soft); font-size: .95rem; } .bc-hello h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 680; letter-spacing: -.03em; color: var(--hero-ink); }
 .bc-wallet-chip { display: grid; gap: .1rem; padding: .7rem 1.1rem; border-radius: 18px; } .bc-wallet-chip span { color: var(--muted); font-size: .78rem; } .bc-wallet-chip strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 .bc-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; max-width: 520px; text-align: center; font-size: .82rem; font-weight: 600; }
-.bc-quick a { display: grid; justify-items: center; gap: .45rem; }
+.bc-quick a { display: grid; justify-items: center; align-content: start; gap: .45rem; }
 .bc .pw-qi { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; }
-.bc-block { display: grid; gap: .9rem; min-width: 0; }
-.bc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.bc-block { display: grid; gap: .9rem; min-width: 0; align-content: start; }
+.bc-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
 .bc-list { display: grid; }
 .bc-row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 56px; padding: .55rem .5rem; border-radius: 12px; }
 .bc-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
@@ -187,8 +187,6 @@ a.bc-row:hover { background: var(--fill); }
 .bc-pass-link:hover .bc-cover img, .bc-grid a:hover .bc-cover img, .bc-picks a:hover .bc-cover img { transform: scale(1.03); }
 
 /* Gate: venue picker, stage, side panel */
-.bc-gate .sv { --sv-accent: #f5c518; }
-.bc-gate .cap { --cap-lit: #f5c518; color: var(--text); }
 .bc-stage { display: grid; align-items: center; justify-items: center; min-height: min(70vh, 640px); border-radius: 28px; background: #1d0e12; border: 1px solid var(--line); padding: clamp(1rem, 3vw, 2rem); overflow: hidden; }
 .bc-stage-in { width: 100%; display: grid; justify-items: center; }
 .bc-capture { display: grid; justify-items: center; gap: 1rem; width: 100%; text-align: center; }

@@ -35,7 +35,7 @@ export function Home() {
 
       <nav className="bc-quick" aria-label={tx('Quick actions', 'Түргэн үйлдэл')}>
         {quick.map(({ to, icon: Icon, en, mn }) => (
-          <Link key={to} to={to}><span className="pw-qi"><Icon size={24} aria-hidden="true" /></span>{tx(en, mn)}</Link>
+          <Link key={to} to={to}><GlassCard className="pw-qi" interactive><Icon size={22} strokeWidth={1.6} aria-hidden="true" /></GlassCard>{tx(en, mn)}</Link>
         ))}
       </nav>
 

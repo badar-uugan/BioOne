@@ -2,7 +2,8 @@
    as the live camera (account/capture.css), so the stage does not change shape when the camera closes. */
 .sv {
   --sv-size: min(84vw, 360px, 50vh);
-  --sv-accent: #8fe3c0;
+  /* Follows the product: a page or gate sets --sv-accent (B1Pass yellow, B1Care red, B1Attend green); anywhere else it is B1Pay blue. */
+  --sv-accent: #4f8cff;
   --sv-bad: #ff6b5e;
   --sv-track: rgb(255 255 255 / 16%);
   display: grid; justify-items: center; align-content: center; gap: 1.1rem; min-height: inherit; padding: .4rem 0 .2rem; text-align: center;
@@ -14,14 +15,14 @@
 .sv.is-miss .sv-ticks line { stroke: var(--sv-bad); }
 
 .sv-view {
-  position: absolute; inset: 11%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #1a3765, #0a1324);
+  position: absolute; inset: 11%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--sv-accent) 28%, #0a0d14), color-mix(in srgb, var(--sv-accent) 7%, #06080d));
   box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 24px 60px -30px rgb(0 0 0 / 55%);
 }
 .sv-guide { position: absolute; inset: 0; margin: auto; color: rgb(255 255 255 / 72%); }
 .sv.is-busy .sv-guide { color: var(--sv-accent); z-index: 1; }
 .sv.is-miss .sv-guide { opacity: .25; }
 /* Loading: a radar sweep turning inside the disc, two rings pulsing out from the icon. No captured image is shown. */
-.sv-radar { position: absolute; inset: -20%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 62%, rgb(143 227 192 / 40%) 96%, rgb(200 255 230 / 75%) 100%); }
+.sv-radar { position: absolute; inset: -20%; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--sv-accent) 40%, transparent) 96%, color-mix(in srgb, color-mix(in srgb, var(--sv-accent) 60%, #fff) 75%, transparent) 100%); }
 .sv-pulse { position: absolute; inset: 28%; border-radius: 50%; border: 1.5px solid var(--sv-accent); opacity: 0; }
 
 /* (the old scan band and sample image were removed: the captured picture is not shown) */
@@ -45,25 +46,25 @@
   .sv.is-miss .sv-miss { animation: sv-pop .3s cubic-bezier(.22, 1, .36, 1) both; }
 }
 @keyframes sv-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes sv-comet { 0% { stroke: #d9fff0; } 12% { stroke: var(--sv-accent); } 55%, 100% { stroke: var(--sv-track); } }
+@keyframes sv-comet { 0% { stroke: color-mix(in srgb, var(--sv-accent) 35%, #fff); } 12% { stroke: var(--sv-accent); } 55%, 100% { stroke: var(--sv-track); } }
 @keyframes sv-shake { 15% { transform: translateX(-7px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(2px); } }
 @keyframes sv-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes sv-spin { to { transform: rotate(360deg); } }
 @keyframes sv-pulse { 0% { transform: scale(.5); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
 @keyframes sv-breathe { 50% { transform: scale(1.08); opacity: .8; } }
 
-/* 1:N search picture (SearchTree.tsx): dark tiles, one lit candidate that hops, a green path from the palm. */
+/* 1:N search picture (SearchTree.tsx): dark tiles, one lit candidate that hops, an accent path from the palm. */
 .sv.is-tree { gap: 1.2rem; }
-.st { width: min(88vw, 340px); height: auto; color: #8bd8b4; overflow: visible; }
-.st-lines line { stroke: rgb(143 227 192 / 14%); stroke-width: 1.6; }
-.st-path line { stroke: #6fd9a6; stroke-width: 2; stroke-linecap: round; }
-.st-root rect { fill: #1b3a2e; stroke: #6fd9a6; stroke-width: 2; }
-.st-root { color: #9df0c8; }
-.st-cell rect { fill: #17243a; stroke: #324764; stroke-width: 1.6; transition: fill .25s, stroke .25s; }
-.st-cell { color: #5f7392; transition: color .25s; }
-.st-cell.is-on rect { fill: #2c5a44; stroke: #7ae6b0; stroke-width: 2; }
-.st-cell.is-on { color: #b8f5d6; }
-.st-dot { fill: #7ae6b0; }
+.st { width: min(88vw, 340px); height: auto; color: var(--sv-accent); overflow: visible; }
+.st-lines line { stroke: color-mix(in srgb, var(--sv-accent) 16%, transparent); stroke-width: 1.6; }
+.st-path line { stroke: var(--sv-accent); stroke-width: 2; stroke-linecap: round; }
+.st-root rect { fill: color-mix(in srgb, var(--sv-accent) 20%, #0a0d14); stroke: var(--sv-accent); stroke-width: 2; }
+.st-root { color: color-mix(in srgb, var(--sv-accent) 60%, #fff); }
+.st-cell rect { fill: color-mix(in srgb, var(--sv-accent) 7%, #0c0f15); stroke: color-mix(in srgb, var(--sv-accent) 20%, #2a2f38); stroke-width: 1.6; transition: fill .25s, stroke .25s; }
+.st-cell { color: color-mix(in srgb, var(--sv-accent) 35%, #6b7280); transition: color .25s; }
+.st-cell.is-on rect { fill: color-mix(in srgb, var(--sv-accent) 28%, #0a0d14); stroke: var(--sv-accent); stroke-width: 2; }
+.st-cell.is-on { color: color-mix(in srgb, var(--sv-accent) 40%, #fff); }
+.st-dot { fill: var(--sv-accent); }
 @media (prefers-reduced-motion: no-preference) {
   .st-cell.is-on { animation: st-pop .16s ease-out both; transform-box: fill-box; transform-origin: center; }
   .st-hop { stroke-dasharray: 400; stroke-dashoffset: 400; animation: st-draw .14s ease-out forwards; }

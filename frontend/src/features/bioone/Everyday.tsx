@@ -1,11 +1,8 @@
-import { ArrowUpRight } from 'lucide-react'
 import { useInView } from 'motion/react'
-import { lazy, Suspense, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../app/language'
 import AnimatedContent from '../../components/AnimatedContent'
 import { LazyOnView } from '../../shared/LazyOnView'
-import { ProductName } from '../../shared/ProductName'
 import './everyday.css'
 
 const ParticleRays = lazy(() => import('../../components/ParticleRays'))
@@ -33,6 +30,46 @@ const examples = [
   },
 ]
 
+function Connections() {
+  const svg = useRef<SVGSVGElement>(null)
+  const [paths, setPaths] = useState<string[]>([])
+
+  useEffect(() => {
+    const grid = svg.current!.nextElementSibling as HTMLElement
+    const cards = Array.from(grid.querySelectorAll('article'))
+    const observer = new ResizeObserver(() => {
+      const center = grid.clientWidth / 2
+      const top = cards[0].offsetTop
+      setPaths(cards.map(card => {
+        const x = card.offsetLeft + card.offsetWidth / 2
+        const y = card.offsetTop
+        const side = Math.sign(x - center)
+        // Route the second pair down the gutter before branching over the lower cards.
+        if (y > top) {
+          const lane = center + side * 3
+          return `M${lane} 0 V${y - 32} C${lane} ${y - 8} ${x} ${y - 32} ${x} ${y}`
+        }
+        const start = center + side * (Math.abs(x - center) > center / 1.6 ? 27 : 10)
+        return `M${start} -6 C${start} ${y * .65} ${x} ${y * .2} ${x} ${y}`
+      }))
+    })
+    observer.observe(grid)
+    cards.forEach(card => observer.observe(card))
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <svg ref={svg} className="everyday-wires" aria-hidden="true">
+      {paths.map((d, index) => (
+        <g key={index}>
+          <path d={d} />
+          <path d={d} pathLength="100" className="everyday-current" style={{ animationDelay: `${index * .22}s` }} />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 export function Everyday() {
   const { language } = useLanguage()
   const section = useRef<HTMLElement>(null)
@@ -58,19 +95,21 @@ export function Everyday() {
             <span className="everyday-ring" key={index} style={{ animationDelay: `-${index * 1.3}s` }} />
           ))}
         </div>
-        <AnimatedContent className="everyday-grid" distance={24} duration={0.7} stagger={0.08} threshold={0.04}>
-          {examples.map(({ name, image, ...copy }) => {
-            const [title, description] = copy[language]
-            return (
-              <Link key={name} to={`/${name.toLowerCase()}`}>
-                <img src={`/art/everyday/${image}.jpg`} alt="" width="864" height="486" loading="lazy" decoding="async" />
-                <h3>{title}</h3>
-                <p>{description}</p>
-                <span className="everyday-link"><ProductName name={name} /><ArrowUpRight size={17} aria-hidden="true" /></span>
-              </Link>
-            )
-          })}
-        </AnimatedContent>
+        <div className="everyday-network">
+          <Connections />
+          <AnimatedContent className="everyday-grid" distance={24} duration={0.7} stagger={0.08} threshold={0.04}>
+            {examples.map(({ name, image, ...copy }) => {
+              const [title, description] = copy[language]
+              return (
+                <article key={name}>
+                  <img src={`/art/everyday/${image}.jpg`} alt="" width="864" height="486" loading="lazy" decoding="async" />
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </article>
+              )
+            })}
+          </AnimatedContent>
+        </div>
       </div>
     </section>
   )

@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { GraduationCap, Wallet } from 'lucide-react'
+import { Pause, Play } from 'lucide-react'
 import { useLanguage } from '../../app/language'
-import { ProductName } from '../../shared/ProductName'
 
 export function HeroBiometrics() {
-  const { t } = useLanguage()
+  const { language } = useLanguage()
+  const [paused, setPaused] = useState(false)
+  const toggle = useRef<((paused: boolean) => void) | null>(null)
+  const label = language === 'mn'
+    ? (paused ? 'Хөдөлгөөнийг үргэлжлүүлэх' : 'Хөдөлгөөнийг түр зогсоох')
+    : (paused ? 'Play animation' : 'Pause animation')
   const canvas = useRef<HTMLCanvasElement>(null)
   const [scene, setScene] = useState<'loading' | 'ready' | 'fallback'>('loading')
 
@@ -13,9 +17,11 @@ export function HeroBiometrics() {
     let dispose: (() => void) | undefined
     void import('./biometricScene').then(({ mountBiometricScene }) => {
       if (active && canvas.current) {
-        dispose = mountBiometricScene(canvas.current, (ready) => {
+        const controls = mountBiometricScene(canvas.current, (ready) => {
           if (active) setScene(ready ? 'ready' : 'fallback')
         })
+        dispose = controls.dispose
+        toggle.current = controls.pause
       }
     }).catch(() => {
       if (active) setScene('fallback')
@@ -27,19 +33,25 @@ export function HeroBiometrics() {
   }, [])
 
   return (
-    <div className="intro-visual" data-scene={scene} role="img" aria-label={t('3D palm and face visualization')}>
-      {scene === 'fallback' && <img className="intro-art" src="/art/biometric-study.jpg" alt="" width={1536} height={1024} />}
-      <canvas ref={canvas} aria-hidden="true" />
-      <ul className="intro-uses">
-        <li className="is-pay">
-          <Wallet size={18} aria-hidden="true" />
-          <span><b><ProductName name="B1Pay" /></b>{t('Show your palm to pay')}</span>
-        </li>
-        <li className="is-attend">
-          <GraduationCap size={18} aria-hidden="true" />
-          <span><b><ProductName name="B1Attend" /></b>{t('Check in to class at the door')}</span>
-        </li>
-      </ul>
+    <div className="intro-visual" data-scene={scene}>
+      <div className="intro-model" role="img" aria-label={language === 'mn'
+        ? 'Алганы үндсэн хээ, нүүрний 2D дүрсэн дээрх нүд, хамар, амны байрлалыг харуулсан жишээ'
+        : 'Illustration of palm creases and the relative positions of the eyes, nose and mouth in a 2D image'}>
+        {scene !== 'ready' && <img className="intro-art" src="/art/biometric-study.jpg" alt="" width={1536} height={1024} />}
+        <canvas ref={canvas} aria-hidden="true" />
+        <div className="intro-captions" aria-hidden="true">
+          <span>{language === 'mn' ? 'Алганы хээ' : 'Palmprint'}</span>
+          <span>{language === 'mn' ? 'Нүүр таних' : 'Face recognition'}</span>
+        </div>
+      </div>
+      {scene === 'ready' && (
+        <button type="button" className="intro-pause" aria-label={label} title={label} onClick={() => {
+          toggle.current?.(!paused)
+          setPaused(!paused)
+        }}>
+          {paused ? <Play size={15} /> : <Pause size={15} />}
+        </button>
+      )}
     </div>
   )
 }

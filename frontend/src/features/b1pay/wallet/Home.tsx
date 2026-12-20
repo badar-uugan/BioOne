@@ -97,8 +97,8 @@ export function Home() {
         <div className="pw-card-head"><h2 id="bio-title">{t('Biometric payment')}</h2><Link to="/b1pay/biometrics">{t('Manage')}</Link></div>
         {!sec ? <i className="pw-skel pw-skel-row" /> : (
           <ul className="pw-bpay-grid">
-            <BioTile icon={Hand} label="Palm" on={sec.biometrics.palm.enrolled} text={t(sec.biometrics.palm.enrolled ? 'Active' : 'Not enrolled')} />
-            <BioTile icon={ScanFace} label="Face" on={sec.biometrics.face.enrolled} text={t(sec.biometrics.face.enrolled ? 'Active' : 'Not enrolled')} />
+            <BioTile icon={Hand} label={t('Palm')} on={sec.biometrics.palm.enrolled} text={t(sec.biometrics.palm.enrolled ? 'Active' : 'Not enrolled')} />
+            <BioTile icon={ScanFace} label={t('Face')} on={sec.biometrics.face.enrolled} text={t(sec.biometrics.face.enrolled ? 'Active' : 'Not enrolled')} />
             <BioTile icon={KeyRound} label="PIN" on={sec.pin_set} text={t(sec.pin_set ? 'Set' : 'Not set')} />
             <BioTile icon={ShieldCheck} label={t('Payments')} on={sec.biometric_payment_enabled} text={t(sec.biometric_payment_enabled ? 'Payments on' : 'Payments paused')} />
           </ul>

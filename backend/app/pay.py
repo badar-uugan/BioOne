@@ -1,13 +1,17 @@
-"""B1Pay demo payments: server-side payment sessions, palm 1:N then face 1:1, atomic wallet debit.
+"""B1Pay demo payments: server-side payment sessions, ONE biometric (palm 1:N or face 1:N), atomic wallet debit.
 
 Everything that decides money lives here. The browser only sends camera samples and the confirm click: it never says
 who the customer is, which checks passed or how much to charge. Demo wallet, fictional money.
 
-State machine (payment_sessions.status):
-    created -> palm_identified -> verified -> paid
-    created | palm_identified | verified -> cancelled | expired | failed
-Authorization to debit: palm_ok AND face_ok AND customer confirmed AND session open AND sufficient balance
+State machine (payment_sessions.status; 'palm_identified' only exists on sessions from the older two-step flow):
+    created -> verified -> paid
+    created | verified -> cancelled | expired | failed
+Authorization to debit: (palm_ok OR face_ok) AND customer confirmed AND session open AND sufficient balance
 AND biometric payment switched on AND not PIN-locked AND (PIN correct when the server says a PIN is needed).
+A face match never pays by itself: the terminal asks the customer to tap "Pay" (a face can be in view by accident).
+
+Round trips: the hosted database is ~0.35 s away per statement, so each step writes with one statement where it can
+(data-modifying CTEs) instead of update + reload + event insert.
 """
 import json
 from datetime import date
@@ -24,7 +28,7 @@ from .b1pass import issue_pass, pass_by_tx, sold_out
 from .api import easy_pin, ensure_wallet, event, mask_name, palm_search, session_user_id
 from .config import settings
 from .db import engine
-from .face import verify_user_face
+from .face import face_search, verify_user_face
 from .security import check_password, hash_password, rate_limit
 
 router = APIRouter(prefix="/api/payments")
@@ -92,8 +96,20 @@ def view(conn, row) -> dict:
             "pin_required": pin_needed(conn, row.user_id, row.amount)}
 
 
-SELECT = ("select s.*, extract(epoch from s.expires_at) as expires_epoch, (s.expires_at < now()) as is_expired, "
-          "u.full_name from b1pay.payment_sessions s left join core.users u on u.id = s.user_id ")
+COLS = "s.*, extract(epoch from s.expires_at) as expires_epoch, (s.expires_at < now()) as is_expired, u.full_name"
+SELECT = f"select {COLS} from b1pay.payment_sessions s left join core.users u on u.id = s.user_id "
+FROM_CTE = f" select {COLS} from s left join core.users u on u.id = s.user_id"  # after a CTE named s
+EVENT_CTE = ("e as (insert into core.security_events (user_id, event, outcome, detail) "
+             "values (cast(:eu as uuid), :en, :eo, cast(:ed as jsonb)))")
+
+
+def step_write(conn, session_id, set_sql: str, params: dict, ev: tuple):
+    """Updates a still-open, unexpired 'created' session, logs ev = (user_id, event, outcome, detail) and returns the
+    refreshed row: one statement. None when the session was cancelled or expired while the camera was working."""
+    return conn.execute(text(
+        f"with s as (update b1pay.payment_sessions set {set_sql} where id = :i and status = 'created' "
+        f"and expires_at > now() returning *), {EVENT_CTE}" + FROM_CTE),
+        {**params, "i": str(session_id), "eu": ev[0], "en": ev[1], "eo": ev[2], "ed": json.dumps(ev[3])}).first()
 
 
 def load(conn, session_id: UUID, terminal_id: str | None = None, lock: bool = False):
@@ -117,16 +133,6 @@ def fail(conn, session_id, reason: str) -> None:
                       "and status in ('created','palm_identified','verified')"), {"i": str(session_id), "r": reason})
 
 
-def merchant_snapshot(conn, body: SessionBody) -> tuple[str, str, str]:
-    """(merchant_id, display name, category) from the server's merchant list. The browser never sends a price or a name
-    for a real demo merchant; only "Other" takes typed text."""
-    m = conn.execute(text("select id, slug, name, category from b1pay.merchants where id = :i and is_active"),
-                     {"i": str(body.merchant_id)}).first()
-    if m is None:
-        raise HTTPException(404, "merchant_not_found")
-    return str(m.id), m.name, m.category
-
-
 @router.get("/config")
 def config(request: Request):
     """What the POS needs to start: the demo merchants and the PIN threshold (so the limit lives only on the server)."""
@@ -144,13 +150,17 @@ def create_session(body: SessionBody, request: Request):
     terminal_guard(request)
     rate_limit("pay-create:" + (request.client.host if request.client else "?"), 60)
     with engine.begin() as conn:
-        merchant_id, name, category = merchant_snapshot(conn, body)
+        # The merchant name and category are copied from the server's list (the browser never sends them).
         row = conn.execute(text(
-            "insert into b1pay.payment_sessions (terminal_id, merchant, merchant_id, merchant_category, amount, expires_at) "
-            "values (:t, :m, :mi, :mc, :a, now() + make_interval(secs => :ttl)) returning id"),
-            {"t": body.terminal_id, "m": name, "mi": merchant_id, "mc": category, "a": body.amount,
-             "ttl": settings.payment_session_ttl_seconds}).one()
-        return view(conn, load(conn, row.id))
+            "with m as (select id, name, category from b1pay.merchants where id = cast(:mi as uuid) and is_active), "
+            "s as (insert into b1pay.payment_sessions (terminal_id, merchant, merchant_id, merchant_category, amount, expires_at) "
+            "select cast(:t as text), m.name, m.id, m.category, cast(:a as bigint), now() + make_interval(secs => :ttl) "
+            "from m returning *)" + FROM_CTE),
+            {"t": body.terminal_id, "mi": str(body.merchant_id), "a": body.amount,
+             "ttl": settings.payment_session_ttl_seconds}).first()
+        if row is None:
+            raise HTTPException(404, "merchant_not_found")
+        return view(conn, row)
 
 
 @router.get("/{session_id}")
@@ -173,88 +183,75 @@ def blocked_reason(conn, user_id: str) -> str | None:
     return None
 
 
-@router.post("/{session_id}/palm")
-def palm_step(session_id: UUID, body: PalmBody, request: Request, terminal_id: str):
-    """Palm 1:N over eligible B1Pay members. A match only stores who was identified; it never moves money."""
-    terminal_guard(request)
-    rate_limit(f"pay-palm:{session_id}", 20)
+def identify_step(session_id: UUID, terminal_id: str, modality: str, search) -> dict:
+    """One biometric, 1:N over eligible B1Pay members. A match stores who was identified; it never moves money."""
+    counter = f"{modality}_attempts"
     with engine.begin() as conn:
         row = expire(conn, load(conn, session_id, terminal_id, lock=True))
-        if row.status not in ("created", "palm_identified"):
+        if row.status != "created":
             raise HTTPException(409, "session_not_open" if row.status in OPEN else row.failure_reason or row.status)
-        if row.palm_attempts >= settings.max_biometric_attempts:
+        too_many = getattr(row, counter) >= settings.max_biometric_attempts
+        if too_many:
             fail(conn, session_id, "too_many_attempts")
-            raise HTTPException(429, "too_many_attempts")
-    found = palm_search(body.samples, "b1pay")  # 422 poor_quality does not count as an attempt
+    if too_many:  # raised after the commit, so the failed status is kept
+        raise HTTPException(429, "too_many_attempts")
+    found = search()  # 422 for a bad image: does not count as an attempt
     best = found["best"]
-    blocked = None
+    user = str(best[1].user_id) if found["matched"] else None
+    detail = {"session": str(session_id)}
     with engine.begin() as conn:
-        load(conn, session_id, lock=True)
-        if found["matched"]:
-            blocked = blocked_reason(conn, str(best[1].user_id))
-        if found["matched"] and blocked:
+        blocked = blocked_reason(conn, user) if user else None
+        if blocked:
             # The customer paused biometric payment (or is PIN-locked): end the checkout and show no name.
-            fail(conn, session_id, blocked)
-            event(conn, str(best[1].user_id), "pay_blocked", "failure", {"session": str(session_id), "reason": blocked})
-        elif found["matched"]:
-            conn.execute(text(
-                "update b1pay.payment_sessions set user_id = :u, palm_ok = true, face_ok = false, palm_score = :s, "
-                "palm_attempts = palm_attempts + 1, face_attempts = 0, status = 'palm_identified' where id = :i"),
-                {"u": str(best[1].user_id), "s": best[0], "i": str(session_id)})
-            event(conn, str(best[1].user_id), "pay_palm_identified", "success", {"session": str(session_id)})
+            row = step_write(conn, session_id, "status = 'failed', failure_reason = :r", {"r": blocked},
+                             (user, "pay_blocked", "failure", {**detail, "reason": blocked}))
+        elif user:
+            row = step_write(conn, session_id,
+                             f"user_id = cast(:u as uuid), palm_ok = :p, face_ok = :f, {modality}_score = :s, "
+                             f"{counter} = {counter} + 1, status = 'verified'",
+                             {"u": user, "p": modality == "palm", "f": modality == "face", "s": best[0]},
+                             (user, f"pay_{modality}_identified", "success", detail))
         else:
-            conn.execute(text(
-                "update b1pay.payment_sessions set user_id = null, palm_ok = false, face_ok = false, "
-                "palm_attempts = palm_attempts + 1, status = 'created' where id = :i"), {"i": str(session_id)})
-            conn.execute(text("insert into core.security_events (event, outcome, detail) values "
-                              "('pay_palm_identify', 'failure', cast(:d as jsonb))"),
-                         {"d": json.dumps({"best": best[0] if best else None, "runner_up": found["runner_up"],
-                                           "threshold": found["threshold"], "gallery": found["gallery_size"]})})
-        out_session = view(conn, load(conn, session_id))
-    matched = bool(found["matched"]) and not blocked
-    out = {"matched": matched, "gallery_size": found["gallery_size"], "threshold": found["threshold"],
+            row = step_write(conn, session_id, f"user_id = null, palm_ok = false, face_ok = false, {counter} = {counter} + 1",
+                             {}, (None, f"pay_{modality}_identify", "failure",
+                                  {"best": best[0] if best else None, "runner_up": found["runner_up"],
+                                   "threshold": found["threshold"], "gallery": found["gallery_size"]}))
+        if row is None:
+            raise HTTPException(409, "session_not_open")
+        out_session = view(conn, row)
+    matched = user is not None and not blocked
+    out = {"matched": matched, "modality": modality, "gallery_size": found["gallery_size"], "threshold": found["threshold"],
            "score": round(best[0], 4) if best else None, "session": out_session}
     if blocked:
         return {**out, "reason": blocked}
     return out if matched else {**out, "reason": "unknown_user" if (best and best[0] < found["threshold"]) or not best else "ambiguous_match"}
 
 
+@router.post("/{session_id}/palm")
+def palm_step(session_id: UUID, body: PalmBody, request: Request, terminal_id: str):
+    terminal_guard(request)
+    rate_limit(f"pay-palm:{session_id}", 20)
+    return identify_step(session_id, terminal_id, "palm", lambda: palm_search(body.samples, "b1pay"))
+
+
 @router.post("/{session_id}/face")
 def face_step(session_id: UUID, body: FaceBody, request: Request, terminal_id: str):
-    """Face 1:1 against the customer the palm step identified. No face search happens here."""
     terminal_guard(request)
     rate_limit(f"pay-face:{session_id}", 20)
-    with engine.begin() as conn:
-        row = expire(conn, load(conn, session_id, terminal_id, lock=True))
-        if row.status not in ("palm_identified", "verified") or not row.user_id:
-            raise HTTPException(409, "palm_required_first" if row.status in OPEN else row.failure_reason or row.status)
-        if row.face_attempts >= settings.max_biometric_attempts:
-            fail(conn, session_id, "too_many_attempts")
-            raise HTTPException(429, "too_many_attempts")
-        user_id = str(row.user_id)
-    try:
-        matched, similarity = verify_user_face(user_id, body.sample)
-    except HTTPException as error:
-        if error.detail == "not_enrolled":
-            with engine.begin() as conn:
-                fail(conn, session_id, "face_not_enrolled")
-        raise
-    with engine.begin() as conn:
-        load(conn, session_id, lock=True)
-        conn.execute(text(
-            "update b1pay.payment_sessions set face_ok = :ok, face_score = :s, face_attempts = face_attempts + 1, "
-            "status = case when :ok then 'verified' else 'palm_identified' end where id = :i"),
-            {"ok": bool(matched), "s": similarity, "i": str(session_id)})
-        event(conn, user_id, "pay_face_verify", "success" if matched else "failure", {"session": str(session_id)})
-        out_session = view(conn, load(conn, session_id))
-    out = {"matched": bool(matched), "score": round(similarity, 4), "session": out_session}
-    return out if matched else {**out, "reason": "face_mismatch"}
+    return identify_step(session_id, terminal_id, "face", lambda: face_search([body.sample], "b1pay"))
 
 
 def receipt(row, tx_id, balance_after: int, pin_used: bool, duplicate: bool) -> dict:
     return {"status": "paid", "transaction_id": str(tx_id), "amount": row.amount, "customer": row.full_name,
             "merchant": row.merchant, "merchant_category": row.merchant_category, "pin_verified": pin_used,
+            "method": "palm" if row.palm_ok else "face",
             "balance_after": balance_after, "duplicate": duplicate}
+
+
+WALLET_SECURITY = (
+    "select w.id, w.balance, p.pin_hash, p.biometric_payment_enabled as on_, coalesce(p.locked_until > now(), false) as locked, "
+    "(p.failed_pin_attempts > 0 or p.locked_until is not null) as dirty from b1pay.wallets w "
+    "join b1pay.payment_security p on p.user_id = w.user_id where w.user_id = :u for update")
 
 
 @router.post("/{session_id}/confirm")
@@ -272,14 +269,15 @@ def confirm(session_id: UUID, body: PayConfirmBody, request: Request, idempotenc
             # Same key again (network retry): hand back the original result, never debit twice.
             return receipt(row, tx.id, tx.balance_after, tx.pin_verified, True)
         row = expire(conn, row)
-        if row.status != "verified" or not (row.palm_ok and row.face_ok and row.user_id):
+        if row.status != "verified" or not ((row.palm_ok or row.face_ok) and row.user_id):
             reason = row.failure_reason or ("verification_incomplete" if row.status in OPEN else row.status)
             return {"status": "failed", "reason": reason}
         user_id = str(row.user_id)
-        ensure_wallet(conn, user_id)
-        wallet_row = conn.execute(text("select id, balance from b1pay.wallets where user_id = :u for update"), {"u": user_id}).one()
-        sec = conn.execute(text("select pin_hash, biometric_payment_enabled as on_, locked_until > now() as locked "
-                                "from b1pay.payment_security where user_id = :u for update"), {"u": user_id}).one()
+        # Wallet and payment security in one locked read; created only if this account somehow has none yet.
+        sec = conn.execute(text(WALLET_SECURITY), {"u": user_id}).first()
+        if sec is None:
+            ensure_wallet(conn, user_id)
+            sec = conn.execute(text(WALLET_SECURITY), {"u": user_id}).one()
         # Checked again here: the customer may have paused biometric payment since the palm step.
         if not sec.on_ or sec.locked:
             reason = "biometric_payment_disabled" if not sec.on_ else "pin_locked"
@@ -309,25 +307,31 @@ def confirm(session_id: UUID, body: PayConfirmBody, request: Request, idempotenc
                     event(conn, user_id, "pay_locked", "failure", {"seconds": settings.pin_lock_seconds})
                     return {"status": "failed", "reason": "too_many_pin_attempts", "locked_seconds": settings.pin_lock_seconds}
                 return {"status": "failed", "reason": "pin_incorrect", "attempts_left": settings.max_pin_attempts - wrong}
-        if wallet_row.balance < row.amount:
+        if sec.balance < row.amount:
             fail(conn, session_id, "insufficient_balance")
             return {"status": "failed", "reason": "insufficient_balance"}
-        after = conn.execute(text("update b1pay.wallets set balance = balance - :a, updated_at = now() where user_id = :u "
-                                  "returning balance"), {"a": row.amount, "u": user_id}).scalar_one()
-        conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, locked_until = null where user_id = :u"),
-                     {"u": user_id})
-        tx_id = conn.execute(text(
-            "insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, session_id, terminal_id, "
-            "idempotency_key, merchant_id, merchant_name, merchant_category, authentication_method, palm_verified, "
+        if sec.dirty:
+            conn.execute(text("update b1pay.payment_security set failed_pin_attempts = 0, locked_until = null where user_id = :u"),
+                         {"u": user_id})
+        method = ("palm" if row.palm_ok else "face") + ("_pin" if pin_used else "")
+        # Debit, ledger row, session status and audit event: one statement, inside this transaction.
+        tx = conn.execute(text(
+            "with w as (update b1pay.wallets set balance = balance - :a, updated_at = now() where user_id = cast(:u as uuid) "
+            "returning id, balance), "
+            "t as (insert into b1pay.transactions (user_id, wallet_id, transaction_type, amount, balance_after, session_id, "
+            "terminal_id, idempotency_key, merchant_id, merchant_name, merchant_category, authentication_method, palm_verified, "
             "face_verified, pin_verified, status, completed_at) "
-            "values (:u, :w, 'payment', :a, :b, :s, :t, :k, :mi, :mn, :mc, :am, true, true, :pin, 'completed', now()) returning id"),
-            {"u": user_id, "w": str(wallet_row.id), "a": -row.amount, "b": after, "s": str(session_id), "t": row.terminal_id,
-             "k": idempotency_key, "mi": str(row.merchant_id) if row.merchant_id else None, "mn": row.merchant,
-             "mc": row.merchant_category, "am": "palm_face_pin" if pin_used else "palm_face", "pin": pin_used}).scalar_one()
-        conn.execute(text("update b1pay.payment_sessions set status = 'paid', confirmed_at = now() where id = :i"),
-                     {"i": str(session_id)})
-        event(conn, user_id, "pay_confirmed", "success", {"session": str(session_id), "amount": row.amount})
-        return receipt(row, tx_id, after, pin_used, False)
+            "select cast(:u as uuid), w.id, 'payment', -cast(:a as bigint), w.balance, cast(:s as uuid), cast(:t as text), "
+            "cast(:k as text), cast(:mi as uuid), cast(:mn as text), cast(:mc as text), cast(:am as text), cast(:pv as boolean), "
+            "cast(:fv as boolean), cast(:pin as boolean), 'completed', now() from w returning id), "
+            "s as (update b1pay.payment_sessions set status = 'paid', confirmed_at = now() where id = cast(:s as uuid)), "
+            f"{EVENT_CTE} select t.id, w.balance from t, w"),
+            {"u": user_id, "a": row.amount, "s": str(session_id), "t": row.terminal_id, "k": idempotency_key,
+             "mi": str(row.merchant_id) if row.merchant_id else None, "mn": row.merchant, "mc": row.merchant_category,
+             "am": method, "pv": bool(row.palm_ok), "fv": bool(row.face_ok), "pin": pin_used,
+             "eu": user_id, "en": "pay_confirmed", "eo": "success",
+             "ed": json.dumps({"session": str(session_id), "amount": row.amount})}).one()
+        return receipt(row, tx.id, tx.balance, pin_used, False)
 
 
 @router.post("/{session_id}/cancel")

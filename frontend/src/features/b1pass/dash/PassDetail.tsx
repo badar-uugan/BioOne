@@ -1,7 +1,7 @@
 import { ArrowLeft, ScanFace, Hand } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { eventOf, passStatus, typeOf, usePassState } from '../data/store'
-import { levelLabel, money, useWhen } from '../format'
+import { levelLabel, money, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Cover, Empty, GlassCard, PageSkeleton, Status } from '../ui'
 import { eventCategory, eventOrg } from '../labels'
@@ -10,6 +10,7 @@ import { usePassContext } from './data'
 export function PassDetail() {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const { id } = useParams()
   const { person } = usePassContext()
   const state = usePassState()
@@ -26,10 +27,10 @@ export function PassDetail() {
       <Link to="/b1pass/passes" className="pw-back"><ArrowLeft size={16} aria-hidden="true" />{tx('My passes', 'Миний пасс')}</Link>
       <GlassCard className="bp-ticket">
         <Cover category={event.category} image={event.image} className="is-large" />
-        <div className="bp-ticket-head"><div><small>{eventCategory(event, tx)} · {eventOrg(event)}</small><h1>{event.title}</h1></div><Status status={status} /></div>
+        <div className="bp-ticket-head"><div><small>{eventCategory(event, tx)} · {eventOrg(event)}</small><h1>{cat(event.title)}</h1></div><Status status={status} /></div>
         <dl className="bp-facts is-wide">
-          <div><dt>{tx('Pass type', 'Пасс')}</dt><dd>{type.name} · {tx(...levelLabel[type.level])}</dd></div>
-          <div><dt>{membership ? tx('Valid from', 'Эхлэх') : tx('Date and time', 'Огноо, цаг')}</dt><dd>{membership ? when.date(pass.validFrom) : when.both(event.startsAt)}</dd></div>
+          <div><dt>{tx('Pass type', 'Пасс')}</dt><dd>{cat(type.name)} · {tx(...levelLabel[type.level])}</dd></div>
+          <div><dt>{membership ? tx('Valid from', 'Эхлэх') : tx('Date and time', 'Огноо, цаг')}</dt><dd>{membership ? when.date(pass.validFrom) : when.span(event.startsAt, event.endsAt)}</dd></div>
           <div><dt>{tx('Valid until', 'Дуусах')}</dt><dd>{when.both(pass.validUntil)}</dd></div>
           <div><dt>{tx('Location', 'Байршил')}</dt><dd>{event.venue}</dd></div>
           <div><dt>{membership ? tx('Area', 'Бүс') : tx('Seat / zone', 'Суудал / бүс')}</dt><dd>{pass.seat}</dd></div>

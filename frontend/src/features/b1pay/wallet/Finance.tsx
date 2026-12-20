@@ -3,6 +3,7 @@ import { useFinance } from '../data/wallet'
 import type { FinanceGroup } from '../data/types'
 import { useB1payLanguage } from '../i18n'
 import { plainMoney } from './format'
+import { mnWeekday } from '../../../shared/mnDate'
 import { Empty, GlassCard } from './ui'
 
 const GROUPS: Record<FinanceGroup, { label: string; icon: LucideIcon }> = {
@@ -16,7 +17,7 @@ export function Finance() {
   const { view, error } = useFinance()
   const peak = Math.max(1, ...(view?.daily.map(d => d.spent) ?? [0]))
   const total = view?.categories.reduce((s, c) => s + c.spent, 0) ?? 0
-  const weekday = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString(language === 'mn' ? 'mn-MN' : 'en-GB', { weekday: 'narrow' })
+  const weekday = (iso: string) => language === 'mn' ? mnWeekday(new Date(iso + 'T12:00:00').getTime()) : new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'narrow' })
   return (
     <div className="pw-stack">
       <header className="pw-head"><h1>{t('My finance')}</h1></header>

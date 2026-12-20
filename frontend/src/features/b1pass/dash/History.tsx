@@ -1,5 +1,5 @@
 import { eventOf, usePassState } from '../data/store'
-import { money, reasonLabel, useWhen } from '../format'
+import { money, reasonLabel, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Empty, GlassCard, Skeleton } from '../ui'
 import { useMine } from './data'
@@ -10,6 +10,7 @@ type Item = { id: string; at: number; title: string; sub: string; tag: string; t
 export function History() {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const mine = useMine()
   const state = usePassState()
   const loading = !state.ready
@@ -28,7 +29,7 @@ export function History() {
         {loading && <Skeleton lines={4} />}
         {!items.length && !loading && <Empty title={tx('Nothing yet', 'Одоогоор хоосон')} />}
         <ul className="bp-list">{items.map(item => (
-          <li key={item.id} className="bp-row"><span className="bp-row-main"><strong>{item.title}</strong><small>{item.sub} · {when.both(item.at)}</small></span><span className={`bp-status is-${item.tone}`}>{item.tag}</span></li>
+          <li key={item.id} className="bp-row"><span className="bp-row-main"><strong>{cat(item.title)}</strong><small>{item.sub} · {when.both(item.at)}</small></span><span className={`bp-status is-${item.tone}`}>{item.tag}</span></li>
         ))}</ul>
       </GlassCard>
     </div>

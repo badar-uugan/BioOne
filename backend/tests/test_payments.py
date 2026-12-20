@@ -1,7 +1,7 @@
-"""B1Pay payment sessions: palm 1:N, then face 1:1, then confirm. Real Tongji palms and LFW faces, local Postgres.
+"""B1Pay payment sessions: ONE biometric (palm 1:N or face 1:N), then confirm. Real Tongji palms and LFW faces, local Postgres.
 
-Covers the matrix the capstone feedback asks for: right/wrong palm x right/wrong face, unknown user, insufficient
-balance, expired and cancelled sessions, duplicate confirms and concurrent debits.
+Covers: palm alone, face alone, unknown palm or face, no second biometric after a match, insufficient balance,
+expired and cancelled sessions, duplicate confirms and concurrent debits.
 """
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -100,56 +100,66 @@ def confirm(c, sid, key=None):
     return c.post(f"/api/payments/{sid}/confirm", json={"terminal_id": TERMINAL}, headers={"Idempotency-Key": key or uuid.uuid4().hex})
 
 
-def verified_session(amount=8500, palm_id=PALM_A, person=BUSH):
+def verified_session(amount=8500, by="palm"):
     c, sid = new_session(amount)
-    assert palm(c, sid, palm_id).json()["matched"] is True
-    assert face(c, sid, person).json()["matched"] is True
+    r = palm(c, sid, PALM_A) if by == "palm" else face(c, sid, BUSH)
+    assert r.json()["matched"] is True, r.text
     return c, sid
 
 
-def test_correct_palm_and_correct_face_pays_once(customers):
+def ledger(sid):
+    with engine.connect() as conn:
+        return conn.execute(text("select amount, transaction_type as kind, authentication_method as method, palm_verified, "
+                                 "face_verified from b1pay.transactions where session_id = :s"), {"s": sid}).all()
+
+
+def test_palm_alone_identifies_and_pays_once(customers):
     set_balance(customers["a"], 50_000)
     c, sid = new_session(8500)
     p = palm(c, sid, PALM_A).json()
-    assert p["matched"] is True and p["session"]["status"] == "palm_identified" and p["session"]["customer"] and not p["session"]["customer"].endswith("***")
+    assert p["matched"] is True and p["modality"] == "palm" and p["session"]["status"] == "verified"
+    assert p["session"]["customer"] and not p["session"]["customer"].endswith("***")
     assert "user_id" not in p and "user_id" not in p["session"]
-    f = face(c, sid, BUSH).json()
-    assert f["matched"] is True and f["session"]["status"] == "verified"
     paid = confirm(c, sid).json()
-    assert paid["status"] == "paid" and paid["balance_after"] == 41_500 and paid["duplicate"] is False
+    assert paid["status"] == "paid" and paid["method"] == "palm" and paid["balance_after"] == 41_500 and paid["duplicate"] is False
     assert balance(customers["a"]) == 41_500
-    with engine.connect() as conn:
-        ledger = conn.execute(text("select amount, transaction_type as kind from b1pay.transactions where session_id = :s"), {"s": sid}).all()
-    assert [(r.amount, r.kind) for r in ledger] == [(-8500, "payment")]
+    assert [(r.amount, r.kind, r.method, r.palm_verified, r.face_verified) for r in ledger(sid)] == [(-8500, "payment", "palm", True, False)]
 
 
-def test_correct_palm_wrong_face_does_not_pay(customers):
+def test_face_alone_identifies_and_pays_once(customers):
     set_balance(customers["a"], 50_000)
-    c, sid = new_session()
-    assert palm(c, sid, PALM_A).json()["matched"] is True
-    wrong = face(c, sid, POWELL).json()
-    assert wrong["matched"] is False and wrong["reason"] == "face_mismatch"
-    assert confirm(c, sid).json() == {"status": "failed", "reason": "verification_incomplete"}
-    assert balance(customers["a"]) == 50_000
+    c, sid = new_session(8500)
+    f = face(c, sid, BUSH).json()
+    assert f["matched"] is True and f["modality"] == "face" and f["session"]["status"] == "verified"
+    assert f["session"]["customer"] == "Test a Customer"
+    paid = confirm(c, sid).json()
+    assert paid["status"] == "paid" and paid["method"] == "face" and balance(customers["a"]) == 41_500
+    assert [(r.method, r.palm_verified, r.face_verified) for r in ledger(sid)] == [("face", False, True)]
 
 
-def test_wrong_palm_correct_face_does_not_pay(customers):
-    """The palm identifies B; A's face is then checked against B, never against whoever stands there."""
+def test_face_finds_the_right_customer_not_the_other_one(customers):
     set_balance(customers["a"], 50_000)
     set_balance(customers["b"], 50_000)
     c, sid = new_session()
-    assert palm(c, sid, PALM_B).json()["matched"] is True
-    assert face(c, sid, BUSH).json()["matched"] is False
-    assert confirm(c, sid).json()["status"] == "failed"
-    assert balance(customers["a"]) == balance(customers["b"]) == 50_000
+    assert face(c, sid, POWELL).json()["session"]["customer"] == "Test b Customer"
+    assert confirm(c, sid).json()["status"] == "paid"
+    assert balance(customers["a"]) == 50_000 and balance(customers["b"]) == 41_500
 
 
-def test_wrong_palm_and_wrong_face_and_unknown_user(customers):
+def test_unknown_palm_and_unknown_face_do_not_pay(customers):
     c, sid = new_session()
     unknown = palm(c, sid, PALM_UNKNOWN).json()
-    assert unknown["matched"] is False and unknown["reason"] == "unknown_user"
-    assert face(c, sid, POWELL).status_code == 409  # palm first: no face check without an identified customer
-    assert confirm(c, sid).json()["status"] == "failed"
+    assert unknown["matched"] is False and unknown["reason"] == "unknown_user" and unknown["session"]["status"] == "created"
+    stranger = face(c, sid, PEOPLE[2]).json()  # enrolled only as a B1Attend customer: not in the payment gallery
+    assert stranger["matched"] is False
+    assert confirm(c, sid).json() == {"status": "failed", "reason": "verification_incomplete"}
+
+
+def test_no_second_biometric_after_a_match(customers):
+    """Once identified, the session cannot be re-pointed to someone else by a second scan."""
+    c, sid = verified_session(by="palm")
+    assert face(c, sid, POWELL).status_code == 409
+    assert palm(c, sid, PALM_B).status_code == 409
 
 
 def test_b1attend_only_user_is_not_in_the_payment_gallery(customers):
@@ -244,7 +254,22 @@ def test_too_many_palm_attempts_fails_the_session(customers):
     for _ in range(settings.max_biometric_attempts):
         assert palm(c, sid, PALM_UNKNOWN).json()["matched"] is False
     assert palm(c, sid, PALM_A).status_code == 429
+    assert c.get(f"/api/payments/{sid}", params={"terminal_id": TERMINAL}).json()["failure_reason"] == "too_many_attempts"
     assert confirm(c, sid).json()["status"] == "failed"
+
+
+def test_cancel_during_the_scan_wins(customers, monkeypatch):
+    """A session cancelled while the server was matching is not turned back into an identified one."""
+    import app.pay as pay_module
+    c, sid = new_session()
+    real = pay_module.palm_search
+
+    def cancel_then_search(*args):
+        c.post(f"/api/payments/{sid}/cancel", json={"terminal_id": TERMINAL})
+        return real(*args)
+    monkeypatch.setattr(pay_module, "palm_search", cancel_then_search)
+    assert palm(c, sid, PALM_A).status_code == 409
+    assert c.get(f"/api/payments/{sid}", params={"terminal_id": TERMINAL}).json()["status"] == "cancelled"
 
 
 def test_wallet_dashboard_reads_the_server_ledger(customers):
@@ -323,7 +348,7 @@ def test_150k_payment_with_pin_records_how_it_was_verified(customers):
     with engine.connect() as conn:
         tx = conn.execute(text("select authentication_method, palm_verified, face_verified, pin_verified, status, wallet_id "
                                "from b1pay.transactions where session_id = :s"), {"s": sid}).one()
-    assert (tx.authentication_method, tx.palm_verified, tx.face_verified, tx.pin_verified, tx.status) == ("palm_face_pin", True, True, True, "completed")
+    assert (tx.authentication_method, tx.palm_verified, tx.face_verified, tx.pin_verified, tx.status) == ("palm_pin", True, False, True, "completed")
     assert tx.wallet_id is not None
 
 
@@ -354,9 +379,11 @@ def test_paused_biometric_payment_blocks_checkout(customers):
     set_balance(customers["a"], 50_000)
     with engine.begin() as conn:
         conn.execute(text("update b1pay.payment_security set biometric_payment_enabled = false where user_id = :u"), {"u": customers["a"]})
-    c, sid = new_session()
-    res = palm(c, sid, PALM_A).json()
-    assert res["matched"] is False and res["reason"] == "biometric_payment_disabled" and res["session"]["customer"] is None
+    for scan in (lambda c, sid: palm(c, sid, PALM_A), lambda c, sid: face(c, sid, BUSH)):
+        c, sid = new_session()
+        res = scan(c, sid).json()
+        assert res["matched"] is False and res["reason"] == "biometric_payment_disabled" and res["session"]["customer"] is None
+        assert res["session"]["status"] == "failed"
     assert balance(customers["a"]) == 50_000
 
 
@@ -374,8 +401,7 @@ def test_many_small_payments_add_up_to_a_pin(customers):
     c, sid = verified_session(60_000)
     assert confirm(c, sid).json()["status"] == "paid"
     c, sid = new_session(60_000)
-    assert palm(c, sid, PALM_A).json()["session"]["pin_required"] is True  # 60,000 already paid + 60,000 >= 100,000
-    assert face(c, sid, BUSH).json()["matched"] is True
+    assert face(c, sid, BUSH).json()["session"]["pin_required"] is True  # 60,000 already paid + 60,000 >= 100,000
     assert confirm(c, sid).json() == {"status": "failed", "reason": "pin_required"}
     assert pay_with_pin(c, sid, "2580")["status"] == "paid"
 
@@ -427,7 +453,7 @@ def test_dashboard_history_detail_and_finance_use_the_real_ledger(customers):
     assert me.get("/api/wallet/transactions", params={"q": "tom n"}).json()["transactions"]
     assert me.get("/api/wallet/transactions", params={"q": "zzzz-none"}).json()["transactions"] == []
     detail = me.get(f"/api/wallet/transactions/{expense[0]['id']}").json()
-    assert detail["verification"] == {"method": "palm_face", "palm": True, "face": True, "pin": False}
+    assert detail["verification"] == {"method": "palm", "palm": True, "face": False, "pin": False}
     assert "score" not in str(detail) and "embedding" not in str(detail)
     other = signed_in(customers["b"])
     assert other.get(f"/api/wallet/transactions/{expense[0]['id']}").status_code == 404

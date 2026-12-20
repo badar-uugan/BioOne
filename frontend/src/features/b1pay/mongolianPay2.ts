@@ -2,7 +2,7 @@
 // Loaded before mongolian.ts, so an entry here wins.
 export const pay2Mongolian: Record<string, string> = {
   'Palm + face': 'Алга + нүүр',
-  'Merchant terminal. The customer shows a palm, then a face, then confirms the amount. The payment appears in their B1Pay history.': 'Худалдагчийн терминал. Хэрэглэгч алгаа, дараа нь нүүрээ харуулж, дүнгээ баталгаажуулна. Төлбөр нь түүний B1Pay түүхэнд орно.',
+  'Merchant terminal. The customer shows a palm or a face. The payment appears in their B1Pay history.': 'Худалдагчийн терминал. Хэрэглэгч алга эсвэл нүүрээ харуулна. Төлбөр нь түүний B1Pay түүхэнд орно.',
   // shell and navigation
   'B1Pay navigation': 'B1Pay цэс', 'PERSONAL WALLET': 'ХУВИЙН ХЭТЭВЧ', 'DEMO ACCOUNT': 'ТУРШИЛТЫН ДАНС',
   Home: 'Нүүр', Transactions: 'Гүйлгээ', Finance: 'Санхүү', Biometrics: 'Биометр', Settings: 'Тохиргоо',
@@ -66,14 +66,19 @@ export const pay2Mongolian: Record<string, string> = {
   'Start terminal': 'Терминал эхлүүлэх', Change: 'Солих', 'Merchant name': 'Байгууллагын нэр', Category: 'Ангилал', 'Your own business': 'Өөрийн байгууллага',
   Grocery: 'Хүнсний дэлгүүр', 'Food service': 'Хоол үйлчилгээ',
   Continue: 'Үргэлжлүүлэх', 'Review the payment': 'Төлбөрөө шалгана уу', 'Check the merchant and amount. Starting the payment turns on the camera.': 'Байгууллага болон дүнгээ шалгана уу. Төлбөр эхлүүлэхэд камер асна.',
-  'Palm, face and PIN are needed for this amount.': 'Энэ дүнд алга, нүүр, PIN гурвуулаа шаардлагатай.', 'The payment is taken automatically once palm and face are verified.': 'Алга, нүүр баталгаажмагц төлбөр автоматаар хийгдэнэ.',
-  'Start payment': 'Төлбөр эхлүүлэх', 'Edit amount': 'Дүн засах', 'Cancel payment': 'Төлбөр цуцлах',
+    'Start payment': 'Төлбөр эхлүүлэх', 'Edit amount': 'Дүн засах', 'Cancel payment': 'Төлбөр цуцлах',
   'Payment in progress. The merchant and amount are locked.': 'Төлбөр явагдаж байна. Байгууллага, дүнг өөрчлөх боломжгүй.',
   'Demo wallet with fictional money. Powered by BioOne.': 'Зохиомол мөнгөтэй туршилтын хэтэвч. Powered by BioOne.',
   'That amount is above the demo limit.': 'Энэ дүн туршилтын дээд хэмжээнээс хэтэрсэн байна.',
   'The merchant list could not be loaded. Is the B1Pay API running?': 'Байгууллагын жагсаалтыг ачаалж чадсангүй. B1Pay API ажиллаж байгаа эсэхийг шалгана уу.',
-  'Enter your PIN': 'PIN кодоо оруулна уу', 'This payment needs your PIN.': 'Энэ төлбөрт таны PIN шаардлагатай.', 'Palm + face + PIN': 'Алга + нүүр + PIN',
+  'Enter your PIN': 'PIN кодоо оруулна уу', 'This payment needs your PIN.': 'Энэ төлбөрт таны PIN шаардлагатай.', 'Palm or face + PIN': 'Алга эсвэл нүүр + PIN',
   'Recent payments at this merchant': 'Энэ байгууллагын сүүлийн төлбөрүүд',
+  'Palm or face': 'Алга эсвэл нүүр', 'Show your palm or face to the camera': 'Алга эсвэл нүүрээ камерт харуулна уу',
+  'Palm or face, then your PIN, for this amount.': 'Энэ дүнд алга эсвэл нүүр, дараа нь PIN шаардлагатай.',
+  'A palm pays at once. A face asks you to tap Pay.': 'Алгаар шууд төлнө. Нүүрээр танигдвал «Төлөх» товч дарна.',
+  '1:N face search across B1Pay customers…': '1:N нүүрний хайлт · B1Pay хэрэглэгчдээс…', 'Face recognised': 'Нүүр танигдлаа',
+  'Is this you? Tap Pay to confirm.': 'Та мөн үү? Баталгаажуулахын тулд «Төлөх» дарна уу.', Pay: 'Төлөх',
+  'Next: enter your PIN': 'Дараа нь PIN кодоо оруулна', 'Taking the payment…': 'Төлбөрийг хийж байна…', Biometric: 'Биометр',
   // reason codes
   pin_locked: 'PIN буруу оруулсны улмаас төлбөр түр хаагдсан. Хэсэг хугацааны дараа дахин оролдоно уу.',
   too_many_pin_attempts: 'PIN 3 удаа буруу байлаа. Төлбөр цуцлагдаж, хэдэн минут хаагдлаа.',
@@ -81,6 +86,10 @@ export const pay2Mongolian: Record<string, string> = {
   merchant_not_found: 'Байгууллага олдсонгүй. Дахин сонгоно уу.', merchant_name_required: 'Байгууллагын нэрийг оруулна уу.',
   inconsistent_samples: 'Зургууд харилцан таарахгүй байна. Дахин оролдоно уу.', palm_consent_required: 'Алганы зөвшөөрөл шаардлагатай.',
   enrollment_session_expired: 'Бүртгэлийн хугацаа дууслаа. Нууц үгээ дахин оруулна уу.', enrollment_session_required: 'Бүртгэлийн хугацаа дууслаа. Нууц үгээ дахин оруулна уу.',
+  'Your PIN and payment rules for B1Pay.': 'B1Pay-ийн PIN ба төлбөрийн дүрмүүд.',
+  'Palm and face': 'Алга ба нүүр',
+  'Manage palm and face': 'Алга, нүүрээ удирдах',
+  'They belong to your BioOne account. Change them there, once a day.': 'Эдгээр нь таны BioOne бүртгэлийнх. Тэнд өдөрт нэг удаа солино.',
 }
 
 export const pay2English: Record<string, string> = {
@@ -93,8 +102,4 @@ export const pay2English: Record<string, string> = {
   inconsistent_samples: 'The captures did not match each other. Try again.', palm_consent_required: 'Palm consent is required.',
   enrollment_session_expired: 'The enrollment session expired. Enter your password again.', enrollment_session_required: 'The enrollment session expired. Enter your password again.',
   bad_credentials: 'Wrong password.',
-  'Your PIN and payment rules for B1Pay.': 'B1Pay-ийн PIN ба төлбөрийн дүрмүүд.',
-  'Palm and face': 'Алга ба нүүр',
-  'Manage palm and face': 'Алга, нүүрээ удирдах',
-  'They belong to your BioOne account. Change them there, once a day.': 'Эдгээр нь таны BioOne бүртгэлийнх. Тэнд өдөрт нэг удаа солино.',
 }

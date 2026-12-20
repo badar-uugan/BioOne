@@ -4,10 +4,9 @@ import { ArrowRight, Banknote, Check, Delete, Hand, KeyRound, Pencil, Receipt, R
 import { pay } from '../data/pay'
 import { usePosMerchants } from '../data/merchants'
 import { MerchantGlyph } from '../data/MerchantGlyph'
-import { PalmCapture } from '../../account/PalmCapture'
-import { FaceCapture } from '../../account/FaceCapture'
+import { AutoCapture } from '../../account/AutoCapture'
 import { ScanVerify } from './ScanVerify'
-import { ApiError, type HistoryRow, type PaySession } from '../data/types'
+import { ApiError, type HistoryRow, type Modality, type PaySession } from '../data/types'
 import { money, useFormat } from '../format'
 import { useB1payLanguage } from '../i18n'
 import { feedback } from './feedback'
@@ -19,18 +18,17 @@ import { ProductName } from '../../../shared/ProductName'
 
 /**
  * B1Pay POS. Payment authorisation (decided on the server, never here):
- *   palm identified (1:N)  AND  face verified (1:1 against that customer)  AND  PIN when the server asks for one
+ *   ONE biometric: palm 1:N or face 1:N (the camera picks whichever is presented)  AND  PIN when the server asks
  *   AND  balance sufficient  AND  biometric payment switched on.
- * Below the PIN threshold the payment is taken automatically once palm and face pass; the customer's consent is the
- * "Start payment" press on the review screen. Each phase maps to one server-side payment session status.
+ * A palm match pays on its own (showing an open palm is deliberate). A face match only shows the name and waits for
+ * the customer to tap "Pay": a face can be in view by accident, so it must never debit by itself.
  */
-type Paid = { amount: number; customer: string; merchant: string; pin: boolean; txId: string; at: number }
+type Paid = { amount: number; customer: string; merchant: string; pin: boolean; method: Modality; txId: string; at: number }
 type Phase =
   | { name: 'amount' }
   | { name: 'ready' } // the customer reviews merchant and amount and starts the payment
-  | { name: 'palm'; session: PaySession; busy: boolean; attempt: number; reason?: string }
-  | { name: 'recognized'; session: PaySession } // palm matched: who it is, shown on its own before the face step
-  | { name: 'face'; session: PaySession; busy: boolean; attempt: number; reason?: string }
+  | { name: 'scan'; session: PaySession; busy: boolean; attempt: number; modality: Modality; reason?: string }
+  | { name: 'recognized'; session: PaySession; modality: Modality } // who it is, shown before any money moves
   | { name: 'pin'; session: PaySession; error?: string }
   | { name: 'paying'; session: PaySession }
   | { name: 'success'; paid: Paid }
@@ -38,15 +36,15 @@ type Phase =
 
 const QUICK = [5_000, 10_000, 20_000, 100_000] // 100,000 is exactly the PIN threshold, so the last chip shows the PIN flow
 const IDLE_AFTER_MS = 15_000 // the receipt returns to the amount screen on its own
-const RECOGNIZED_MS = 2_200 // how long the recognized customer's name stays before the face step
+const RECOGNIZED_MS = 2_200 // how long a palm-recognized customer's name stays before the payment is taken
 // Reasons where the customer can simply try again (image problems or a non-match); everything else ends the payment.
 const RETRY = new Set(['poor_quality', 'flat', 'no_face', 'multiple_faces', 'face_too_small', 'too_dark', 'too_bright', 'blurry',
-  'invalid_sample', 'unknown_user', 'ambiguous_match', 'face_mismatch', 'network'])
+  'invalid_sample', 'unknown_user', 'ambiguous_match', 'network'])
 const reasonOf = (e: unknown) => (e instanceof ApiError ? e.reason : 'network')
 
 type Step = { key: string; label: string; icon: LucideIcon }
-const STEP = { amount: { key: 'amount', label: 'Amount', icon: Banknote }, palm: { key: 'palm', label: 'Palm', icon: Hand },
-  face: { key: 'face', label: 'Face', icon: ScanFace }, pin: { key: 'pin', label: 'PIN', icon: KeyRound }, receipt: { key: 'receipt', label: 'Receipt', icon: Receipt } } as const
+const STEP = { amount: { key: 'amount', label: 'Amount', icon: Banknote }, scan: { key: 'scan', label: 'Palm or face', icon: ScanFace },
+  pin: { key: 'pin', label: 'PIN', icon: KeyRound }, receipt: { key: 'receipt', label: 'Receipt', icon: Receipt } } as const
 
 export function PosTerminal() {
   const { t, language } = useB1payLanguage()
@@ -97,12 +95,6 @@ export function PosTerminal() {
     idemKey.current = null
   }, [])
 
-  const onSignal = useCallback((signal: 'too_far' | 'denied' | 'ready') => {
-    if (signal === 'ready') return
-    const face = phaseRef.current.name === 'face'
-    feedback.prompt(signal === 'denied' ? 'camera_denied' : face ? 'look_camera' : 'too_far', live.current.language)
-  }, [])
-
   function press(key: string) {
     setAmountError('')
     setAmount(prev => {
@@ -136,31 +128,32 @@ export function PosTerminal() {
     setPhase({ name: 'ready' })
   }
 
-  /** Customer side: starts the checkout on the server (the amount is frozen there) and opens the palm step. */
+  /** Customer side: starts the checkout on the server (the amount is frozen there) and opens the camera. */
   async function start() {
     if (!choice) return
     try {
       const created = await pay.createSession(value, choice)
       setOffline(false)
-      setPhase({ name: 'palm', session: created, busy: false, attempt: Date.now() })
-      feedback.prompt('place_palm', language)
+      setPhase({ name: 'scan', session: created, busy: false, attempt: Date.now(), modality: 'palm' })
+      feedback.prompt('present', language)
     } catch (e) {
       if (e instanceof ApiError && (e.reason === 'merchant_not_found' || e.reason === 'merchant_name_required')) merchants.clear()
       else setOffline(true)
     }
   }
 
-  /** Step 1: palm 1:N. The server stores who was identified; nothing is charged. */
-  const palmDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
+  /** Palm or face, 1:N on the server. It stores who was identified; nothing is charged. */
+  const scanDone = useCallback(async (current: PaySession, samples: string[], modality: Modality, attempt: number) => {
     feedback.scan()
-    setPhase({ name: 'palm', session: current, busy: true, attempt })
+    setPhase({ name: 'scan', session: current, busy: true, attempt, modality })
     try {
-      const r = await pay.palm(current.session_id, samples)
+      const r = modality === 'palm' ? await pay.palm(current.session_id, samples) : await pay.face(current.session_id, samples[0])
       setGallery(r.gallery_size ?? 0)
       if (r.matched) {
-        if (phaseRef.current.name !== 'palm') return // cancelled while the server was answering
+        if (phaseRef.current.name !== 'scan') return // cancelled while the server was answering
         feedback.recognized()
-        setPhase({ name: 'recognized', session: r.session })
+        if (modality === 'face') feedback.prompt('confirm', live.current.language)
+        setPhase({ name: 'recognized', session: r.session, modality })
         return
       }
       throw new ApiError(200, r.reason)
@@ -168,7 +161,7 @@ export function PosTerminal() {
       const reason = reasonOf(e)
       if (!RETRY.has(reason)) return fail(reason)
       feedback.failure(reason, live.current.language)
-      setPhase({ name: 'palm', session: current, busy: false, attempt, reason })
+      setPhase({ name: 'scan', session: current, busy: false, attempt, modality, reason })
     }
   }, [fail])
 
@@ -186,45 +179,26 @@ export function PosTerminal() {
       }
       if (r.status === 'paid') {
         feedback.success(live.current.language)
-        setPhase({ name: 'success', paid: { amount: r.amount, customer: r.customer, merchant: r.merchant, pin: r.pin_verified, txId: r.transaction_id, at: Date.now() / 1000 } })
+        setPhase({ name: 'success', paid: { amount: r.amount, customer: r.customer, merchant: r.merchant, pin: r.pin_verified, method: r.method, txId: r.transaction_id, at: Date.now() / 1000 } })
       } else fail(r.reason)
     } catch (e) { fail(reasonOf(e)) }
     finally { void refresh() }
   }, [fail, refresh, t])
 
-  /** Step 2: face 1:1 against the customer the palm identified. Then either a PIN or the automatic payment. */
-  const faceDone = useCallback(async (current: PaySession, samples: string[], attempt: number) => {
-    feedback.scan()
-    setPhase({ name: 'face', session: current, busy: true, attempt })
-    try {
-      const r = await pay.face(current.session_id, samples[0])
-      if (r.matched) {
-        feedback.matched()
-        if (r.session.pin_required) {
-          feedback.prompt('pin_required', live.current.language)
-          return setPhase({ name: 'pin', session: r.session })
-        }
-        return void confirm(r.session)
-      }
-      throw new ApiError(200, r.reason)
-    } catch (e) {
-      const reason = reasonOf(e)
-      if (!RETRY.has(reason)) return fail(reason)
-      feedback.failure(reason, live.current.language)
-      setPhase({ name: 'face', session: current, busy: false, attempt, reason })
-    }
-  }, [fail, confirm])
+  /** After the customer is known: their PIN when the server asks for one, otherwise the payment itself. */
+  const proceed = useCallback((current: PaySession) => {
+    if (!current.pin_required) return void confirm(current)
+    feedback.prompt('pin_required', live.current.language)
+    setPhase({ name: 'pin', session: current })
+  }, [confirm])
 
-  // Recognition and payment stay apart: the name shows on its own, then the face check starts.
+  // A palm match shows the name on its own for a moment, then continues. A face match waits for the "Pay" tap.
   useEffect(() => {
-    if (phase.name !== 'recognized') return
+    if (phase.name !== 'recognized' || phase.modality !== 'palm') return
     const current = phase.session
-    const timer = setTimeout(() => {
-      feedback.prompt('look_camera', live.current.language)
-      setPhase({ name: 'face', session: current, busy: false, attempt: Date.now() })
-    }, RECOGNIZED_MS)
+    const timer = setTimeout(() => proceed(current), RECOGNIZED_MS)
     return () => clearTimeout(timer)
-  }, [phase])
+  }, [phase, proceed])
 
   // Receipt goes back to idle by itself, like a real terminal.
   useEffect(() => {
@@ -235,8 +209,8 @@ export function PosTerminal() {
 
   // Steps follow the server's PIN decision once there is a session, and the PIN threshold before that.
   const needsPin = session ? session.pin_required : Boolean(config && value >= config.pin_threshold)
-  const steps: Step[] = [STEP.amount, STEP.palm, STEP.face, ...(needsPin ? [STEP.pin] : []), STEP.receipt]
-  const current = ({ amount: 0, ready: 0, palm: 1, recognized: 1, face: 2, pin: 3 } as Record<string, number>)[phase.name] ?? steps.length - 1
+  const steps: Step[] = [STEP.amount, STEP.scan, ...(needsPin ? [STEP.pin] : []), STEP.receipt]
+  const current = ({ amount: 0, ready: 0, scan: 1, recognized: 1, pin: 2 } as Record<string, number>)[phase.name] ?? steps.length - 1
 
   const anim = reduce ? {} : { initial: { opacity: 0, y: 12, scale: 0.985 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: -12, scale: 0.985 } }
   const showPicker = Boolean(config) && (!choice || picking)
@@ -309,26 +283,26 @@ export function PosTerminal() {
                 <div className="pt-ready">
                   <h2 id="pos-title">{t('Review the payment')}</h2>
                   <p className="pt-muted">{t('Check the merchant and amount. Starting the payment turns on the camera.')}</p>
-                  <p className="pt-flow"><Hand size={16} aria-hidden="true" />{t('Palm')}<ArrowRight size={14} aria-hidden="true" /><ScanFace size={16} aria-hidden="true" />{t('Face')}
+                  <p className="pt-flow"><Hand size={16} aria-hidden="true" />{t('Palm')} / <ScanFace size={16} aria-hidden="true" />{t('Face')}
                     {needsPin && <><ArrowRight size={14} aria-hidden="true" /><KeyRound size={16} aria-hidden="true" />PIN</>}</p>
-                  <p className="pt-muted">{t(needsPin ? 'Palm, face and PIN are needed for this amount.' : 'The payment is taken automatically once palm and face are verified.')}</p>
+                  <p className="pt-muted">{t(needsPin ? 'Palm or face, then your PIN, for this amount.' : 'A palm pays at once. A face asks you to tap Pay.')}</p>
                   <button className="pt-primary" onClick={() => void start()}>{t('Start payment')}<ArrowRight size={18} aria-hidden="true" /></button>
                   <button type="button" className="pt-link" onClick={() => setPhase({ name: 'amount' })}>{t('Edit amount')}</button>
                 </div>
               )}
 
-              {!showPicker && (phase.name === 'palm' || phase.name === 'face') && (
+              {!showPicker && phase.name === 'scan' && (
                 <div className="pt-scan">
-                  <h2 id="pos-title">{t(phase.name === 'palm' ? 'Show your open palm to the camera' : 'Look at the camera')}</h2>
+                  <h2 id="pos-title">{t('Show your palm or face to the camera')}</h2>
                   {!phase.busy && !phase.reason ? (
-                    <div className="pos-palmcap pt-camera">{phase.name === 'palm'
-                      ? <PalmCapture key={phase.attempt} needed={2} onDone={samples => void palmDone(phase.session, samples, phase.attempt)} onCancel={reset} onSignal={onSignal} />
-                      : <FaceCapture key={phase.attempt} needed={1} onDone={samples => void faceDone(phase.session, samples, phase.attempt)} onCancel={reset} />}</div>
+                    <div className="pos-palmcap pt-camera">
+                      <AutoCapture key={phase.attempt} needed={2} onDone={(samples, how) => void scanDone(phase.session, samples, how, phase.attempt)} onCancel={reset} />
+                    </div>
                   ) : (
                     <div className="pt-camera pt-verify">
-                      <ScanVerify kind={phase.name} state={phase.busy ? 'busy' : 'miss'}
+                      <ScanVerify kind={phase.modality} state={phase.busy ? 'busy' : 'miss'}
                         label={phase.busy
-                          ? phase.name === 'palm' ? t('1:N palm search across B1Pay customers…') : t('Verifying your face…')
+                          ? t(phase.modality === 'palm' ? '1:N palm search across B1Pay customers…' : '1:N face search across B1Pay customers…')
                           : t(phase.reason ?? '')} />
                     </div>
                   )}
@@ -346,8 +320,13 @@ export function PosTerminal() {
                   <span className="pos-recognized-mark" aria-hidden="true"><Check size={34} strokeWidth={2.6} /></span>
                   <p className="pos-recognized-hello">{t('Hello')}</p>
                   <h2 id="pos-title" className="pos-recognized-name">{phase.session.customer}</h2>
-                  <p className="pt-muted">{t('Palm recognised')}{gallery ? ` · 1:${gallery}` : ''}</p>
-                  <p className="pos-recognized-next">{t('Next: verify your face')}</p>
+                  <p className="pt-muted">{t(phase.modality === 'palm' ? 'Palm recognised' : 'Face recognised')}{gallery ? ` · 1:${gallery}` : ''}</p>
+                  {phase.modality === 'palm'
+                    ? <p className="pos-recognized-next">{t(phase.session.pin_required ? 'Next: enter your PIN' : 'Taking the payment…')}</p>
+                    : <>
+                        <p className="pos-recognized-next">{t('Is this you? Tap Pay to confirm.')}</p>
+                        <button className="pt-primary" onClick={() => proceed(phase.session)}>{t('Pay')} {money(phase.session.amount)}<ArrowRight size={18} aria-hidden="true" /></button>
+                      </>}
                 </div>
               )}
 
@@ -378,7 +357,7 @@ export function PosTerminal() {
                   <motion.dl className="pos-receipt" initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                     <div><dt>{t('Merchant')}</dt><dd>{t(phase.paid.merchant)}</dd></div>
                     <div><dt>{t('Customer')}</dt><dd>{phase.paid.customer}</dd></div>
-                    <div><dt>{t('Verification')}</dt><dd>{t(phase.paid.pin ? 'Palm + face + PIN' : 'Palm + face')}</dd></div>
+                    <div><dt>{t('Verification')}</dt><dd>{t(phase.paid.method === 'palm' ? 'Palm' : 'Face')}{phase.paid.pin ? ' + PIN' : ''}</dd></div>
                     <div><dt>{t('Time')}</dt><dd>{format.time(phase.paid.at)}</dd></div>
                     <div><dt>{t('Transaction')}</dt><dd className="pos-mono">{phase.paid.txId.slice(-10)}</dd></div>
                   </motion.dl>
@@ -411,7 +390,7 @@ export function PosTerminal() {
                 <motion.li key={row.id} className="pth-row" layout={!reduce} initial={reduce ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
                   <span className="pth-user">
                     <span className="pth-avatar" aria-hidden="true">{row.customer.trim().charAt(0).toUpperCase()}</span>
-                    <span><strong>{row.customer}</strong><small>{t('Palm + face')}</small></span>
+                    <span><strong>{row.customer}</strong><small>{t('Biometric')}</small></span>
                   </span>
                   <span className="pth-amount">
                     <strong>{money(row.amount)}</strong>

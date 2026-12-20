@@ -6,9 +6,9 @@ import { useB1payLanguage } from './i18n'
 import './b1pay.css'
 
 const benefits = [
-  { icon: Zap, title: 'Pay without a card', text: 'No card, phone or cash. Show your palm, then your face, and confirm the amount.' },
-  { icon: Hand, title: 'Palm and face', text: 'Your palm finds your account and your face confirms it is you. Both are checked on the server.' },
-  { icon: ShieldCheck, title: 'You stay in control', text: 'A match never pays by itself. Palm and face must both pass and you confirm every amount.' },
+  { icon: Zap, title: 'Pay without a card', text: 'No card, phone or cash. Show your palm or your face.' },
+  { icon: Hand, title: 'Palm or face', text: 'The camera sees which one you show and searches only B1Pay customers. Everything is checked on the server.' },
+  { icon: ShieldCheck, title: 'You stay in control', text: 'A face in view never pays by itself: you tap Pay. Large payments also need your PIN.' },
   { icon: CreditCard, title: 'Every payment in your history', text: 'Sign in to see your balance and every transaction, like online banking.' },
 ]
 
@@ -33,7 +33,7 @@ export function Overview() {
                 <Link className="b1pay-outline" to={registrationLink('/b1pay')}>{t('Create an account')}</Link>
               </>}
         </div>
-        <Link className="b1pay-pos-link" to="/b1pay/demo-pos"><ScanLine size={18} aria-hidden="true" /><span><strong>{t('Try the demo POS')}</strong><small>{t('Enter an amount, show a palm and a face, and watch the payment land in the customer history.')}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="b1pay-pos-link" to="/b1pay/demo-pos"><ScanLine size={18} aria-hidden="true" /><span><strong>{t('Try the demo POS')}</strong><small>{t('Enter an amount, show a palm or a face, and watch the payment land in the customer history.')}</small></span><ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
       <p className="panel-foot">{t('Demo wallet with fictional money. Recognition is real but has no liveness check: not for real payments.')}</p>
     </section>

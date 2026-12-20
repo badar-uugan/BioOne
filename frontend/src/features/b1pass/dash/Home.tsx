@@ -2,7 +2,7 @@ import { ArrowRight, History, ScanFace, Store, Ticket } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { eventOf, leftOf, usePassState } from '../data/store'
 import { usePassWallet } from '../data/wallet'
-import { money, useWhen } from '../format'
+import { money, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Cover, Empty, GlassCard, PageSkeleton, PassCard } from '../ui'
 import { eventCategory, eventOrg } from '../labels'
@@ -13,6 +13,7 @@ const BASE = '/b1pass'
 export function Home() {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const { person } = usePassContext()
   const mine = useMine()
   const state = usePassState()
@@ -62,7 +63,7 @@ export function Home() {
               const event = eventOf(state, pass.eventId)
               return event && (
                 <li key={pass.id}><Link to={`${BASE}/passes/${pass.id}`} className="bp-row">
-                  <span className="bp-row-main"><strong>{event.title}</strong><small>{when.both(event.startsAt)}</small></span><ArrowRight size={16} aria-hidden="true" />
+                  <span className="bp-row-main"><strong>{cat(event.title)}</strong><small>{when.span(event.startsAt, event.endsAt)}</small></span><ArrowRight size={16} aria-hidden="true" />
                 </Link></li>
               )
             })}
@@ -76,7 +77,7 @@ export function Home() {
               const event = eventOf(state, pass.eventId)
               return event && (
                 <li key={pass.id}><Link to={`${BASE}/passes/${pass.id}`} className="bp-row">
-                  <span className="bp-row-main"><strong>{event.title}</strong><small>{tx('Valid until', 'Хүчинтэй')} {when.date(pass.validUntil)}</small></span><ArrowRight size={16} aria-hidden="true" />
+                  <span className="bp-row-main"><strong>{cat(event.title)}</strong><small>{tx('Valid until', 'Хүчинтэй')} {when.date(pass.validUntil)}</small></span><ArrowRight size={16} aria-hidden="true" />
                 </Link></li>
               )
             })}
@@ -90,7 +91,7 @@ export function Home() {
         <ul className="bp-list">
           {mine.activity.slice(0, 4).map(entry => (
             <li key={entry.id} className="bp-row">
-              <span className="bp-row-main"><strong>{eventOf(state, entry.eventId)?.title}</strong><small>{when.both(entry.at)}</small></span>
+              <span className="bp-row-main"><strong>{cat(eventOf(state, entry.eventId)?.title)}</strong><small>{when.both(entry.at)}</small></span>
               <span className={`bp-status is-${entry.decision === 'granted' ? 'active' : 'cancelled'}`}>{entry.decision === 'granted' ? tx('Entered', 'Нэвтэрсэн') : tx('Denied', 'Татгалзсан')}</span>
             </li>
           ))}
@@ -105,7 +106,7 @@ export function Home() {
               <GlassCard className="pw-card bp-event" interactive>
                 <Cover category={event.category} image={event.image} />
                 <small>{eventCategory(event, tx)} · {eventOrg(event)}</small>
-                <strong>{event.title}</strong>
+                <strong>{cat(event.title)}</strong>
                 <span className="bp-from">{tx('From', 'Эхлэх үнэ')} {money(Math.min(...event.types.map(type => type.price)))}</span>
                 <small>{event.types.reduce((sum, type) => sum + leftOf(state, type), 0)} {tx('left', 'үлдсэн')}</small>
               </GlassCard>

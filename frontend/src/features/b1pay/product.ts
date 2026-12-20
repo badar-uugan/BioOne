@@ -8,7 +8,7 @@ export const product = {
   summary: 'Contactless checkout with a demo wallet.',
   tagline: 'Pay with your palm and face.',
   description:
-    'B1Pay is a research prototype of camera-based checkout: a palm finds the account, a face confirms it, and you approve the amount. Demo wallet, fictional money.',
+    'B1Pay is a research prototype of camera-based checkout: a palm or a face finds the account, and you pay. Demo wallet, fictional money.',
   icon: Wallet,
   status: 'Research prototype · demo wallet',
   capabilities: [
@@ -27,7 +27,7 @@ export const product = {
   ],
   flow: [
     { title: 'Enroll', text: 'Link a palm to a payment profile with explicit consent.' },
-    { title: 'Present', text: 'The terminal frames the palm, then the face, and checks capture quality.' },
+    { title: 'Present', text: 'The terminal sees a palm or a face, picks the right check and checks capture quality.' },
     { title: 'Confirm', text: 'You approve the amount and the demo wallet is debited on the server.' },
   ],
   signals: ['Queue time', 'Card-free counters', 'Consent-first enrollment'],

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { leftOf, usePassState, type Category } from '../data/store'
-import { money, useWhen } from '../format'
+import { money, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Cover, Empty, GlassCard, PageSkeleton } from '../ui'
 import { eventCategory, eventOrg } from '../labels'
@@ -14,12 +14,13 @@ const FILTERS: { id: Category | 'all'; en: string; mn: string }[] = [
 export function Marketplace() {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const state = usePassState()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Category | 'all'>('all')
   if (!state.ready) return <PageSkeleton cards={6} />
   const found = state.events
-    .filter(event => (filter === 'all' || event.category === filter) && `${event.title} ${eventOrg(event)}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter(event => (filter === 'all' || event.category === filter) && `${cat(event.title)} ${eventOrg(event)}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (a.kind === b.kind ? a.startsAt - b.startsAt : a.kind === 'event' ? -1 : 1))
   return (
     <div className="pw-stack">
@@ -40,8 +41,8 @@ export function Marketplace() {
               <GlassCard className="pw-card bp-event" interactive>
                 <Cover category={event.category} image={event.image} />
                 <small>{eventCategory(event, tx)} · {eventOrg(event)}</small>
-                <strong>{event.title}</strong>
-                <small>{event.kind === 'membership' ? tx('Membership', 'Гишүүнчлэл') : when.both(event.startsAt)}</small>
+                <strong>{cat(event.title)}</strong>
+                <small>{event.kind === 'membership' ? tx('Membership', 'Гишүүнчлэл') : when.span(event.startsAt, event.endsAt)}</small>
                 <span className="bp-from">{tx('From', 'Эхлэх үнэ')} {money(Math.min(...event.types.map(type => type.price)))}</span>
                 <small>{left > 0 ? `${left} ${tx('available', 'үлдсэн')}` : tx('Sold out', 'Дууссан')}</small>
               </GlassCard>

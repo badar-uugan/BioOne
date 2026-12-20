@@ -12,20 +12,20 @@ export type PaySession = {
   terminal_id: string
   palm_ok: boolean
   face_ok: boolean
-  customer: string | null // full name, only after the palm step identified someone
+  customer: string | null // full name, only after a palm or face scan identified someone
   expires_at: number // epoch seconds
   failure_reason: string | null
   pin_required: boolean // the server's decision (amount threshold or recent small payments adding up)
 }
 
 export type StepResult =
-  | { matched: true; score: number; gallery_size?: number; session: PaySession }
+  | { matched: true; modality?: Modality; score: number; gallery_size?: number; session: PaySession }
   | { matched: false; reason: string; score: number | null; gallery_size?: number; session: PaySession | null }
 
 export type PaymentResult =
   | {
       status: 'paid'; transaction_id: string; amount: number; customer: string; merchant: string
-      merchant_category: string | null; pin_verified: boolean; balance_after: number; duplicate: boolean
+      merchant_category: string | null; pin_verified: boolean; method: Modality; balance_after: number; duplicate: boolean
     }
   | { status: 'failed'; reason: string; attempts_left?: number; locked_seconds?: number }
 

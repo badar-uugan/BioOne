@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { FaceCapture } from '../../account/FaceCapture'
 import { leftOf, refreshPassState, usePassState, type Pass } from '../data/store'
 import { payForPass, usePassWallet } from '../data/wallet'
-import { levelLabel, money, useWhen } from '../format'
+import { levelLabel, money, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Cover, Empty, GlassCard, PageSkeleton } from '../ui'
 import { eventCategory, eventOrg } from '../labels'
@@ -32,6 +32,7 @@ const FAILURE: Record<string, [string, string]> = {
 export function EventDetail() {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const { id } = useParams()
   const state = usePassState()
   const wallet = usePassWallet(true)
@@ -82,10 +83,10 @@ export function EventDetail() {
         <Cover category={event.category} image={event.image} className="is-large" />
         <div className="bp-detail-copy">
           <small>{eventCategory(event, tx)} · {eventOrg(event)}</small>
-          <h1>{event.title}</h1>
-          <p>{event.blurb}</p>
+          <h1>{cat(event.title)}</h1>
+          <p>{cat(event.blurb)}</p>
           <dl className="bp-facts">
-            <div><dt>{membership ? tx('Open', 'Нээлттэй') : tx('When', 'Хэзээ')}</dt><dd>{membership ? tx('Daily, with your palm or face', 'Өдөр бүр, алга эсвэл нүүрээр') : when.both(event.startsAt)}</dd></div>
+            <div><dt>{membership ? tx('Open', 'Нээлттэй') : tx('When', 'Хэзээ')}</dt><dd>{membership ? tx('Daily, with your palm or face', 'Өдөр бүр, алга эсвэл нүүрээр') : when.span(event.startsAt, event.endsAt)}</dd></div>
             <div><dt>{tx('Where', 'Хаана')}</dt><dd><MapPin size={13} aria-hidden="true" /> {event.venue}</dd></div>
           </dl>
         </div>
@@ -119,7 +120,7 @@ export function EventDetail() {
         <GlassCard className="pw-card bp-pay" aria-labelledby="pay-title" aria-live="polite">
           <div className="pw-card-head"><h2 id="pay-title"><ShieldCheck size={18} aria-hidden="true" />{tx('B1Pay payment', 'B1Pay төлбөр')}</h2><span className="bp-demo">{tx('Demo money', 'Demo мөнгө')}</span></div>
           <dl className="bp-facts">
-            <div><dt>{tx('Item', 'Бараа')}</dt><dd>{event.title} · {type.name}</dd></div>
+            <div><dt>{tx('Item', 'Бараа')}</dt><dd>{cat(event.title)} · {cat(type.name)}</dd></div>
             <div><dt>{tx('Amount', 'Дүн')}</dt><dd>{money(type.price)}</dd></div>
             {phase === 'done' && done
               ? <div><dt>{tx('B1Pay balance', 'B1Pay үлдэгдэл')}</dt><dd>{money(done.balance)}</dd></div>

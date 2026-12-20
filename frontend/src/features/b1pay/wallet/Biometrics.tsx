@@ -54,8 +54,8 @@ export function Biometrics() {
         <h2 id="rules-title"><ShieldCheck size={18} aria-hidden="true" />{t('How payments are verified')}</h2>
         {sec ? (
           <ul className="pw-rules">
-            <li><strong>{t('Under {limit}').replace('{limit}', plainMoney(sec.pin_threshold))}</strong><span>{t('Palm + face')}</span></li>
-            <li><strong>{t('{limit} and above').replace('{limit}', plainMoney(sec.pin_threshold))}</strong><span>{t('Palm + face + PIN')}</span></li>
+            <li><strong>{t('Under {limit}').replace('{limit}', plainMoney(sec.pin_threshold))}</strong><span>{t('Palm or face')}</span></li>
+            <li><strong>{t('{limit} and above').replace('{limit}', plainMoney(sec.pin_threshold))}</strong><span>{t('Palm or face + PIN')}</span></li>
           </ul>
         ) : <i className="pw-skel pw-skel-row" />}
         <p className="pw-fine">{t('Several small payments in a short time can also ask for your PIN. After 3 wrong PINs payments are locked for a few minutes.')}</p>

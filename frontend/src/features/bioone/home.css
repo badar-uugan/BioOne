@@ -145,6 +145,12 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 .platform-facts dd { margin: 0; font-size: clamp(19px, 1.72vw, 26px); font-weight: 620; letter-spacing: -.03em; }
 .platform-facts small { display: inline-block; font-size: 12px; color: #acc8f1; font-weight: 500; letter-spacing: normal; }
 @media (min-width: 761px) {
+  .platform-facts::before, .platform-facts::after {
+    content: '';
+    border-inline-start: 1px solid #99bfff40;
+  }
+  .platform-facts > div:first-child { order: -1; }
+  .platform-facts > div:last-child { order: 1; }
   .intro-foreground { align-self: stretch; display: flex; flex-direction: column; }
   .intro-layout { margin-block: auto; }
 }

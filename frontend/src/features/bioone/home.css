@@ -218,7 +218,7 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 }
 .core-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin-top: clamp(24px, 3.2vw, 42px);
 }
@@ -252,160 +252,179 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 .glass-card::before {
   background: radial-gradient(ellipse at 18% 0%, rgb(212 234 255 / 12%), transparent 57%);
 }
+.solution-block .section-ascii { opacity: .36; }
+.core-card {
+  --ink: rgb(20 59 172);
+  --foil: rgb(84 154 255);
+  --roll: -13deg;
+  --yaw: -21deg;
+  --delay: 0s;
+  display: grid;
+  grid-template-columns: 54% 46%;
+  min-height: clamp(244px, 20vw, 268px);
+  background:
+    radial-gradient(ellipse at 90% 46%, rgb(var(--product-tint) / 24%), transparent 56%),
+    linear-gradient(115deg, rgb(12 23 46 / 96%) 25%, rgb(12 23 46 / 76%));
+  border-color: rgb(var(--product-tint) / 30%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 10%), 0 16px 36px rgb(0 0 0 / 16%);
+}
+.core-card[data-product="B1Attend"] {
+  --product-accent: rgb(141 245 207);
+  --product-tint: 54 218 155;
+  --ink: rgb(1 91 79);
+  --foil: rgb(43 205 153);
+  --roll: 11deg;
+  --yaw: 20deg;
+  --delay: -.9s;
+}
+.core-card[data-product="B1Pass"] {
+  --product-accent: rgb(255 224 138);
+  --product-tint: 255 194 45;
+  --ink: rgb(175 98 6);
+  --foil: rgb(255 211 72);
+  --roll: -9deg;
+  --yaw: 15deg;
+  --delay: -2.1s;
+}
+.core-card[data-product="B1Care"] {
+  --product-accent: rgb(255 175 181);
+  --product-tint: 255 87 104;
+  --ink: rgb(157 18 48);
+  --foil: rgb(255 104 114);
+  --roll: 12deg;
+  --yaw: -18deg;
+  --delay: -3.6s;
+}
 .core-card::after {
-  background: radial-gradient(ellipse at 88% 38%, rgb(var(--product-tint) / 48%),
-    rgb(var(--product-tint) / 22%) 36%, transparent 74%);
+  background: radial-gradient(ellipse at var(--px, 84%) var(--py, 40%), rgb(var(--product-tint) / 22%), transparent 67%);
   opacity: 0;
 }
-.core-card:focus-visible::after { opacity: 1; }
-@media (hover: hover) and (pointer: fine) {
-  .core-card:hover::after { opacity: 1; }
-}
-.core-card {
-  display: grid;
-  grid-column: span 3;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  min-height: 292px;
-}
-a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) / 64%); }
-.solution-block a.core-card:focus-visible { outline: 2px solid #c0ddff; outline-offset: 3px; }
-.id-card {
-  --product-accent: #a9ede0;
-  --product-tint: 70 209 147;
-}
+.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) / 72%); }
+.core-card:is(:hover, :focus-visible)::after { opacity: 1; }
+.solution-block a.core-card:focus-visible { outline: 2px solid var(--product-accent); outline-offset: 3px; }
 .core-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  align-self: center;
-  padding: clamp(22px, 3vw, 40px) 0 clamp(22px, 3vw, 40px) clamp(22px, 3vw, 40px);
+  padding: clamp(22px, 2.4vw, 32px) 0 clamp(22px, 2.4vw, 32px) clamp(20px, 2.5vw, 34px);
 }
 .core-copy .core-category { color: var(--product-accent); font-size: 13px; font-weight: 650; }
-.core-copy h3 { margin: 9px 0 10px; font-size: clamp(36px, 4.65vw, 64px); font-weight: 680; letter-spacing: -.07em; line-height: 1; }
-.core-copy p { color: #cad9ef; font-size: 15px; line-height: 1.5; }
+.core-copy h3 { margin: 8px 0 12px; font-size: clamp(32px, 3.7vw, 48px); font-weight: 680; letter-spacing: -.065em; line-height: 1; }
+.core-copy p { color: rgb(210 222 241); font-size: 15px; line-height: 1.5; }
 .core-link {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  margin-top: auto;
+  padding-top: 22px;
   color: var(--product-accent);
   font-size: 14px;
   font-weight: 650;
 }
-.core-copy .core-link { margin-top: 22px; }
-.core-link svg { flex: none; }
 .solution-art {
   display: grid;
   place-items: center;
-  padding: clamp(12px, 2.3vw, 32px);
-  perspective: 580px;
+  position: relative;
+  perspective: 660px;
   pointer-events: none;
 }
-.solution-object-pivot {
-  width: min(100%, 178px);
+.solution-art::before {
+  position: absolute;
+  width: 80%;
+  height: 20%;
+  top: 69%;
+  background: radial-gradient(ellipse, rgb(0 0 0 / 54%), transparent 68%);
+  content: '';
+}
+.solution-float {
+  width: 79%;
+  max-width: 187px;
+  aspect-ratio: 180 / 112;
   transform-style: preserve-3d;
 }
 .solution-object {
-  --object-y: -22deg;
-  --object-roll: -11deg;
-  --object-face: linear-gradient(145deg, #547fed, #244797 62%, #18366e);
-  --object-edge: #527cce;
   position: relative;
-  aspect-ratio: 1.48;
-  transform: rotateX(18deg) rotateY(var(--object-y)) rotateZ(var(--object-roll));
+  height: 100%;
   transform-style: preserve-3d;
+  transform: rotateX(13deg) rotateY(var(--yaw)) rotateZ(var(--roll));
 }
-.id-card .solution-object {
-  --object-y: 22deg;
-  --object-roll: 9deg;
-  --object-face: linear-gradient(145deg, #377e82, #18585f 64%, #124650);
-  --object-edge: #4f9596;
-}
-.solution-object::before,
-.solution-object::after,
-.solution-object-face {
+.solution-face, .solution-object::before, .solution-object::after {
   position: absolute;
   inset: 0;
-  border: 1px solid rgb(221 241 255 / 53%);
-  border-radius: 13px;
-}
-.solution-object::before,
-.solution-object::after {
-  background: var(--object-edge);
+  border-radius: 9% / 14%;
+  border: 1px solid rgb(255 255 255 / 56%);
   content: '';
 }
 .solution-object::before {
-  box-shadow: 0 16px 30px rgb(1 9 25 / 48%);
-  transform: translateZ(-10px);
+  background: linear-gradient(125deg, rgb(var(--product-tint) / 50%), transparent);
+  transform: translate3d(2%, -9%, -22px) rotateZ(calc(var(--roll) * -.85));
+  border-color: rgb(var(--product-tint) / 58%);
 }
-.solution-object::after { transform: translateZ(-5px); }
-.solution-object-face {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14%;
-  background: var(--object-face);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 36%), inset 0 -1px 0 rgb(217 238 255 / 18%);
-  color: #f5fbff;
-  transform: translateZ(1px);
+.solution-object::after {
+  background: linear-gradient(110deg, var(--ink), var(--product-accent), var(--ink));
+  transform: translate3d(0, 2%, -4px);
+  box-shadow: 0 16px 24px rgb(0 0 0 / 30%);
 }
-.solution-object-symbol { width: 42%; height: auto; stroke-width: 1.4; }
-.solution-object-palm { width: 30%; height: auto; color: #d7ebff; stroke-width: 1.7; }
-.solution-object-details {
-  width: 28%;
-  height: 3px;
-  border-radius: 2px;
-  background: #b7e8df;
-  box-shadow: 0 8px 0 rgb(183 232 223 / 52%);
+.solution-face {
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--foil), var(--ink) 82%);
+  box-shadow: inset 0 1px 2px white, inset 0 -2px 5px rgb(255 255 255 / 22%);
+  color: white;
 }
-/* Desktop: Solutions and everything below share one narrower content width. */
+.solution-face > svg { width: 100%; height: 100%; }
+.solution-face::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 32%, rgb(255 255 255 / 32%) 46%, transparent 60%);
+  transform: translateX(-85%);
+  content: '';
+}
+[data-product="B1Pass"] :is(.solution-face, .solution-object::before, .solution-object::after) {
+  mask: radial-gradient(circle at 69% 0, transparent 5%, black 5.6%) top / 100% 51% no-repeat,
+    radial-gradient(circle at 69% 100%, transparent 5%, black 5.6%) bottom / 100% 51% no-repeat;
+  color: rgb(74 42 3);
+}
+@keyframes solution-float {
+  0%, 100% { transform: translateY(3%) rotateX(-3deg) rotateY(-4deg); }
+  50% { transform: translateY(-6%) rotateX(5deg) rotateY(6deg); }
+}
+@keyframes solution-glint { from { transform: translateX(-85%); } to { transform: translateX(85%); } }
+.id-scan { opacity: 0; }
+@keyframes solution-scan {
+  15%, 85% { opacity: 1; }
+  100% { transform: translateY(47px); }
+}
+@keyframes solution-pulse { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .solution-art[data-visible="true"] .solution-float { animation: solution-float 6s var(--delay) ease-in-out infinite; }
+  .solution-art[data-visible="true"] .solution-face::after { animation: solution-glint 1.35s .32s both; }
+  .solution-art[data-visible="true"] .id-scan { animation: solution-scan 1.6s ease-in-out alternate 2; }
+  .solution-art[data-visible="true"] .care-trace { stroke-dasharray: 1; animation: solution-pulse 1.6s .42s both; }
+  .core-card::after { transition: opacity 220ms ease; }
+  .core-link svg, .solution-object, .solution-object::before { transition: transform .48s cubic-bezier(.2,.8,.2,1); }
+  .core-card:is(:hover, :focus-visible) .core-link svg { transform: translateX(5px); }
+  @media (hover: hover) and (pointer: fine) {
+    .core-card:hover .solution-object {
+      transform: translateZ(35px) rotateX(calc(var(--my, 0) * -13deg)) rotateY(calc(var(--mx, 0) * 17deg)) rotateZ(calc(var(--roll) * .4));
+    }
+    .core-card:hover .solution-object::before { transform: translate3d(0, -14%, -26px) rotateZ(calc(var(--roll) * -1.25)); }
+    .core-card:hover .solution-face::after {
+      animation: none;
+      transform: translateX(calc(var(--mx, 0) * 50%));
+      transition: transform .3s ease;
+    }
+  }
+}
 @media (min-width: 851px) {
   .solution-block .container,
   .vx .container,
   .research-section .container { max-width: calc(1000px + var(--gutter) * 2); }
 }
-/* Desktop: compact cards, shorter than the default so the section reads as a tidy grid. */
-@media (min-width: 851px) {
-  .core-card { min-height: clamp(210px, 17vw, 240px); }
-  .core-copy { padding-block: clamp(18px, 2vw, 26px); }
-  .core-copy h3 { margin-block: 6px 8px; }
-  .core-card .core-copy h3 { font-size: clamp(32px, 3.4vw, 46px); }
-  .core-copy .core-link { margin-top: 14px; }
-  .core-card .solution-art { padding-block: 10px; }
-  .core-card .solution-object-pivot { width: min(100%, 150px); }
-}
-.future-card[data-tone="yellow"] { --product-accent: #ffe8a3; --product-tint: 236 176 40; }
-.future-card[data-tone="red"] { --product-accent: #ffc2c6; --product-tint: 232 72 88; }
-.future-card[data-tone="yellow"] .solution-object {
-  --object-y: -20deg; --object-roll: -8deg;
-  --object-face: linear-gradient(145deg, #e0a92f, #9a6a14 64%, #77510f);
-  --object-edge: #c09133;
-}
-.future-card[data-tone="red"] .solution-object {
-  --object-y: 20deg; --object-roll: 8deg;
-  --object-face: linear-gradient(145deg, #e0505c, #a02634 64%, #7b1c28);
-  --object-edge: #c4525d;
-}
-.future-card .solution-object-palm { color: #fff3d0; }
-.future-card[data-tone="red"] .solution-object-details { background: #ffd0d3; box-shadow: 0 8px 0 rgb(255 208 211 / 52%); }
-.future-card[data-tone="yellow"] .solution-object-details { background: #fff0c2; box-shadow: 0 8px 0 rgb(255 240 194 / 52%); }
-.core-soon {
-  padding: 5px 12px; border: 1px solid rgb(var(--product-tint) / 45%); border-radius: 999px;
-  background: rgb(var(--product-tint) / 14%); font-size: 12.5px;
-}
-/* B1Care is the furthest out: a little quieter than the other three. */
-.future-card[data-tone="red"] { filter: saturate(.8); }
-@media (prefers-reduced-motion: no-preference) {
-  a.core-card { transition: transform 150ms var(--ease), border-color 150ms ease; }
-  .core-card::after { transition: opacity 220ms ease; }
-  .core-link svg { transition: transform 220ms var(--ease); }
-  a.core-card:focus-visible .core-link svg { transform: translateX(3px); }
-  @media (hover: hover) and (pointer: fine) {
-    a.core-card:hover { transform: translateY(-2px); }
-    a.core-card:hover .core-link svg { transform: translateX(3px); }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .solution-object-pivot { transform: none !important; }
+@media (max-width: 850px) {
+  .core-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .core-card > .solution-art { grid-row: 1; height: clamp(116px, 31vw, 176px); }
+  .solution-float { width: min(68%, 166px); }
+  .core-copy { grid-row: 2; padding-top: 0; padding-inline: 20px; }
 }
 .research-heading, .research-copy { color: #fff; }
 .research-heading p { margin-top: 12px; font-size: 15px; }
@@ -442,10 +461,6 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
 }
 .research-copy h3 { font-size: clamp(21px, 2.5vw, 32px); font-weight: 650; letter-spacing: -.03em; line-height: 1.15; }
 .research-copy p { margin-top: 8px; font-size: 15px; line-height: 1.5; }
-@media (651px <= width < 1000px) {
-  .core-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .core-card { grid-column: span 2; }
-}
 @media (max-width:850px) {
   .intro-text h1 { font-size: clamp(36px, 5.8vw, 50px); }
 }
@@ -498,19 +513,7 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
   .solution-block { scroll-margin-block-start: 0; }
   .core-grid, .research-topics { margin-block-start: var(--home-mobile-gap); }
   .core-grid { gap: clamp(8px, 2vw, 12px); }
-  .core-card {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    row-gap: 4px;
-    min-height: 0;
-    border-radius: 18px;
-  }
-  .core-card > .solution-art {
-    grid-row: 1;
-    height: clamp(82px, 24vw, 128px);
-    padding: 0;
-  }
-  .core-card .solution-object-pivot { width: clamp(64px, 22vw, 116px); }
+  .core-card { min-height: 0; border-radius: 18px; }
   .core-card > .core-copy {
     grid-row: 2;
     align-self: stretch;
@@ -539,6 +542,9 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
   .site-shell:has(.bio-home) .footer-bottom { margin-block-start: 20px; }
 }
 
+@media (max-width: 360px) {
+  .core-card .core-copy .core-category { min-height: 2lh; }
+}
 @media (max-width: 650px) and (display-mode: standalone) {
   .intro-ascii::after {
     inset: 0 0 auto;
@@ -590,31 +596,7 @@ a.core-card:is(:hover, :focus-visible) { border-color: rgb(var(--product-tint) /
   .site-shell .nav-cta { display:inline-flex; min-height:44px; }
 }
 
-/* Phones: the "Coming soon" pills keep an even shape (the link rule above adds top padding that squashed them), and the demo CTA buttons stack at full width on one line. */
 @media (max-width: 650px) {
-  .core-card .core-copy .core-link.core-soon { align-self: flex-start; margin-top: auto; padding: 7px 14px; min-height: 34px; align-items: center; justify-content: center; font-size: 12px; line-height: 1.2; white-space: nowrap; }
-  .core-card .core-copy .core-link.core-soon + * { margin-top: 0; }
-  .core-card .core-copy p + .core-link.core-soon { margin-top: 14px; }
   .home-cta-actions { flex-direction: column; align-items: stretch; max-width: 356px; margin-inline: auto; gap: 10px; }
   .home-cta-actions a { flex: none; width: 100%; min-height: 50px; padding-inline: 18px; font-size: 15px; white-space: nowrap; }
 }
-
-/* B1Pass: a live demo card in yellow, shaped like the future cards but linked. */
-.pass-card { --product-accent: #ffe8a3; --product-tint: 236 176 40; }
-.pass-card .solution-object {
-  --object-y: -20deg; --object-roll: -8deg;
-  --object-face: linear-gradient(145deg, #e0a92f, #9a6a14 64%, #77510f);
-  --object-edge: #c09133;
-}
-.pass-card .solution-object-details { background: #fff0c2; box-shadow: 0 8px 0 rgb(255 240 194 / 52%); }
-a.pass-card:focus-visible { outline: 2px solid #ffe8a3; outline-offset: 3px; }
-
-/* B1Care: a live demo card in red, linked like the B1Pass card. */
-.care-card { --product-accent: #ffd0d4; --product-tint: 214 40 57; }
-.care-card .solution-object {
-  --object-y: -20deg; --object-roll: -8deg;
-  --object-face: linear-gradient(145deg, #e5485a, #b3202f 64%, #8f1a27);
-  --object-edge: #c9303f;
-}
-.care-card .solution-object-details { background: #ffe4e6; box-shadow: 0 8px 0 rgb(255 228 230 / 52%); }
-a.care-card:focus-visible { outline: 2px solid #ffd0d4; outline-offset: 3px; }

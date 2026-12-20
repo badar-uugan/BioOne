@@ -1,10 +1,9 @@
-import { ArrowDown, ArrowRight, CreditCard, Hand, HeartPulse, KeyRound, ScanFace, TicketCheck } from 'lucide-react'
-import { useEffect, useRef, type ComponentProps, type ComponentType, type ReactNode } from 'react'
-import { animate } from 'motion/mini'
-import { useInView, useReducedMotion } from 'motion/react'
+import { ArrowDown, ArrowRight, Nfc, Hand, HeartPulse, ScanFace, Star } from 'lucide-react'
+import { useRef, type ComponentProps, type PointerEvent } from 'react'
+import { useInView } from 'motion/react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
-import { activeProducts, demoProducts, futureProducts } from '../../app/products'
+import { activeProducts, demoProducts } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
@@ -36,52 +35,64 @@ const facts = [
   ['What is stored', 'Numbers, not photos'],
 ] as const
 
-const restingPose = 'translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)'
-
-function SolutionName({ name }: { name: string }) {
-  return <h3><ProductName name={name} /></h3>
+/** Feeds the card's glow and tilt with the mouse position (touch and pen are left alone). */
+const pointerCard = {
+  onPointerMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const box = event.currentTarget.getBoundingClientRect()
+    const x = (event.clientX - box.left) / box.width
+    const y = (event.clientY - box.top) / box.height
+    const style = event.currentTarget.style
+    style.setProperty('--px', `${x * 100}%`)
+    style.setProperty('--py', `${y * 100}%`)
+    style.setProperty('--mx', String((x - 0.5) * 2))
+    style.setProperty('--my', String((y - 0.5) * 2))
+  },
+  onPointerLeave(event: PointerEvent<HTMLElement>) {
+    event.currentTarget.style.removeProperty('--mx')
+    event.currentTarget.style.removeProperty('--my')
+  },
 }
 
-function ProductArt({ payment, icon: Icon, accessory }: { payment: boolean; icon: ComponentType<{ className?: string }>; accessory: ReactNode }) {
-  const artRef = useRef<HTMLDivElement>(null)
-  const pivotRef = useRef<HTMLDivElement>(null)
-  const animationRef = useRef<ReturnType<typeof animate> | null>(null)
-  const inView = useInView(artRef, { amount: 0.25 })
-  const reducedMotion = useReducedMotion()
-
-  useEffect(() => {
-    const pivot = pivotRef.current
-    if (reducedMotion || !pivot?.animate) return
-
-    const poses = payment
-      ? ['translate3d(4px, -15px, 16px) rotateX(-9deg) rotateY(25deg) rotateZ(9deg)',
-        'translate3d(-3px, -5px, 3px) rotateX(4deg) rotateY(-8deg) rotateZ(-4deg)']
-      : ['translate3d(-4px, -6px, 4px) rotateX(5deg) rotateY(10deg) rotateZ(5deg)',
-        'translate3d(3px, -15px, 15px) rotateX(-12deg) rotateY(-24deg) rotateZ(-9deg)']
-
-    const animation = animate(pivot, {
-      transform: [restingPose, ...poses, restingPose],
-    }, { autoplay: false, duration: payment ? 4.3 : 4.7, repeat: Infinity, ease: 'easeInOut' })
-    animationRef.current = animation
-
-    return () => {
-      animation.cancel()
-      animationRef.current = null
-    }
-  }, [payment, reducedMotion])
-
-  useEffect(() => {
-    if (inView && !reducedMotion) animationRef.current?.play()
-    else animationRef.current?.pause()
-  }, [inView, reducedMotion])
-
+function ProductArt({ name }: { name: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const visible = useInView(ref, { amount: 0.3 })
   return (
-    <div ref={artRef} className="solution-art" aria-hidden="true">
-      <div ref={pivotRef} className="solution-object-pivot">
+    <div ref={ref} className="solution-art" data-visible={visible} aria-hidden="true">
+      <div className="solution-float">
         <div className="solution-object">
-          <div className="solution-object-face">
-            <Icon className="solution-object-symbol" />
-            {accessory}
+          <div className="solution-face">
+            <svg viewBox="0 0 180 112" fill="none" stroke="currentColor" strokeLinecap="round">
+              <g opacity=".22" strokeWidth=".7">
+                {Array.from({ length: 19 }, (_, i) => (
+                  <path key={i} d={`M-10 ${60 + 4*i} C68 ${146 + i} 98 ${-20 + 8*i} 194 ${12 + 5*i}`} />
+                ))}
+              </g>
+              {name === 'B1Pay' && <>
+                <rect x="16" y="38" width="32" height="24" rx="5" fill="currentColor" />
+                <path d="M16 46h9l5-8m-14 16h9l5 8m18-16h-9l-5-8m14 16h-9l-5 8M25 46v8m14-8v8" stroke="var(--ink)" />
+                <Nfc x="54" y="39" width="21" height="21" />
+                <Hand x="136" y="14" width="28" height="28" />
+                <path d="M18 87h87" strokeWidth="5" strokeDasharray="0.5 8" />
+              </>}
+              {name === 'B1Attend' && <>
+                <rect x="68" y="10" width="44" height="6" rx="3" fill="var(--ink)" strokeOpacity=".5" />
+                <ScanFace x="16" y="33" width="49" height="49" strokeWidth="1.4" />
+                <path d="M82 42h73m-73 14h48" strokeWidth="5" />
+                <path d="M82 74h58m-58 8h42" opacity=".65" strokeWidth="3" />
+                <path className="id-scan" d="M13 33h55" strokeWidth="2" />
+              </>}
+              {name === 'B1Pass' && <>
+                <Star x="36" y="29" width="54" height="54" fill="currentColor" strokeWidth="1" />
+                <path d="M124 12v88" strokeDasharray="3 5" strokeWidth="2" />
+                <path d="M151 22v68" strokeWidth="24" strokeDasharray="2 2 4 2 1 3 2 1 3 2" strokeLinecap="butt" />
+              </>}
+              {name === 'B1Care' && <>
+                <path d="M31 18v26M18 31h26" strokeWidth="10" />
+                <HeartPulse x="118" y="13" width="43" height="43" strokeWidth="1.6" />
+                <path className="care-trace" d="M0 79h48l7-10 9 18 12-38 12 50 9-20h83" pathLength="1" strokeWidth="3" strokeLinejoin="round" />
+              </>}
+            </svg>
           </div>
         </div>
       </div>
@@ -127,44 +138,17 @@ export function Home() {
         <AnimatedContent distance={18} duration={0.55}>
           <h2 id="solutions-heading">{t('Solutions')}</h2>
         </AnimatedContent>
-        <AnimatedContent className="core-grid" distance={24} stagger={0.08} threshold={0.08} duration={0.65}>
-          {activeProducts.map(({ name, path, category, summary }) => {
-            const pay = name === 'B1Pay'
-            return <Link key={path} to={path} className={`glass-card core-card ${pay ? 'pay-card' : 'id-card'}`}>
+        <AnimatedContent className="core-grid" distance={32} scale={0.97} stagger={0.09} threshold={0.08} duration={0.75}>
+          {[...activeProducts, ...demoProducts].map(({ name, path, category, summary }) => (
+            <Link key={path} to={path} className="glass-card core-card" data-product={name} {...pointerCard}>
               <div className="core-copy">
                 <p className="core-category">{t(category)}</p>
-                <SolutionName name={name} />
+                <h3><ProductName name={name} /></h3>
                 <p>{t(summary)}</p>
                 <span className="core-link">{t('Explore product')} <ArrowRight size={16} aria-hidden="true" /></span>
               </div>
-              <ProductArt payment={pay} icon={pay ? CreditCard : ScanFace} accessory={pay ? <Hand className="solution-object-palm" /> : <span className="solution-object-details" />} />
+              <ProductArt name={name} />
             </Link>
-          })}
-          {demoProducts.map(({ name, path, category, summary }) => {
-            const care = name === 'B1Care'
-            return (
-              <Link key={path} to={path} className={`glass-card core-card ${care ? 'care-card' : 'pass-card'}`} data-tone={care ? 'red' : 'violet'}>
-                <div className="core-copy">
-                  <p className="core-category">{t(category)}</p>
-                  <SolutionName name={name} />
-                  <p>{t(summary)}</p>
-                  <span className="core-link">{t('Explore product')} <ArrowRight size={16} aria-hidden="true" /></span>
-                </div>
-                <ProductArt payment={false} icon={care ? HeartPulse : TicketCheck} accessory={<span className="solution-object-details" />} />
-              </Link>
-            )
-          })}
-          {futureProducts.map(({ name, category, summary, status, icon, tone }, index) => (
-            <article key={name} className="glass-card core-card future-card" data-tone={tone}>
-              <div className="core-copy">
-                <p className="core-category">{t(category)}</p>
-                <SolutionName name={name} />
-                <p>{t(summary)}</p>
-                <span className="core-link core-soon">{t(status)}</span>
-              </div>
-              <ProductArt payment={index % 2 === 0} icon={icon}
-                accessory={index % 2 === 0 ? <KeyRound className="solution-object-palm" /> : <span className="solution-object-details" />} />
-            </article>
           ))}
         </AnimatedContent>
       </div>

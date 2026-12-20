@@ -173,6 +173,7 @@ const startPhase = trigger =>
   trigger === 'load' ? 'in' : trigger === 'hover' || trigger === 'click' ? 'rest' : 'from';
 
 const BlurText = ({
+  as: Element = 'p',
   text = '',
   delay = 200,
   className = '',
@@ -372,11 +373,11 @@ const BlurText = ({
     };
   };
 
-  if (reducedMotion) return <p className={className} style={{ color }}>{text}</p>;
+  if (reducedMotion) return <Element className={className} style={{ color }}>{text}</Element>;
 
   return (
     <MotionConfig reducedMotion="user">
-      <p
+      <Element
         ref={ref}
         className={className}
         style={{ display: 'flex', flexWrap: 'wrap', color, cursor: trigger === 'click' ? 'pointer' : undefined }}
@@ -394,7 +395,7 @@ const BlurText = ({
             {indices.map(renderPiece)}
           </span>
         ))}
-      </p>
+      </Element>
     </MotionConfig>
   );
 };

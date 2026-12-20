@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
 import { activeProducts, demoProducts } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
+import BlurText from '../../components/BlurText'
 import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
 import { HeroBiometrics } from './HeroBiometrics'
@@ -107,7 +108,10 @@ export function Home() {
         <div className="intro-layout">
           <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
             <div className="intro-label"><Fingerprint size={21} aria-hidden="true" />{mn ? 'Биометрийн платформ' : 'Biometric platform'}</div>
-            <h1 id="intro-heading">{mn ? 'Нэг бүртгэл.' : 'One account.'}<em>{mn ? 'Дөрвөн шийдэл.' : 'Four solutions.'}</em></h1>
+            <h1 id="intro-heading" key={language}>
+              <BlurText as="span" text={mn ? 'Нэг бүртгэл.' : 'One account.'} delay={85} distance={8} stepDuration={0.23} />
+              <em><BlurText as="span" text={mn ? 'Дөрвөн шийдэл.' : 'Four solutions.'} delay={145} distance={12} stepDuration={0.32} /></em>
+            </h1>
             <p className="intro-summary">{mn
               ? 'BioOne энгийн камераар таны алганы хээ, нүүрийг танина. Та төлбөрөө төлж, ирцээ бүртгүүлж, тоглолтод нэвтэрч, эмнэлэгт бүртгүүлнэ.'
               : 'BioOne uses an ordinary camera to recognize your palmprint and face. Pay, mark attendance, enter events and check in at the clinic.'}</p>
@@ -122,7 +126,7 @@ export function Home() {
         <AnimatedContent as="dl" className="platform-facts" distance={20} stagger={0.13} duration={0.7} threshold={0.05}>
           <div>
             <dt>{t('Recognition methods')}</dt>
-            <dd>{mn ? 'Алганы хээ, 2D нүүр' : 'Palmprint and 2D face'}</dd>
+            <dd>{mn ? 'Алганы хээ, нүүрний төрх' : 'Palmprint and face'}</dd>
           </div>
           <div>
             <dt>{t('Camera needed')}</dt>

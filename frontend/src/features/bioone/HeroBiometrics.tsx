@@ -41,7 +41,7 @@ export function HeroBiometrics() {
         <canvas ref={canvas} aria-hidden="true" />
         <div className="intro-captions" aria-hidden="true">
           <span>{language === 'mn' ? 'Алганы хээ' : 'Palmprint'}</span>
-          <span>{language === 'mn' ? '2D нүүр танилт' : '2D face recognition'}</span>
+          <span>{language === 'mn' ? 'Нүүр таних' : 'Face recognition'}</span>
         </div>
       </div>
       {scene === 'ready' && (

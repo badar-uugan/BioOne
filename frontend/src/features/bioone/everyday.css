@@ -1,13 +1,30 @@
 .everyday {
-  margin-inline: auto;
+  position: relative;
   padding-block: clamp(42px, 5vw, 76px);
   overflow: hidden;
   isolation: isolate;
-  border-radius: clamp(22px, 3vw, 48px);
-  background: linear-gradient(175deg, #204de2, #446bfa 42%, #bed9ff);
+  background: radial-gradient(ellipse at 50% 40%, #10285c, transparent 60%), #060c19;
   color: white;
 }
-.everyday header { position: relative; z-index: 1; text-align: center; }
+.everyday-rays {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  max-height: 900px;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 54%) 14%, black 29%, black 78%, transparent);
+}
+@media (max-width: 560px) {
+  .everyday-rays { max-height: 570px; }
+}
+.everyday::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#060c19, transparent 40px, transparent calc(100% - 40px), #060c19);
+}
+.everyday header { position: relative; z-index: 1; text-align: center; text-shadow: 0 2px 12px #06183db3; }
 .everyday header p { margin-bottom: 14px; font-size: 14px; font-weight: 600; }
 .bio-home .everyday h2 { font-size: clamp(26px, 3.2vw, 46px); line-height: 1.13; }
 .everyday-mark {
@@ -17,10 +34,10 @@
   width: clamp(124px, 15vw, 200px);
   aspect-ratio: 1;
   margin: clamp(24px, 3vw, 44px) auto 10px;
-  border: 1px solid #e1f9ff;
+  border: 1px solid #72adff;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 54%, #1d4ddc 8%, #427aff 53%, #a4f2ff 75%);
-  box-shadow: inset 0 -6px 16px #dcffff, inset 0 7px 20px #90eaff, 0 12px 42px #173ad455;
+  box-shadow: inset 0 -6px 16px #70afff, inset 0 7px 20px #489bff, 0 12px 42px #173ad455;
   font-size: clamp(27px, 3.2vw, 43px);
   font-weight: 720;
   letter-spacing: -.065em;
@@ -31,7 +48,7 @@
   z-index: -1;
   pointer-events: none;
   border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 55%, #ffffff10 92%, #ffffff23 99%, transparent);
+  background: radial-gradient(closest-side, transparent 55%, #3b82f613 92%, #3b82f632 99%, transparent);
   animation: everyday-ripple 5.2s linear infinite paused;
 }
 @keyframes everyday-ripple {

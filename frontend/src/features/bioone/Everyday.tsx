@@ -1,11 +1,14 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useInView } from 'motion/react'
-import { useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
 import AnimatedContent from '../../components/AnimatedContent'
+import { LazyOnView } from '../../shared/LazyOnView'
 import { ProductName } from '../../shared/ProductName'
 import './everyday.css'
+
+const ParticleRays = lazy(() => import('../../components/ParticleRays'))
 
 const examples = [
   {
@@ -37,6 +40,13 @@ export function Everyday() {
   const mn = language === 'mn'
   return (
     <section ref={section} className="everyday" data-visible={visible} aria-labelledby="everyday-heading">
+      <div className="everyday-rays" aria-hidden="true">
+        <LazyOnView>
+          <Suspense fallback={null}>
+            <ParticleRays color="#3b82f6" particleColor="#0061ff" />
+          </Suspense>
+        </LazyOnView>
+      </div>
       <div className="container">
         <AnimatedContent as="header" distance={16} duration={0.6}>
           <p>{mn ? 'Хэрэглээний жишээ' : 'Example scenarios'}</p>

@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { ScanLine } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { eventOf, leftOf, orgStats, passStatus, soldOf, typeOf, useOrganizerState, type Org } from '../data/store'
-import { levelLabel, money, reasonLabel, useWhen } from '../format'
+import { levelLabel, money, reasonLabel, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Empty, GlassCard, PageSkeleton, Status } from '../ui'
 
 export function OrganizerDashboard({ org }: { org: Org }) {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const state = useOrganizerState(org.id)
   const stats = orgStats(state, org.id)
   const events = state.events.filter(event => event.orgId === org.id)
@@ -37,7 +38,7 @@ export function OrganizerDashboard({ org }: { org: Org }) {
           {events.map(event => (
             <li key={event.id} className="bp-row">
               <button type="button" className="bp-row-main bp-linklike" aria-pressed={current?.id === event.id} onClick={() => setOpen(event.id)}>
-                <strong>{event.title}</strong><small>{event.kind === 'membership' ? tx('Membership', 'Гишүүнчлэл') : when.both(event.startsAt)} · {event.types.reduce((n, type) => n + soldOf(state, type.id), 0)} {tx('sold', 'зарагдсан')}</small>
+                <strong>{cat(event.title)}</strong><small>{event.kind === 'membership' ? tx('Membership', 'Гишүүнчлэл') : when.span(event.startsAt, event.endsAt)} · {event.types.reduce((n, type) => n + soldOf(state, type.id), 0)} {tx('sold', 'зарагдсан')}</small>
               </button>
               <Link className="bp-btn is-small is-ghost" to={`/b1pass/demo-gate?event=${event.id}`}><ScanLine size={14} aria-hidden="true" />{tx('Open gate', 'Хаалга')}</Link>
             </li>
@@ -47,7 +48,7 @@ export function OrganizerDashboard({ org }: { org: Org }) {
 
       {current && (
         <GlassCard className="pw-card" aria-labelledby="att-title">
-          <div className="pw-card-head"><h2 id="att-title">{tx('Attendees', 'Оролцогчид')} · {current.title}</h2></div>
+          <div className="pw-card-head"><h2 id="att-title">{tx('Attendees', 'Оролцогчид')} · {cat(current.title)}</h2></div>
           {!attendees.length && <Empty title={tx('No passes sold yet', 'Пасс зарагдаагүй')} />}
           <div className="bp-table-wrap"><table className="bp-table">
             <thead><tr><th>{tx('Holder', 'Эзэмшигч')}</th><th>{tx('Pass', 'Пасс')}</th><th>{tx('Status', 'Төлөв')}</th><th>{tx('Left', 'Үлдсэн')}</th></tr></thead>
@@ -68,7 +69,7 @@ export function OrganizerDashboard({ org }: { org: Org }) {
           {stats.entries.slice(0, 12).map(entry => (
             <li key={entry.id} className="bp-row">
               <span className="bp-row-main"><strong>{entry.holder ?? tx('Unknown', 'Танигдаагүй')}</strong>
-                <small>{eventOf(state, entry.eventId)?.title} · {tx(...levelLabel[entry.gate])} · {when.both(entry.at)} · {entry.latency} ms</small></span>
+                <small>{cat(eventOf(state, entry.eventId)?.title)} · {tx(...levelLabel[entry.gate])} · {when.both(entry.at)} · {entry.latency} ms</small></span>
               <span className={`bp-status is-${entry.decision === 'granted' ? 'active' : 'cancelled'}`}>{entry.decision === 'granted' ? tx('Granted', 'Зөвшөөрсөн') : tx(...reasonLabel[entry.reason ?? 'no_pass'])}</span>
             </li>
           ))}

@@ -4,7 +4,7 @@ import { Glass, type GlassProps } from 'glisse'
 import { Link } from 'react-router-dom'
 import { eventOf, passStatus, typeOf, type Category, type Pass, type PassStatus } from './data/store'
 import { usePassState } from './data/store'
-import { statusLabel, useWhen } from './format'
+import { statusLabel, useCatalog, useWhen } from './format'
 import { eventOrg } from './labels'
 import { useB1passLanguage } from './i18n'
 
@@ -58,6 +58,7 @@ export function Empty({ icon: Icon = TicketCheck, title, text, action }: { icon?
 export function PassCard({ pass, compact = false }: { pass: Pass; compact?: boolean }) {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const state = usePassState()
   const event = eventOf(state, pass.eventId)
   const type = typeOf(event, pass.typeId)
@@ -69,12 +70,12 @@ export function PassCard({ pass, compact = false }: { pass: Pass; compact?: bool
       <GlassCard className={`bp-pass${compact ? ' is-compact' : ''}`} interactive>
         <Cover category={event.category} image={event.image} />
         <span className="bp-pass-body">
-          <span className="bp-pass-top"><small>{type.name}</small><Status status={status} /></span>
-          <strong>{event.title}</strong>
+          <span className="bp-pass-top"><small>{cat(type.name)}</small><Status status={status} /></span>
+          <strong>{cat(event.title)}</strong>
           <small>{eventOrg(event)}</small>
           {!compact && (
             <dl className="bp-facts">
-              <div><dt>{membership ? tx('Valid until', 'Хүчинтэй') : tx('When', 'Хэзээ')}</dt><dd>{membership ? when.date(pass.validUntil) : when.both(event.startsAt)}</dd></div>
+              <div><dt>{membership ? tx('Valid until', 'Хүчинтэй') : tx('When', 'Хэзээ')}</dt><dd>{membership ? when.date(pass.validUntil) : when.span(event.startsAt, event.endsAt)}</dd></div>
               <div><dt>{tx('Where', 'Хаана')}</dt><dd>{event.venue}</dd></div>
               <div><dt>{membership ? tx('Area', 'Бүс') : tx('Seat / zone', 'Суудал / бүс')}</dt><dd>{pass.seat}</dd></div>
             </dl>

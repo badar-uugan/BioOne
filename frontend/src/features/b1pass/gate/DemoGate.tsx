@@ -6,7 +6,7 @@ import { AutoCapture } from '../../account/AutoCapture'
 import { ScanVerify } from '../../b1pay/pos/ScanVerify'
 import { eventOf, orgs, useOrganizerState, usePassState, type Entry, type EventItem, type Level, type Pass, type Reason } from '../data/store'
 import { gateHolders, gateIdentify, gateManual, type GateResult, type GateVerdict } from '../data/gate'
-import { levelLabel, reasonLabel, useWhen } from '../format'
+import { levelLabel, reasonLabel, useCatalog, useWhen } from '../format'
 import { useB1passLanguage } from '../i18n'
 import { Cover } from '../ui'
 import { resetVoice, say, type Line } from './voice'
@@ -59,6 +59,7 @@ function Kiosk({ eventId, gate, muted, onMute, onExit, language }: {
 }) {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const reduce = useReducedMotion()
   const state = usePassState()
   const event = eventOf(state, eventId)!
@@ -108,7 +109,7 @@ function Kiosk({ eventId, gate, muted, onMute, onExit, language }: {
     <div className={`pw bp bp-gate ${phase.name === 'result' ? (good ? 'is-ok' : 'is-bad') : ''}`} data-theme="dark">
       <header className="bp-gate-top">
         <span className="bp-gate-brand"><TicketCheck size={22} aria-hidden="true" /> B1Pass</span>
-        <span className="bp-gate-where"><strong>{org?.name}</strong><small>{event.title} · {tx(...levelLabel[gate])} {tx('entrance', 'хаалга')}</small></span>
+        <span className="bp-gate-where"><strong>{org?.name}</strong><small>{cat(event.title)} · {tx(...levelLabel[gate])} {tx('entrance', 'хаалга')}</small></span>
         <span className="bp-gate-tools">
           <button type="button" className="pw-round" onClick={onMute} aria-label={muted ? tx('Unmute voice', 'Дуу нээх') : tx('Mute voice', 'Дуу хаах')}>{muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}</button>
           <button type="button" className="pw-chip" onClick={onExit}><X size={16} aria-hidden="true" />{tx('Close gate', 'Хаалга хаах')}</button>
@@ -160,7 +161,7 @@ function Kiosk({ eventId, gate, muted, onMute, onExit, language }: {
           <div className="bp-venue-card">
             <Cover category={event.category} image={event.image} className="is-large" />
             <strong>{org?.name}</strong>
-            <small>{event.title}</small>
+            <small>{cat(event.title)}</small>
             <dl className="bp-facts">
               <div><dt>{tx('Entered', 'Нэвтэрсэн')}</dt><dd>{granted}</dd></div>
               <div><dt>{tx('Denied', 'Татгалзсан')}</dt><dd>{mine.length - granted}</dd></div>
@@ -204,6 +205,7 @@ function GateSetup({ events, eventId, gate, onEvent, onGate, onOpen }: {
 }) {
   const { tx } = useB1passLanguage()
   const when = useWhen()
+  const cat = useCatalog()
   const state = usePassState()
   const [now] = useState(() => Date.now())
   const chosen = events.find(item => item.id === eventId)
@@ -239,7 +241,7 @@ function GateSetup({ events, eventId, gate, onEvent, onGate, onOpen }: {
                       <em className={live ? 'is-live' : ''}>{status(item)}</em>
                     </span>
                     <strong>{org2?.name}</strong>
-                    <small>{item.title} · {holders} {tx('passes', 'пасс')}</small>
+                    <small>{cat(item.title)} · {holders} {tx('passes', 'пасс')}</small>
                   </button>
                 </li>
               )

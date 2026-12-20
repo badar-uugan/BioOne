@@ -36,6 +36,16 @@ COURSES = {
 COURSE_IDS = set(COURSES)
 KINDS = ("lecture", "lab", "seminar")
 LATE_AFTER_MINUTES = 10  # check-ins after this count as late (same rule as the frontend shows)
+# A check-in the teacher forgot to close ends by itself this long after it opened (a class is 90 minutes), so a
+# session left open on another day never collects today's check-ins.
+SESSION_MAX_HOURS = 4
+
+
+def closed_sql(alias: str = "") -> str:
+    """closed_at as it should be read: the real one, or opened_at + SESSION_MAX_HOURS once that has passed."""
+    a = alias + "." if alias else ""
+    return (f"coalesce({a}closed_at, case when {a}opened_at < now() - make_interval(hours => {SESSION_MAX_HOURS}) "
+            f"then {a}opened_at + make_interval(hours => {SESSION_MAX_HOURS}) end)")
 STATUSES = ("present", "late", "absent", "excused")
 
 
@@ -106,7 +116,7 @@ def course_state(conn, course_id: str) -> dict:
         STUDENT_SQL.replace("from b1attend.profiles p ", "from b1attend.roster r join b1attend.profiles p on p.user_id = r.user_id ")
         .replace("select p.user_id,", "select r.added_at, p.user_id,")
         + "where r.course_id = :c order by u.full_name"), {"c": course_id, **MODELS}).all()
-    sessions = conn.execute(text("select id, opened_at, closed_at, kind from b1attend.class_sessions where course_id = :c "
+    sessions = conn.execute(text(f"select id, opened_at, {closed_sql()} as closed_at, kind from b1attend.class_sessions where course_id = :c "
                                  "order by opened_at desc limit 60"), {"c": course_id}).all()
     records = conn.execute(text(
         "select a.session_id, a.user_id, a.status, a.method, a.score, a.edited, a.at from b1attend.attendance a "
@@ -183,6 +193,9 @@ def open_session(course_id: str, request: Request, body: OpenBody | None = None)
     if body and body.date:
         return add_dated_session(course_id, kind, body.date)
     with engine.begin() as conn:
+        # A forgotten open session would block the new one (one open session per class): end it first.
+        conn.execute(text(f"update b1attend.class_sessions set closed_at = {closed_sql()} where course_id = :c "
+                          f"and closed_at is null and {closed_sql()} is not null"), {"c": course_id})
         conn.execute(text("insert into b1attend.class_sessions (course_id, kind) values (:c, :k) "
                           "on conflict (course_id) where closed_at is null do nothing"), {"c": course_id, "k": kind})
         return course_state(conn, course_id)
@@ -206,7 +219,7 @@ def add_dated_session(course_id: str, kind: str, day: Day) -> dict:
 
 
 def load_session(conn, session_id: UUID, lock: bool = False):
-    row = conn.execute(text("select id, course_id, opened_at, closed_at, (now() - opened_at) > make_interval(mins => :late) as late "
+    row = conn.execute(text(f"select id, course_id, opened_at, {closed_sql()} as closed_at, (now() - opened_at) > make_interval(mins => :late) as late "
                             "from b1attend.class_sessions where id = :i" + (" for update" if lock else "")),
                        {"i": str(session_id), "late": LATE_AFTER_MINUTES}).first()
     if row is None:
@@ -220,7 +233,7 @@ def close_session(session_id: UUID, request: Request):
     rate_limit("attend-write:" + client_ip(request), 120)
     with engine.begin() as conn:
         row = load_session(conn, session_id, lock=True)
-        conn.execute(text("update b1attend.class_sessions set closed_at = now() where id = :i and closed_at is null"),
+        conn.execute(text(f"update b1attend.class_sessions set closed_at = coalesce({closed_sql()}, now()) where id = :i and closed_at is null"),
                      {"i": str(session_id)})
         return course_state(conn, row.course_id)
 
@@ -386,7 +399,7 @@ def my_attendance(request: Request):
         profile = conn.execute(text("select student_id, university, program from b1attend.profiles where user_id = :u"),
                                {"u": user_id}).first()
         rows = conn.execute(text(
-            "select r.course_id, r.added_at, s.id as session_id, s.opened_at, s.closed_at, s.kind, "
+            f"select r.course_id, r.added_at, s.id as session_id, s.opened_at, {closed_sql('s')} as closed_at, s.kind, "
             "a.status, a.method, a.score, a.edited, a.at "
             "from b1attend.roster r "
             "left join b1attend.class_sessions s on s.course_id = r.course_id "

@@ -18,7 +18,7 @@ export function PosPage() {
           <div>
             <BackLink fallback="/b1pay"><ProductName name="B1Pay" /></BackLink>
             <h1>{t('Demo POS')}</h1>
-            <p className="b1pay-muted">{t('Merchant terminal. The customer shows a palm, then a face, then confirms the amount. The payment appears in their B1Pay history.')}</p>
+            <p className="b1pay-muted">{t('Merchant terminal. The customer shows a palm or a face. The payment appears in their B1Pay history.')}</p>
           </div>
           <div className="b1pay-head-tools">
             <ModeBadge mode={mode} />

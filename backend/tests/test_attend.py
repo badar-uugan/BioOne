@@ -113,6 +113,21 @@ def test_closed_session_takes_no_check_ins_and_manual_edits_work(students):
     assert cleared["sessions"][0]["records"] == {}
 
 
+def test_session_left_open_on_another_day_ends_by_itself(students):
+    """A check-in the teacher forgot to close shows as closed, refuses check-ins and does not block a new one."""
+    c = students["a"]["client"]
+    add(c, COURSE, students["a"])
+    stale = open_(c)
+    with engine.begin() as conn:
+        conn.execute(text("update b1attend.class_sessions set opened_at = now() - interval '2 days' where id = :i"), {"i": stale})
+    state = c.get(f"/api/b1attend/courses/{COURSE}").json()
+    old = next(s for s in state["sessions"] if s["id"] == stale)
+    assert old["closed_at"] is not None and old["closed_at"] - old["opened_at"] == 4 * 3600 * 1000
+    assert scan(c, stale, students["a"]["palm"]).status_code == 409
+    fresh = open_(c)
+    assert fresh != stale
+
+
 def test_student_sees_only_own_classes_and_records(students):
     teacher = students["b"]["client"]
     add(teacher, COURSE, students["a"])

@@ -22,7 +22,7 @@ from .api import _DUMMY_HASH, LoginBody, client_ip, event, session_user_id, stor
 from .config import settings
 from .db import engine
 from .face import store_face_template
-from .runtime_settings import PALM_KEYS, palm_thresholds
+from .runtime_settings import PALM_KEYS, forget, palm_thresholds
 from .security import forget_sessions, SESSION_COOKIE, SESSION_MAX_AGE, check_password, issue_session_token, rate_limit
 
 router = APIRouter(prefix="/api/admin")
@@ -390,4 +390,5 @@ def put_settings(body: SettingsPatch, request: Request):
                     "on conflict (key) do update set value = :v, updated_by = :u, updated_at = now()"),
                     {"k": key, "v": str(value), "u": admin})
         audit(conn, admin, "settings_update", None, {k: getattr(body, k) for k in body.model_fields_set})
+    forget()
     return get_settings(request)

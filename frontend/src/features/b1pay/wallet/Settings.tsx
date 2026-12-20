@@ -11,7 +11,7 @@ import { useProfile } from '../../account/profileData'
 import { AURORA, AURORA_CHOICES, useAurora, usePayTheme, type PayTheme } from './theme'
 import { GlassCard } from './ui'
 
-const SERVICE_NAME: Record<string, string> = { b1pay: 'B1Pay', b1attend: 'B1Attend' }
+const SERVICE_NAME: Record<string, string> = { b1pay: 'B1Pay', b1attend: 'B1Attend', b1pass: 'B1Pass', b1care: 'B1Care' }
 
 export function Settings() {
   const { t, language, setLanguage } = useB1payLanguage()
@@ -44,8 +44,8 @@ export function Settings() {
           {services.map(s => <li key={s}><i aria-hidden="true" />{SERVICE_NAME[s] ?? s}</li>)}
         </ul>
         <ul className="pw-svcs is-bio" aria-label={t('Biometric payment')}>
-          <li className={me?.palm_enrolled ? undefined : 'is-off'}><i aria-hidden="true" />Palm · {t(me?.palm_enrolled ? 'Active' : 'Not enrolled')}</li>
-          <li className={me?.face_enrolled ? undefined : 'is-off'}><i aria-hidden="true" />Face · {t(me?.face_enrolled ? 'Active' : 'Not enrolled')}</li>
+          <li className={me?.palm_enrolled ? undefined : 'is-off'}><i aria-hidden="true" />{t('Palm')} · {t(me?.palm_enrolled ? 'Active' : 'Not enrolled')}</li>
+          <li className={me?.face_enrolled ? undefined : 'is-off'}><i aria-hidden="true" />{t('Face')} · {t(me?.face_enrolled ? 'Active' : 'Not enrolled')}</li>
         </ul>
         <dl className="pw-dl">
           <div><dt>{t('Username')}</dt><dd>{me?.username ?? '…'}</dd></div>

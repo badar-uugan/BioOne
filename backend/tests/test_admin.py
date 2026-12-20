@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app import security
+from app import runtime_settings, security
 from app.db import engine
 from app.main import app
 
@@ -29,6 +29,7 @@ def admin(client):  # noqa: F811
     yield session, uid
     with engine.begin() as conn:
         conn.execute(text("delete from core.app_settings"))
+    runtime_settings.forget()
 
 
 def make_user(client, **over):  # noqa: F811

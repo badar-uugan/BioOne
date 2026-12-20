@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useLanguage } from '../../app/language'
+import { mnDate } from '../../shared/mnDate'
 import type { Status } from './data/api'
 
 /** Dates in Ulaanbaatar time, in the visitor's language. */
@@ -7,8 +8,10 @@ export function useWhen() {
   const { language } = useLanguage()
   const locale = language === 'mn' ? 'mn-MN' : 'en-GB'
   const zone = 'Asia/Ulaanbaatar'
-  const date = useCallback((ms: number) => new Date(ms).toLocaleDateString(locale, { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), [locale])
-  const short = useCallback((ms: number) => new Date(ms).toLocaleDateString(locale, { timeZone: zone, day: 'numeric', month: 'short' }), [locale])
+  const date = useCallback((ms: number) => language === 'mn' ? mnDate(ms, { zone, weekday: true })
+    : new Date(ms).toLocaleDateString(locale, { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), [language, locale])
+  const short = useCallback((ms: number) => language === 'mn' ? mnDate(ms, { zone, year: false })
+    : new Date(ms).toLocaleDateString(locale, { timeZone: zone, day: 'numeric', month: 'short' }), [language, locale])
   const time = useCallback((ms: number) => new Date(ms).toLocaleTimeString(locale, { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }), [locale])
   return { date, short, time, both: (ms: number) => `${date(ms)} · ${time(ms)}` }
 }

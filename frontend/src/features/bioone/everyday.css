@@ -1,0 +1,82 @@
+.everyday {
+  margin-inline: auto;
+  padding-block: clamp(42px, 5vw, 76px);
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: clamp(22px, 3vw, 48px);
+  background: linear-gradient(175deg, #204de2, #446bfa 42%, #bed9ff);
+  color: white;
+}
+.everyday header { position: relative; z-index: 1; text-align: center; }
+.everyday header p { margin-bottom: 14px; font-size: 14px; font-weight: 600; }
+.bio-home .everyday h2 { font-size: clamp(26px, 3.2vw, 46px); line-height: 1.13; }
+.everyday-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(116px, 12vw, 168px);
+  aspect-ratio: 1;
+  margin: clamp(24px, 3vw, 44px) auto 20px;
+  border: 1px solid #e1f9ff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 54%, #1d4ddc 8%, #427aff 53%, #a4f2ff 75%);
+  box-shadow: inset 0 -6px 16px #dcffff, inset 0 7px 20px #90eaff, 0 12px 42px #173ad455;
+  font-size: clamp(26px, 2.65vw, 38px);
+  font-weight: 720;
+  letter-spacing: -.065em;
+}
+.everyday-mark::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 1150%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(closest-side, transparent 0 12%, #ffffff12 16%, #ffffff27 16.12%, transparent 16.3%);
+  mask-image: radial-gradient(closest-side, black 48%, transparent 94%);
+}
+.everyday-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 22px);
+}
+.everyday-grid a {
+  --inset: clamp(16px, 1.6vw, 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 19px;
+  background: white;
+  color: var(--text);
+  box-shadow: 0 12px 36px #173caa21;
+  text-decoration: none;
+}
+.everyday-grid a:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.everyday-grid img { width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; }
+.everyday-grid h3 { margin: var(--inset) var(--inset) 8px; font-size: clamp(18px, 1.55vw, 23px); line-height: 1.2; letter-spacing: -.035em; font-weight: 670; }
+.everyday-grid p { margin: 0 var(--inset) 22px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.everyday-link {
+  --pname-blue: var(--signal);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: auto var(--inset) var(--inset);
+  color: var(--signal);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .everyday-grid a, .everyday-link svg { transition: translate .3s ease; }
+  .everyday-grid a:is(:hover, :focus-visible) { translate: 0 -5px; }
+  .everyday-grid a:is(:hover, :focus-visible) svg { translate: 3px -3px; }
+}
+@media (max-width: 980px) {
+  .everyday-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .everyday-grid { grid-template-columns: minmax(0, 1fr); }
+  .everyday-grid a { --inset: 20px; }
+  .everyday-grid h3 { font-size: 22px; }
+  .everyday-grid p { margin-bottom: 15px; }
+}

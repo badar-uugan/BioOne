@@ -9,6 +9,7 @@ import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
 import { HeroBiometrics } from './HeroBiometrics'
 import { ResearchCards } from './ResearchCards'
+import { Everyday } from './Everyday'
 import { VectorExplainer } from './sections/VectorExplainer'
 import './home.css'
 import { ProductName } from '../../shared/ProductName'
@@ -153,6 +154,7 @@ export function Home() {
         </AnimatedContent>
       </div>
     </section>
+    <Everyday />
     <VectorExplainer background={<LazyOnView><GradientASCII {...asciiStyle} shape="pinch" dpr={1.25} /></LazyOnView>} />
     <ResearchCards background={<LazyOnView><GradientASCII {...asciiStyle} shape="rise" dpr={1.25} /></LazyOnView>} />
     <section className="home-cta" aria-labelledby="home-cta-heading">

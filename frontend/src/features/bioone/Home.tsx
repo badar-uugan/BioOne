@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Nfc, Hand, HeartPulse, ScanFace, Star } from 'lucide-react'
+import { ArrowDown, ArrowRight, Fingerprint, Nfc, Hand, HeartPulse, ScanFace, Star } from 'lucide-react'
 import { useRef, type ComponentProps, type PointerEvent } from 'react'
 import { useInView } from 'motion/react'
 import { Link } from 'react-router-dom'
@@ -7,7 +7,7 @@ import { activeProducts, demoProducts } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
-import { HeroBiometrics } from './HeroBiometrics'
+import { HeroBiometrics, HeroProducts } from './HeroBiometrics'
 import { ResearchCards } from './ResearchCards'
 import { Everyday } from './Everyday'
 import { VectorExplainer } from './sections/VectorExplainer'
@@ -29,12 +29,6 @@ const asciiStyle = {
   mouseInteraction: false,
   clickEffect: 'none',
 } satisfies ComponentProps<typeof GradientASCII>
-
-const facts = [
-  ['Recognition methods', 'Palm and face'],
-  ['Camera needed', 'Ordinary RGB camera'],
-  ['What is stored', 'Numbers, not photos'],
-] as const
 
 /** Feeds the card's glow and tilt with the mouse position (touch and pen are left alone). */
 const pointerCard = {
@@ -102,17 +96,18 @@ function ProductArt({ name }: { name: string }) {
 }
 
 export function Home() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const mn = language === 'mn'
   return <div className="bio-home">
     <section className="intro-stage" aria-labelledby="intro-heading">
-      <div className="intro-ascii" aria-hidden="true">
-        <GradientASCII {...asciiStyle} shape="horizon" />
-      </div>
       <div className="container intro-foreground">
         <div className="intro-layout">
           <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
-            <h1 id="intro-heading">{t('Payments and attendance.')} <em>{t('With your palm or face.')}</em></h1>
-            <p className="intro-summary">{t('BioOne is one account you open with your palm or face, using an ordinary camera. B1Pay is for contactless payments and B1Attend is for classroom attendance.')}</p>
+            <div className="intro-label"><Fingerprint size={21} aria-hidden="true" />{mn ? 'Биометрийн платформ' : 'Biometric platform'}</div>
+            <h1 id="intro-heading">{mn ? 'Нэг бүртгэл.' : 'One account.'}<em>{mn ? 'Дөрвөн шийдэл.' : 'Four solutions.'}</em></h1>
+            <p className="intro-summary">{mn
+              ? 'BioOne энгийн камераар таны алганы хээ, нүүрийг танина. Та төлбөрөө төлж, ирцээ бүртгүүлж, тоглолтод нэвтэрч, эмнэлэгт бүртгүүлнэ.'
+              : 'BioOne uses an ordinary camera to recognize your palmprint and face. Pay, mark attendance, enter events and check in at the clinic.'}</p>
             <div className="intro-actions">
               <Link className="action-outline" to="/#solutions">{t('Explore solutions')} <ArrowDown size={16} aria-hidden="true" /></Link>
               <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>
@@ -121,14 +116,7 @@ export function Home() {
           </AnimatedContent>
           <HeroBiometrics />
         </div>
-        <AnimatedContent as="dl" className="platform-facts" distance={14} stagger={0.075} duration={0.55}>
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{t(label)}</dt>
-              <dd>{t(value)}</dd>
-            </div>
-          ))}
-        </AnimatedContent>
+        <HeroProducts />
       </div>
     </section>
     <section id="solutions" tabIndex={-1} className="solution-block" aria-labelledby="solutions-heading">

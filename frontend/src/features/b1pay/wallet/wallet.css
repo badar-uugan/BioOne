@@ -22,7 +22,7 @@
 .pw-brand { justify-self: start; display: inline-flex; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; color: var(--hero-ink); }
 .pw-brand { --pname-blue: var(--accent); }
 .pw-top-end { justify-self: end; display: flex; align-items: center; gap: .6rem; }
-.pw-chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: 0 .95rem; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(18px) saturate(1.4); color: var(--hero-ink); font-size: .86rem; font-weight: 600; white-space: nowrap; transition: background .15s; }
+.pw-chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: 0 .95rem; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(18px) saturate(1.4); color: var(--hero-ink); font-size: .86rem; font-weight: 600; white-space: nowrap; transition: background .15s, transform .2s cubic-bezier(.16, 1, .3, 1); }
 .pw-chip:hover { background: color-mix(in srgb, var(--glass) 70%, var(--hero-ink) 12%); }
 .pw-round { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(18px) saturate(1.4); color: var(--hero-ink); font-size: .84rem; font-weight: 650; cursor: pointer; transition: background .15s, transform .15s; }
 .pw-round:hover { background: color-mix(in srgb, var(--glass) 70%, var(--hero-ink) 14%); }

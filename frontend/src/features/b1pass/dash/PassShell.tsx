@@ -2,7 +2,8 @@ import { forwardRef, useEffect, type AnchorHTMLAttributes } from 'react'
 import { History, House, Moon, ScanLine, Store, Sun, Ticket } from 'lucide-react'
 import { TabBar } from 'glisse'
 import 'glisse/styles.css'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { usePageMotion } from '@/shared/usePageMotion'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import Aurora from '../../../shared/Aurora'
 import { ProductName } from '../../../shared/ProductName'
@@ -44,7 +45,7 @@ function Dashboard({ person }: { person: Person }) {
   const { tx } = useB1passLanguage()
   const theme = useB1passTheme()
   const location = useLocation()
-  const reduce = useReducedMotion()
+  const pageMotion = usePageMotion()
   const path = location.pathname.replace(/\/$/, '')
   const current = NAV.find(item => ('exact' in item ? path === item.to : path === item.to || path.startsWith(`${item.to}/`)))?.to ?? null
   const textTabs = NAV.map(item => ({ value: item.to, href: item.to, label: tx(item.en, item.mn) }))
@@ -85,7 +86,7 @@ function Dashboard({ person }: { person: Person }) {
           <Link to="/profile" className="pw-round pw-avatar" aria-label={tx('Account', 'Бүртгэл')}>{initials || '·'}</Link>
         </div>
       </header>
-      <motion.main key={location.pathname} className="pw-page" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.main key={location.pathname} className="pw-page" {...pageMotion}>
         <Outlet context={{ person } satisfies PassContext} />
       </motion.main>
       <TabBar className="pw-bottom" aria-label="B1Pass" items={iconTabs} value={current} link={RouterLink} />

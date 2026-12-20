@@ -16,10 +16,11 @@
 .dp-error { color: #c2312b; font-size: .8rem; }
 .dp-hint { color: var(--rg-muted, #5b6678); font-size: .8rem; }
 
-.dp-popover { z-index: 80; border-radius: 16px; background: #fff; color: #0d1726; border: 1px solid #e2e7ef; box-shadow: 0 24px 60px -24px #1d384e80; }
+.dp-popover { z-index: 80; transform-origin: top; border-radius: 16px; background: #fff; color: #0d1726; border: 1px solid #e2e7ef; box-shadow: 0 24px 60px -24px #1d384e80; }
+.dp-popover[data-placement^="top"] { transform-origin: bottom; }
 .dp-popover[data-entering] { animation: dp-in .16s ease-out; }
 .dp-popover[data-exiting] { animation: dp-in .1s ease-in reverse; }
-@keyframes dp-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes dp-in { from { opacity: 0; transform: scale(.96); filter: blur(3px); } }
 .dp-dialog { padding: .9rem; outline: none; }
 .dp-cal { width: 17.5rem; }
 .dp-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin-bottom: .7rem; }

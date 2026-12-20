@@ -41,16 +41,6 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
   align-items: center;
 }
 .intro-text { position: relative; z-index: 1; padding-block: 30px; }
-.intro-label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #a9caff;
-  font-weight: 550;
-  font-size: 14px;
-  margin-bottom: 20px;
-}
-.intro-label svg { color: #6ca8ff; }
 .intro-visual { position: relative; min-width: 0; height: clamp(420px, 43vw, 615px); }
 .intro-model { position: absolute; inset: 0 -10% 0 -6%; }
 .intro-model > :is(canvas, img) { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -165,7 +155,6 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
   .intro-model { inset-inline: -6%; }
   .intro-pause { bottom: 0; width: 36px; height: 36px; }
   .intro-text { text-align: center; padding: 22px 0 8px; }
-  .intro-label { display: none; }
   .intro-text h1 { font-size: clamp(32px, 9.25vw, 52px); margin-bottom: 12px; }
   .intro-summary { margin-inline: auto; font-size: 14px; }
   .intro-actions { justify-content: center; }
@@ -180,13 +169,6 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 @media (forced-colors: active) {
   .intro-text h1 em { color: CanvasText; }
 }
-/* Third, quieter way in: straight to the demo. */
-.intro-demo {
-  display: inline-flex; align-items: center; gap: 6px; margin-top: 14px;
-  color: #bccde5; font-size: 14px; font-weight: 600; text-decoration: none;
-}
-.intro-demo:hover { color: #fff; }
-.intro-demo:focus-visible { outline: 2px solid #bbd6ff; outline-offset: 3px; border-radius: 4px; }
 .home-cta { position: relative; background: #060c19; color: #f3f7ff; padding-block: clamp(40px, 6vw, 80px); text-align: center; }
 .home-cta h2 { margin: 0 0 12px; }
 .home-cta p { max-width: 52ch; margin: 0 auto; color: #cad9ef; font-size: clamp(14px, 1.3vw, 16px); line-height: 1.55; text-wrap: pretty; }
@@ -199,7 +181,6 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 .home-cta-actions .action-outline { border-color: #597098; background: rgb(16 33 60 / 62%); color: #eaf3ff; }
 .home-cta-actions a:focus-visible { outline: 2px solid #bbd6ff; outline-offset: 3px; }
 @media (max-width: 650px) {
-  .intro-demo { display: flex; justify-content: center; margin-top: 12px; font-size: 13px; }
   .home-cta-actions a { flex: 1 1 140px; min-height: 44px; padding-inline: 12px; font-size: 13px; }
 }
 .intro-actions a:hover, a.core-card:hover { transform: translateY(-2px); }
@@ -234,6 +215,9 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
     rgb(6 12 25 / 20%) 56%, rgb(6 12 25 / 27%) 76%, #060c19);
   content: '';
 }
+/* Solutions: keep the moving background, drop the dark fade laid over it. */
+.solution-block .section-ascii { opacity: .6; }
+.solution-block .section-ascii::after { display: none; }
 .section-foreground { position: relative; z-index: 1; }
 .bio-home h2 {
   font-size: clamp(30px, 4.1vw, 57px);
@@ -278,7 +262,6 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 .glass-card::before {
   background: radial-gradient(ellipse at 18% 0%, rgb(212 234 255 / 12%), transparent 57%);
 }
-.solution-block .section-ascii { opacity: .36; }
 .core-card {
   --ink: rgb(20 59 172);
   --foil: rgb(84 154 255);

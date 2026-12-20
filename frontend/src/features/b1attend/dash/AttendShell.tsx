@@ -2,7 +2,8 @@ import { forwardRef, useEffect, type AnchorHTMLAttributes } from 'react'
 import { CalendarDays, ChartColumn, GraduationCap, House, LogOut, Moon, ScanLine, Settings as SettingsIcon, Sun } from 'lucide-react'
 import { TabBar } from 'glisse'
 import 'glisse/styles.css'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { usePageMotion } from '@/shared/usePageMotion'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import Aurora from '../../../shared/Aurora'
 import { ProductName } from '../../../shared/ProductName'
@@ -69,7 +70,7 @@ function Dashboard({ session }: { session: B1attendSession }) {
   const theme = useB1attendTheme()
   const data = useAttendData(session)
   const location = useLocation()
-  const reduce = useReducedMotion()
+  const pageMotion = usePageMotion()
   const path = location.pathname.replace(/\/$/, '')
   const current = NAV.find(item => ('exact' in item ? path === item.to : path === item.to || path.startsWith(`${item.to}/`)))?.to ?? null
   const textTabs = NAV.map(({ to, label }) => ({ value: to, href: to, label: t(label) }))
@@ -110,7 +111,7 @@ function Dashboard({ session }: { session: B1attendSession }) {
           <Link to={`${BASE}/settings`} className="pw-round pw-avatar" aria-label={t('Settings')}>{initials || '·'}</Link>
         </div>
       </header>
-      <motion.main key={location.pathname} className="pw-page" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.main key={location.pathname} className="pw-page" {...pageMotion}>
         <Outlet context={{ session, data }} />
       </motion.main>
       <TabBar className="pw-bottom" aria-label={t('B1Attend navigation')} items={iconTabs} value={current} link={RouterLink} />

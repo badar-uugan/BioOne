@@ -241,11 +241,11 @@ function Footer() {
         <div className="footer-top">
           <div className="footer-brand">
             <Logo wordmarkOnly />
-            <p>{t('Biometrics for contactless payments and student attendance.')}</p>
+            <p>{t('Biometrics for payments, attendance, event entry and clinic check-in.')}</p>
           </div>
           <div className="footer-col">
             <p className="footer-label">{t("Products")}</p>
-            {activeProducts.map((product) => (
+            {[...activeProducts, ...demoProducts].map((product) => (
               <Link key={product.path} to={product.path}>
                 <ProductName name={product.name} />
               </Link>
@@ -255,12 +255,13 @@ function Footer() {
             <p className="footer-label">BioOne</p>
             <Link to="/">{t("Home")}</Link>
             <Link to="/#solutions">{t("Solutions")}</Link>
+            <Link to="/b1pay/demo-pos">{t("Demo POS")}</Link>
             <Link to="#privacy">{t("Privacy")}</Link>
           </div>
         </div>
         <div className="footer-bottom">
           <span>© 2026 BioOne</span>
-          <p id="privacy" tabIndex={-1}>{t('This prototype does not collect biometric samples or process real payments.')}</p>
+          <p id="privacy" tabIndex={-1}>{t('Demo prototype: money, classes, events and the clinic are fictional. Palm and face are kept as templates for matching only.')}</p>
           {pathname === '/' && <a href="/art/model-credits.txt">{t('3D model credits')}</a>}
         </div>
       </div>

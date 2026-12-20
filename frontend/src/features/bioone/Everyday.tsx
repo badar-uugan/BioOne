@@ -1,4 +1,6 @@
 import { ArrowUpRight } from 'lucide-react'
+import { useInView } from 'motion/react'
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
 import AnimatedContent from '../../components/AnimatedContent'
@@ -30,15 +32,22 @@ const examples = [
 
 export function Everyday() {
   const { language } = useLanguage()
+  const section = useRef<HTMLElement>(null)
+  const visible = useInView(section)
   const mn = language === 'mn'
   return (
-    <section className="everyday" aria-labelledby="everyday-heading">
+    <section ref={section} className="everyday" data-visible={visible} aria-labelledby="everyday-heading">
       <div className="container">
         <AnimatedContent as="header" distance={16} duration={0.6}>
           <p>{mn ? 'Хэрэглээний жишээ' : 'Example scenarios'}</p>
           <h2 id="everyday-heading">{mn ? 'Өдөр тутамд BioOne‑ийг хэрхэн ашиглах вэ?' : 'How could you use BioOne in everyday life?'}</h2>
         </AnimatedContent>
-        <div className="everyday-mark" aria-hidden="true">BioOne</div>
+        <div className="everyday-mark" aria-hidden="true">
+          BioOne
+          {[0, 1, 2, 3].map(index => (
+            <span className="everyday-ring" key={index} style={{ animationDelay: `-${index * 1.3}s` }} />
+          ))}
+        </div>
         <AnimatedContent className="everyday-grid" distance={24} duration={0.7} stagger={0.08} threshold={0.04}>
           {examples.map(({ name, image, ...copy }) => {
             const [title, description] = copy[language]

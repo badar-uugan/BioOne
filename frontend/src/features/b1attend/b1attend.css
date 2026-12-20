@@ -587,6 +587,12 @@ p.b1attend-ok { color: var(--b1attend-present); font-size: .88rem; }
 .b1attend-btn.is-danger { background: var(--b1attend-absent); }
 .b1attend-modal-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 1rem; background: #0b1b2a73; backdrop-filter: blur(3px); }
 .b1attend-modal { width: min(440px, 100%); display: grid; gap: .8rem; padding: 1.6rem; border-radius: 18px; background: white; box-shadow: 0 24px 60px #0b1b2a40; }
+@media (prefers-reduced-motion: no-preference) {
+  .b1attend-modal-backdrop { animation: b1attend-fade .25s ease-out; }
+  .b1attend-modal { animation: b1attend-materialize .3s cubic-bezier(.32, .72, 0, 1); }
+}
+@keyframes b1attend-fade { from { opacity: 0; } }
+@keyframes b1attend-materialize { from { opacity: 0; transform: scale(.94); filter: blur(4px); } }
 .b1attend-modal h2 { margin: 0; font-size: 1.25rem; }
 .b1attend-modal p { margin: 0; color: var(--muted); font-size: .94rem; }
 .b1attend-modal-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fdeceb; color: var(--b1attend-absent); }

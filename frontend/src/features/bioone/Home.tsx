@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Fingerprint, Nfc, Hand, HeartPulse, ScanFace, Star } from 'lucide-react'
+import { ArrowDown, ArrowRight, Nfc, Hand, HeartPulse, ScanFace, Star } from 'lucide-react'
 import { useRef, type ComponentProps, type PointerEvent } from 'react'
 import { useInView } from 'motion/react'
 import { Link } from 'react-router-dom'
@@ -107,7 +107,6 @@ export function Home() {
       <div className="container intro-foreground">
         <div className="intro-layout">
           <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
-            <div className="intro-label"><Fingerprint size={21} aria-hidden="true" />{mn ? 'Биометрийн платформ' : 'Biometric platform'}</div>
             <h1 id="intro-heading" key={language}>
               <BlurText as="span" text={mn ? 'Нэг бүртгэл.' : 'One account.'} delay={85} distance={8} stepDuration={0.23} />
               <em><BlurText as="span" text={mn ? 'Дөрвөн шийдэл.' : 'Four solutions.'} delay={145} distance={12} stepDuration={0.32} /></em>
@@ -119,7 +118,6 @@ export function Home() {
               <Link className="action-outline" to="/#solutions">{t('Explore solutions')} <ArrowDown size={16} aria-hidden="true" /></Link>
               <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>
             </div>
-            <Link className="intro-demo" to="/b1pay/demo-pos">{t('Try the demo POS')} <ArrowRight size={14} aria-hidden="true" /></Link>
           </AnimatedContent>
           <HeroBiometrics />
         </div>

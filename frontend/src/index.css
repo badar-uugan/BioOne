@@ -3409,3 +3409,12 @@ h3 {
   html, body, * { scrollbar-width: none; }
   html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
+
+/* Press feedback: buttons answer on pointer-down (100ms), then settle back with the house ease. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.b1pay-btn, .b1attend-btn) { transition: transform 0.2s var(--ease); }
+  :is(.btn, .pw-btn, .pw-chip, .b1pay-btn, .b1attend-btn, .panel-action):not(:disabled):not([aria-disabled='true']):active {
+    transform: scale(0.97);
+    transition-duration: 100ms;
+  }
+}

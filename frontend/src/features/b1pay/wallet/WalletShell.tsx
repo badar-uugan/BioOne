@@ -2,7 +2,8 @@ import { forwardRef, useEffect, type AnchorHTMLAttributes } from 'react'
 import { ArrowLeftRight, ChartColumn, House, LogOut, Moon, ScanFace, ScanLine, Settings as SettingsIcon, Sun } from 'lucide-react'
 import { TabBar } from 'glisse'
 import 'glisse/styles.css'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { usePageMotion } from '@/shared/usePageMotion'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { signOut, useSession } from '../data/accounts'
 import { useWallet } from '../data/wallet'
@@ -58,7 +59,7 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
   const [aurora] = useAurora()
   const wallet = useWallet(session)
   const location = useLocation()
-  const reduce = useReducedMotion()
+  const pageMotion = usePageMotion()
   const current = NAV.find(({ to }) => location.pathname === to || location.pathname.startsWith(`${to}/`))?.to ?? null
   const textTabs = NAV.map(({ to, label }) => ({ value: to, href: to, label: t(label) }))
   const iconTabs = NAV.map(({ to, label, icon: Icon }) => ({ value: to, href: to, label: t(label), icon: <Icon size={22} aria-hidden="true" /> }))
@@ -101,7 +102,7 @@ function Wallet({ session }: { session: NonNullable<ReturnType<typeof useSession
           <Link to="/b1pay/settings" className="pw-round pw-avatar" aria-label={t('Settings')}>{initials || '·'}</Link>
         </div>
       </header>
-      <motion.main key={location.pathname} className="pw-page" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.main key={location.pathname} className="pw-page" {...pageMotion}>
         <Outlet context={{ session, wallet }} />
       </motion.main>
       <TabBar className="pw-bottom" aria-label={t('B1Pay navigation')} items={iconTabs} value={current} link={RouterLink} />

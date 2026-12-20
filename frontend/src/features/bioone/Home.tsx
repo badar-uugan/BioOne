@@ -7,7 +7,7 @@ import { activeProducts, demoProducts } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
 import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
-import { HeroBiometrics, HeroProducts } from './HeroBiometrics'
+import { HeroBiometrics } from './HeroBiometrics'
 import { ResearchCards } from './ResearchCards'
 import { Everyday } from './Everyday'
 import { VectorExplainer } from './sections/VectorExplainer'
@@ -100,6 +100,9 @@ export function Home() {
   const mn = language === 'mn'
   return <div className="bio-home">
     <section className="intro-stage" aria-labelledby="intro-heading">
+      <div className="intro-ascii" aria-hidden="true">
+        <GradientASCII {...asciiStyle} shape="horizon" />
+      </div>
       <div className="container intro-foreground">
         <div className="intro-layout">
           <AnimatedContent className="intro-text" trigger="mount" distance={22} stagger={0.075} duration={0.65}>
@@ -116,7 +119,21 @@ export function Home() {
           </AnimatedContent>
           <HeroBiometrics />
         </div>
-        <HeroProducts />
+        <AnimatedContent as="dl" className="platform-facts" distance={20} stagger={0.13} duration={0.7} threshold={0.05}>
+          <div>
+            <dt>{t('Recognition methods')}</dt>
+            <dd>{mn ? 'Алганы хээ, 2D нүүр' : 'Palmprint and 2D face'}</dd>
+          </div>
+          <div>
+            <dt>{t('Camera needed')}</dt>
+            <dd>{t('Ordinary RGB camera')}</dd>
+          </div>
+          <div>
+            <dt>{mn ? 'Нүүр илрүүлэх дундаж хугацаа' : 'Mean face detection time'}</dt>
+            {/* research/results/face/report.json — YuNet detection only, 80 CPU samples. */}
+            <dd>{mn ? '4.73 мс' : '4.73 ms'} <small>YuNet · CPU · LFW 640 px</small></dd>
+          </div>
+        </AnimatedContent>
       </div>
     </section>
     <section id="solutions" tabIndex={-1} className="solution-block" aria-labelledby="solutions-heading">

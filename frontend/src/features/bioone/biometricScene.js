@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, Box3, BufferGeometry, Float32BufferAttribute, Group, MathUtils, Mesh,
+  AdditiveBlending, Box3, BufferGeometry, CanvasTexture, LineBasicMaterial, LineSegments, Float32BufferAttribute, Group, MathUtils, Mesh,
   PerspectiveCamera, Points, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js'
@@ -79,6 +79,7 @@ const fragment = `
   uniform float build;
   uniform float sweep;
   uniform bool hand;
+  uniform sampler2D printMap;
   varying float fade;
   varying float altitude;
   varying vec3 local;
@@ -104,12 +105,13 @@ const fragment = `
     vec2 grid = (p + vec2(.03,.12)*depth) * 34.;
     vec2 delta = fract(grid) - .5;
     float dots = 1. - smoothstep(.035, .095 + fwidth(grid.x)*.45, length(delta));
-    float contour = hand ? length(p * vec2(1.,.74)) + .048*sin(p.y*13.) + depth*.15 : p.y + depth*.22;
-    float band = contour * (hand ? 45. : 36.);
-    float line = 1. - smoothstep(.02, .05 + fwidth(band)*.67, abs(fract(band)-.5));
+    vec2 uv = (local.xz - vec2(-.01816,-.21023)) / vec2(.1368,.18557);
+    float creases = texture2D(printMap, uv).r;
+    float ridges = .5 + .5*sin(195.*length(p - vec2(.36,.08)) + 3.*sin(p.y*16.));
     float scan = abs(altitude - sweep);
     float halo = exp(-scan * 3.8);
-    float detail = hand ? mix(dots*.5, line, 1.-smoothstep(.31,.55,length(p))) : dots;
+    float detail = hand ? .42*ridges + 2.1*creases : .58*dots;
+    if (hand) color += ice * creases * .35;
     color += ice * detail * (.26 + .66*halo + .3*rim);
     color += blue * halo * .46 + ice * (1. - smoothstep(0.,.023,scan));
     float base = hand ? fade : smoothstep(-1.76,-.42,local.y*.46 - abs(local.x)*.085);
@@ -157,41 +159,71 @@ function surfaceCloud(mesh, uniforms, count) {
   mesh.add(cloud)
 }
 
-// A shallow, inclined orbit passes behind the head and across the foreground.
-function orbit(uniforms) {
-  const positions = []
-  for (let i = 0; i < 4200; i++) {
-    const t = i * 2.39996
-    const spread = i < 2100 ? .012 : .65 * Math.random() ** 3
-    const x = 2.66 * Math.cos(t) + (Math.random() - .5) * spread
-    const z = 1.32 * Math.sin(t)
-    positions.push(x, -.32 + .26*x - .49*z + (Math.random() - .5)*spread, z)
-  }
+// Synthetic creases in the hand model's X/Z plane. No captured palm data.
+function palmPrint() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 704
+  const ctx = canvas.getContext('2d', { alpha: false })
+  ctx.scale(5.12, 7.04)
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = 'white'
+  ctx.shadowColor = 'white'
+  ctx.shadowBlur = 5
+  ctx.lineWidth = .9
+  ctx.stroke(new Path2D(`
+    M8 56 C22 51 27 61 43 57 Q54 54 57 49
+    M14 72 Q27 69 39 63 Q50 57 64 63
+    M65 64 C47 62 35 74 39 82 Q43 88 39 94
+    M27 89 Q30 86 29 78 L33 57`))
+  ctx.lineWidth = .48
+  ctx.stroke(new Path2D(`
+    M10 60 Q18 57 28 61 M16 77 Q22 76 29 70 L36 69 M40 64 L43 57
+    M22 88 Q20 82 27 77 M17 67 L23 70 M30 80 L37 71
+    M43 86 Q43 72 60 67 M48 82 Q52 75 63 73 M55 66 L68 68
+    M31 56 L27 50 M41 54 L51 51 M59 60 L63 55 M12 81 L18 83`))
+  const map = new CanvasTexture(canvas)
+  map.flipY = false
+  return map
+}
+
+// Five illustrative anchors on head.glb, projected with the model as it turns.
+function facialGuides(mesh, uniforms) {
+  const anchors = [
+    [-.65, 1.63, 1.88], [.65, 1.63, 1.88], [0, 1.04, 2.57],
+    [-.4, .47, 2.16], [.4, .47, 2.16],
+  ]
   const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  return new Points(geometry, new ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending,
+  geometry.setAttribute('position', new Float32BufferAttribute(anchors.flat(), 3))
+  const lines = new BufferGeometry()
+  const bracket = [2.09, 2.27].flatMap(y => [anchors[0], anchors[1]].map(([x,,z]) => [x,y,z]))
+  lines.setAttribute('position', new Float32BufferAttribute([...anchors, ...bracket].flat(), 3))
+  lines.setIndex([0,1, 0,2, 1,2, 2,3, 2,4, 3,4, 0,3, 1,4, 5,6, 5,7, 6,8])
+  const outline = new LineSegments(lines, new LineBasicMaterial({
+    color: 0x9af6ff, transparent: true, depthTest: false, depthWrite: false,
+  }))
+  const dots = new Points(geometry, new ShaderMaterial({
+    uniforms, transparent: true, depthTest: false, depthWrite: false,
     vertexShader: `
       uniform float density;
       uniform float clock;
-      varying float power;
       void main(){
-        vec3 p = position;
-        float seed = fract(float(gl_VertexID)*.754877);
-        float t = atan(p.z*2.,p.x);
-        float pulse = pow(max(0.,cos(t-clock*.84)),12.);
-        p.y += .08 * sin(clock + t*2.);
-        power = (.52 + pulse*.85) * (.22 + seed);
-        gl_PointSize = density * (1.1+seed*1.3+pulse*2.);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        gl_PointSize = density * (12. + 2. * sin(clock * 3.));
       }`,
     fragmentShader: `
-      varying float power;
+      uniform float build;
       void main(){
-        float a = 1. - smoothstep(.0,.5,length(gl_PointCoord-.5));
-        gl_FragColor = vec4(.20,.57,1.,a*power);
+        float r = length(gl_PointCoord - .5);
+        float core = 1. - smoothstep(.17,.24,r);
+        vec3 color = mix(vec3(.06,.49,1.), vec3(1.),core);
+        gl_FragColor = vec4(color, (1. - smoothstep(.22,.5,r)) * smoothstep(-.1,1.,build));
       }`,
   }))
+  outline.renderOrder = 3
+  dots.renderOrder = 4
+  mesh.add(outline, dots)
+  return outline
 }
 
 export function mountBiometricScene(canvas, onReady) {
@@ -214,9 +246,8 @@ export function mountBiometricScene(canvas, onReady) {
   const uniforms = {
     build: { value: 3 }, sweep: { value: 3 }, clock: { value: 0 }, density: { value: 1 },
   }
-  const trail = orbit(uniforms)
-  trail.renderOrder = 3
-  scene.add(trail)
+  const printMap = palmPrint()
+  let guides
   let palm
   let face
   let frame = 0
@@ -242,11 +273,11 @@ export function mountBiometricScene(canvas, onReady) {
     const x = still ? 0 : easedPointer.x
     const y = still ? 0 : easedPointer.y
     const offset = still ? 0 : scroll
-    palm.position.set(-1.12 - offset*.28, -.12 + Math.sin(t*.93)*.065 - settle*.32, .34)
-    palm.rotation.set(-.12 + y*.24, -.28 - settle*.72 + x*.52 + Math.sin(t*.57)*.12, .10 + offset*.16)
-    face.position.set(.78 + offset*.34, .02 + Math.cos(t*.87)*.055 + offset*.26, -.12)
-    face.rotation.set(.025 + y*.16, -.50 + settle*.77 + x*.48 + Math.sin(t*.67)*.17, .025)
-    trail.rotation.set(y*.15, x*.24, .04 + offset*.26)
+    palm.position.set(-1.32 - offset*.16, .05 + Math.sin(t*.93)*.065 - settle*.32, .34)
+    palm.rotation.set(-.12 + y*.24, -.19 - settle*.72 + x*.36 + Math.sin(t*.57)*.08, .10 + offset*.16)
+    face.position.set(1.03 + offset*.2, .13 + Math.cos(t*.87)*.055 + offset*.26, -.12)
+    face.rotation.set(.025 + y*.16, -.14 + settle*.52 + x*.32 + Math.sin(t*.67)*.095, .025)
+    guides.material.opacity = MathUtils.smoothstep(t, 1.1, 1.9) * (.79 + .17 * Math.sin(t*3))
     uniforms.clock.value = t
     uniforms.build.value = -2.65 + Math.min(t/2.35, 1)*5.7
     uniforms.sweep.value = still ? -3 : -2.25 + (t % 6.4)*1.75
@@ -308,7 +339,7 @@ export function mountBiometricScene(canvas, onReady) {
 
   for (const [path, tiltX, height] of [['/art/hand.glb', Math.PI / 2, 2.8], ['/art/head.glb', 0, 3.67]]) {
     const material = new ShaderMaterial({
-      uniforms: { ...uniforms, hand: { value: Boolean(tiltX) } },
+      uniforms: { ...uniforms, hand: { value: Boolean(tiltX) }, printMap: { value: printMap } },
       vertexShader: surfaceVertex, fragmentShader: fragment, transparent: true,
     })
     void loadSculpture(path, tiltX, height, material, controller.signal).then(sculpture => {
@@ -318,6 +349,7 @@ export function mountBiometricScene(canvas, onReady) {
         return
       }
       for (const mesh of sculpture.children[0].children) {
+        if (!tiltX) guides = facialGuides(mesh, uniforms)
         mesh.renderOrder = tiltX ? 1 : 0
         surfaceCloud(mesh, uniforms, hoverPointer.matches ? 13500 : 6200)
       }
@@ -341,6 +373,7 @@ export function mountBiometricScene(canvas, onReady) {
       object.geometry?.dispose()
       object.material?.dispose()
     })
+    printMap.dispose()
     renderer.dispose()
   }
   return { dispose, pause(value) { paused = value; wake() } }

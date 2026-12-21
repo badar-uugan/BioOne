@@ -1,8 +1,10 @@
 import { SiteBackdrop } from '../../shared/SiteBackdrop'
+import { Checkbox } from 'glisse'
+import 'glisse/styles.css'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, GraduationCap, Hand, HeartPulse, ScanFace, ShieldCheck, TicketCheck, TriangleAlert, Wallet } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
 import { api } from './api'
 import { FaceCapture } from './FaceCapture'
@@ -14,6 +16,7 @@ import { PasswordInput } from '../../shared/PasswordInput'
 import { DatePick } from '../../shared/DatePick'
 import { findUniversity, isValidStudentId, normalizeStudentId, universities } from './universities'
 import { refreshB1attendSession } from '../b1attend/data/auth'
+import { apiLogin } from '../../shared/session'
 import './register.css'
 
 type Service = 'b1pay' | 'b1attend'
@@ -27,7 +30,6 @@ const choices: { id: Choice; name: string; icon: typeof Wallet; summary: string;
   { id: 'b1care', name: 'B1Care', icon: HeartPulse, summary: 'Clinic visits and appointments', adds: '' },
 ]
 type Step = 'services' | 'details' | 'consent' | 'reauth' | 'palm' | 'face' | 'done'
-type VerifyResult = { matched: boolean; score: number; threshold: number }
 type Me = { full_name: string; services: string[]; palm_enrolled: boolean; face_enrolled?: boolean; biometric_next_change?: { palm: string | null; face: string | null } }
 const registerSteps: Step[] = ['services', 'details', 'consent', 'palm', 'face', 'done']
 // /register?enroll=b1attend: a signed-in user adds or replaces palm and face templates; no new account.
@@ -126,12 +128,11 @@ export function Register() {
   const [palmSaved, setPalmSaved] = useState(false)
   const [faceSaved, setFaceSaved] = useState(false)
   const [faceAttempt, setFaceAttempt] = useState(0)
-  const [verify, setVerify] = useState<VerifyResult | null>(null)
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState('')
   const [palmAttempt, setPalmAttempt] = useState(0)
-  const [verifyOpen, setVerifyOpen] = useState(false)
 
   const errors = useMemo(() => validate(form, services, extras), [form, services, extras])
   const strength = passwordStrength(form.password)
@@ -235,12 +236,11 @@ export function Register() {
     setFaceSaved(true)
   }
 
-  async function verifyPalm(samples: string[]) {
-    setBusy(true); setError('')
-    const response = await api<VerifyResult>('/api/biometric/palm/verify', { sample: samples[0] })
-    setBusy(false)
-    if (!response.ok) return fail(response.code)
-    setVerify(response.data)
+  // Registration done: sign the new account in with the password just chosen, then the home page.
+  async function finishRegistration() {
+    setBusy(true)
+    const result = await apiLogin(form.username, form.password)
+    navigate(result.ok ? '/' : '/login', { state: result.ok ? { hubOnboarding: true } : undefined })
   }
 
   const markBlurred = (key: keyof Form) => setBlurred(b => (b[key] ? b : { ...b, [key]: true }))
@@ -411,8 +411,8 @@ export function Register() {
       {errorBox}
       <div className="consent-list">
         {services.map(s => (
-          <label key={s} className={`consent-card${consent[s] ? ' is-on' : ''}`}>
-            <input type="checkbox" checked={consent[s]} onChange={e => setConsent(c => ({ ...c, [s]: e.target.checked }))} />
+          <label key={s} className={`consent-card${consent[s] ? ' is-on' : ''}`} data-theme="dark">
+            <Checkbox checked={consent[s]} onCheckedChange={on => setConsent(c => ({ ...c, [s]: on }))} />
             <span>
               <strong>{s === 'b1pay' ? 'B1Pay' : 'B1Attend'}</strong>
               <small>{t(s === 'b1pay'
@@ -491,9 +491,9 @@ export function Register() {
     </>
     footer = <>
       {only === 'face' ? <span /> : back('palm')}
-      <button type="button" className="btn btn-primary" disabled={!faceSaved} onClick={() => void (enrollFor ? finishEnrollment() : go('done'))}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
+      <button type="button" className="btn btn-primary" disabled={!faceSaved || busy} onClick={() => void (enrollFor ? finishEnrollment() : finishRegistration())}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
     </>
-  } else if (enrollFor) {
+  } else {
     body = <div className="register-done" role="status">
       <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
         <CheckCircle2 size={48} aria-hidden="true" />
@@ -507,39 +507,6 @@ export function Register() {
         {only
           ? <Link className="btn btn-primary" to="/profile">{t('Back to profile')} <ArrowRight size={16} aria-hidden="true" /></Link>
           : <Link className="btn btn-primary" to="/b1attend/dashboard">{t('Back to B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>}
-      </div>
-    </div>
-  } else {
-    const names = [...services.map(s => (s === 'b1pay' ? 'B1Pay' : 'B1Attend')), ...extras.map(x => (x === 'b1pass' ? 'B1Pass' : 'B1Care'))].join(', ')
-    body = <div className="register-done" role="status">
-      <motion.div className="done-mark" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}>
-        <CheckCircle2 size={48} aria-hidden="true" />
-      </motion.div>
-      <h1>{t('Account created')}</h1>
-      <p>{t('Welcome, {name}.').replace('{name}', form.fullName.trim().split(/\s+/)[0])}</p>
-      <ul className="done-summary">
-        <li><Check size={15} aria-hidden="true" /> {t('Services')}: {names}</li>
-        <li><Hand size={15} aria-hidden="true" /> {t('Palm')}: {t('saved on the server')}</li>
-        <li><ScanFace size={15} aria-hidden="true" /> {t('Face')}: {t('saved on the server')}</li>
-      </ul>
-      {verify
-        ? <div className={`verify ${verify.matched ? 'ok' : 'bad'}`}>
-            <strong>{verify.matched ? t('Palm recognized') : t('Palm not recognized')}</strong>
-            <small>HOG + cosine {verify.score.toFixed(3)} (≥ {verify.threshold.toFixed(3)})</small>
-            <small>{t('Experimental: thresholds were calibrated on Tongji ROI images, not webcam captures, so webcam results can be unreliable.')}</small>
-          </div>
-        : <details className="done-verify" open={verifyOpen} onToggle={e => setVerifyOpen(e.currentTarget.open)}>
-            <summary>{t('Check your palm')}</summary>
-            {/* Mounted only while open, so the camera does not start on its own. */}
-            {verifyOpen && (busy ? <p>{t('Checking…')}</p> : <PalmCapture needed={1} onDone={samples => void verifyPalm(samples)} onCancel={() => setVerifyOpen(false)} />)}
-          </details>}
-      {errorBox}
-      <div className="done-actions">
-        {services.includes('b1pay') && <Link className="btn btn-primary" to="/b1pay">{t('Open B1Pay')} <ArrowRight size={16} aria-hidden="true" /></Link>}
-        {services.includes('b1attend') && <Link className={`btn ${services.includes('b1pay') ? 'btn-secondary' : 'btn-primary'}`} to="/b1attend">{t('Open B1Attend')} <ArrowRight size={16} aria-hidden="true" /></Link>}
-        {extras.includes('b1pass') && <Link className="btn btn-secondary" to="/b1pass/dashboard">{t('Open B1Pass')} <ArrowRight size={16} aria-hidden="true" /></Link>}
-        {extras.includes('b1care') && <Link className="btn btn-secondary" to="/b1care/dashboard">{t('Open B1Care')} <ArrowRight size={16} aria-hidden="true" /></Link>}
-        <Link className="btn btn-secondary" to="/">{t('Back to BioOne')}</Link>
       </div>
     </div>
   }

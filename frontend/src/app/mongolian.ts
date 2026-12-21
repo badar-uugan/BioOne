@@ -1,5 +1,9 @@
 export const mongolian: Record<string, string> = {
   "Sign out": "Гарах",
+  "Your BioOne Hub": "Таны BioOne Hub",
+  "Use and manage all your services in one place.": "Бүх үйлчилгээгээ нэг дороос ашиглаж, удирдаарай.",
+  "Open Hub": "Hub нээх",
+  "Skip": "Алгасах",
   "Open doors and gates with your palm or face.": "Алга эсвэл нүүрээр хаалга, нэвтрэх эрхийг нээнэ.",
   "Check in at a clinic without paperwork.": "Эмнэлэгт цаасгүйгээр бүртгүүлнэ.",
   "Very soon": "Тун удахгүй",

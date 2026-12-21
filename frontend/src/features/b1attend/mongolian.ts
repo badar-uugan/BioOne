@@ -157,6 +157,7 @@ export const b1attendMongolian: Record<string, string> = {
   'Enroll a palm or face and give B1Attend consent before you can check in at the terminal.': 'Терминалаар ирц бүртгүүлэхийн өмнө алга эсвэл нүүрээ бүртгүүлж, B1Attend-д зөвшөөрөл өгнө үү.',
   'Enroll in BioOne': 'BioOne-д бүртгүүлэх',
   'Register palm and face': 'Алга, нүүр бүртгүүлэх',
+  'B1Attend is not active on this account yet. Add it from your profile with your university and student ID.': 'Энэ бүртгэлд B1Attend идэвхжээгүй байна. Профайлаасаа их сургууль, оюутны дугаараа оруулж нэмнэ үү.',
   'Register again': 'Дахин бүртгүүлэх',
   'Demo account: enrollment status is fictional.': 'Туршилтын бүртгэл: биометрийн төлөв зохиомол.',
   'My attendance': 'Миний ирц',

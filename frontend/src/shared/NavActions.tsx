@@ -6,6 +6,7 @@ import 'glisse/styles.css'
 import { useLanguage } from '../app/language'
 import { signOut, useSession } from '../features/b1pay/data/accounts'
 import { useB1attendSession } from '../features/b1attend/data/auth'
+import { HubOnboarding } from './HubOnboarding'
 import './product-navbar.css'
 
 const phone = '(max-width: 700px)'
@@ -29,7 +30,7 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
   const navigate = useNavigate()
   const paySession = useSession()
   const attendSession = useB1attendSession()
-  const services = [...(paySession?.account.services ?? []), ...(attendSession?.mode === 'api' && attendSession.role === 'student' ? ['b1attend'] : [])]
+  const services = [...(paySession?.account.services ?? []), ...(attendSession?.mode === 'api' && attendSession.b1attendActive ? ['b1attend'] : [])]
   const person = paySession?.account ?? (attendSession?.mode === 'api' && attendSession.role === 'student' ? { name: attendSession.name, email: attendSession.email } : null)
   const photo = (paySession?.account.avatar ?? (attendSession?.mode === 'api' ? attendSession.avatar : null)) || null
   const initials = (person?.name ?? '').split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()
@@ -43,6 +44,8 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
     if (next) setMounted(next)
   }
   const anchor = useRef<HTMLDivElement>(null)
+  const hubButton = useRef<HTMLButtonElement>(null)
+  const userId = paySession?.account.id ?? (attendSession?.mode === 'api' ? attendSession.userId ?? null : null)
   const close = () => show(null)
   const go = (path: string) => { close(); navigate(path) }
 
@@ -128,7 +131,7 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
             onClick={() => setLanguage(language === 'mn' ? 'en' : 'mn')}>{language === 'mn' ? 'EN' : 'МН'}</Button>
         )}
         {!current && <button type="button" className="product-nav-hubtext" tabIndex={-1} aria-hidden="true" onClick={() => toggle('hub')}>BioOne Hub</button>}
-        <Button aria-label={t('BioOne Solutions')} aria-haspopup="dialog" aria-expanded={panel === 'hub'} onClick={() => toggle('hub')}><GridIcon /></Button>
+        <Button ref={hubButton} aria-label={t('BioOne Solutions')} aria-haspopup="dialog" aria-expanded={panel === 'hub'} onClick={() => toggle('hub')}><GridIcon /></Button>
         {person && (
           <Button aria-label={`${t('Account')}: ${person.name}`} aria-haspopup="dialog" aria-expanded={panel === 'profile'} onClick={() => toggle('profile')}>
             {photo ? <img className="product-nav-photo" src={photo} alt="" /> : <span className="product-nav-initials">{initials || '·'}</span>}
@@ -136,6 +139,7 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
         )}
       </Glass>
       {popover('hub', 'BioOne Ecosystem', hub)}
+      {!current && <HubOnboarding userId={userId} target={hubButton} isPhone={isPhone} onOpenHub={() => show('hub')} />}
       {profile && popover('profile', t('Account'), profile)}
     </div>
   )

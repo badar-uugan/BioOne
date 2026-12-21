@@ -15,6 +15,13 @@
 - Never commit secrets, real biometric samples, credentials or personal data. Use synthetic demo records where possible.
 - Run available tests, lint and build after changes; clearly distinguish implemented, simulated and pending features. Do not fake AI accuracy, payment settlement or security checks.
 
+### Database: Supabase only (owner's rule, 2026-12-21, MUST)
+
+- **Use only the hosted Supabase database. Never use the local Postgres** (`backend/pgdata`, port 5544): do not start it, do not point `DATABASE_URL` at it, do not run the backend, the tests or any query against it.
+- Run the backend with the `backend-supabase` configuration in `.claude/launch.json` (it reads `backend/.env`). Do not use the `backend`, `backend-local-test` or `frontend-local-test` configurations: they point at the local database.
+- Accounts registered or deleted while testing are real Supabase rows. Use clearly named throwaway usernames (e.g. `tmp_…`) and delete them when done; never delete or change an account you did not create without the owner's go-ahead.
+- Schema changes still follow the migration rule below: applying a migration to Supabase needs the owner's explicit go-ahead.
+
 ### Git workflow (owner's rule, 2026-12-12)
 
 - Do not create new branches. Push to the existing `develop` branch (`git push origin HEAD:develop` when working on another local branch).
@@ -292,8 +299,8 @@ Demo healthcare: book a visit, check in at a kiosk with palm / face, a doctor wo
 
 ### Running locally, tests and migrations (2026-12-20)
 
-- **Tests**: `app/config.py` reads `backend/.env`, which points at hosted Supabase, so always override the database. Start the local cluster first: `LC_ALL=en_US.UTF-8 /opt/homebrew/opt/postgresql@16/bin/pg_ctl -D backend/pgdata -o "-p 5544 -k /tmp" start`. Then from `backend/`: `DATABASE_URL=postgresql+psycopg://bioone:bioone_dev@localhost:5544/bioone PYTHONPATH=../ai-engine uv run --no-sync pytest` (the editable `bioone-ai` install is missing from `backend/.venv`, hence the path). Full suite: 120 passed on 2026-12-20.
-- **Migrations**: Alembic head is `0014`, applied to local Postgres and hosted Supabase (0011–0014 with the owner's go-ahead, 2026-12-13). Any new migration on hosted needs the owner's explicit go-ahead.
+- **Tests** run on Supabase (owner's rule, 2026-12-21, see section 1): from `backend/`, `PYTHONPATH=../ai-engine uv run --no-sync pytest` (`app/config.py` reads `backend/.env`; do not set `DATABASE_URL`; the editable `bioone-ai` install is missing from `backend/.venv`, hence the path). Warning, by the owner's decision: the suite writes to the real database. `tests/test_admin.py` deletes every row of `core.app_settings` (the admin settings), and other tests create and delete users, wallets and payments; a stopped or failed run can leave test users behind, so check and remove them afterwards. Full suite: 120 passed on 2026-12-20 (then on local Postgres).
+- **Migrations**: Alembic head is `0014`, applied to hosted Supabase (and to the old local Postgres, no longer used) (0011–0014 with the owner's go-ahead, 2026-12-13). Any new migration on hosted needs the owner's explicit go-ahead.
 - **Camera**: the preview pane blocks the camera, so every capture flow (POS, check-in, gate, kiosk, enrollment, avatar) still needs a check in a real browser with a real camera.
 
 ### Deferred external identity concepts

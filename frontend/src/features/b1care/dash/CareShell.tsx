@@ -38,7 +38,23 @@ export type CareContext = { person: Person }
 export function CareShell() {
   const person = usePerson()
   if (!person) return <Navigate to="/login?next=/b1care/dashboard" replace />
+  if (!person.services.includes('b1care')) return <NotActive />
   return <Dashboard person={person} />
+}
+
+/** Signed in, but this account never added B1Care: no portal, only the way to add it. */
+function NotActive() {
+  const { tx } = useCareLanguage()
+  const theme = useCareTheme()
+  return (
+    <div className="pw bc" data-theme={theme}>
+      <div className="pw-blocked">
+        <h1><ProductName name="B1Care" /></h1>
+        <p>{tx('B1Care is not active on this account yet. Add it from your profile.', 'Энэ бүртгэлд B1Care идэвхжээгүй байна. Профайлаасаа нэмнэ үү.')}</p>
+        <div className="pw-actions"><Link className="bc-btn" to="/profile#services">{tx('Add a solution', 'Шийдэл нэмэх')}</Link></div>
+      </div>
+    </div>
+  )
 }
 
 function Dashboard({ person }: { person: Person }) {

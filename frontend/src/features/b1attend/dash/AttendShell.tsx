@@ -53,9 +53,9 @@ export function AttendShell() {
       <div className="pw ba" data-theme={theme}>
         <div className="pw-blocked">
           <h1><ProductName name="B1Attend" /></h1>
-          <p>{t('Enroll a palm or face and give B1Attend consent before you can check in at the terminal.')}</p>
+          <p>{t('B1Attend is not active on this account yet. Add it from your profile with your university and student ID.')}</p>
           <div className="pw-actions">
-            <Link className="pw-btn" to="/register?enroll=b1attend">{t('Register palm and face')}</Link>
+            <Link className="pw-btn" to="/profile#services">{t('Add a solution')}</Link>
             <button className="pw-btn is-ghost" onClick={() => void signOut()}><LogOut size={16} />{t('Sign out')}</button>
           </div>
         </div>

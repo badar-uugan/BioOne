@@ -62,7 +62,7 @@
 .consent-list { display: grid; gap: .7rem; }
 .consent-card { display: grid; grid-template-columns: auto 1fr; gap: .8rem; align-items: start; padding: 1rem 1.1rem; border: 1.5px solid var(--rg-line); border-radius: 16px; cursor: pointer; transition: border-color .25s, background .25s; }
 .consent-card.is-on { border-color: var(--rg-blue); background: #f3f7ff; }
-.consent-card input { width: 20px; height: 20px; margin-top: .15rem; accent-color: var(--rg-blue); }
+.consent-card .lg-checkbox { margin-top: .15rem; --lg-fill: #3b6df0; }
 .consent-card span { display: grid; gap: .25rem; }
 .consent-card small { color: var(--rg-muted); font-size: .88rem; line-height: 1.5; }
 .consent-facts { display: grid; gap: .45rem; list-style: none; padding: 0; margin: 0; color: var(--rg-muted); font-size: .86rem; }
@@ -315,6 +315,9 @@
 .with-ascii .verify.ok strong { color: #5fe0b0; }
 .with-ascii .form-error { color: #ff8a8a; }
 .with-ascii .pw-meter-bar i { background: rgb(255 255 255 / 14%); }
+.with-ascii .pw-meter.level-1 i:nth-child(1) { background: #f0715a; }
+.with-ascii .pw-meter.level-2 i:nth-child(-n+2) { background: #f0b429; }
+.with-ascii .pw-meter.level-3 i { background: #34c38f; }
 @media (max-width: 700px) { .with-ascii .register-footer { background: rgb(10 18 36 / 92%); border-top-color: rgb(255 255 255 / 12%); } }
 
 .with-ascii .form-note-ok, .with-ascii .form-note { color: #9fb0cc; }

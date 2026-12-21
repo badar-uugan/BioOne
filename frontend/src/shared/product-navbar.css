@@ -144,3 +144,31 @@
 
 /* The saved profile photo inside the hub's profile button; it lives here because the account stylesheet only loads on account pages. */
 .product-nav-photo { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+/* Hub onboarding (HubOnboarding.tsx): the page dims around the Hub button, which keeps a soft blue glow and a slow ripple. */
+.hub-onb { position: fixed; inset: 0; z-index: 1000; pointer-events: none; color-scheme: dark; }
+.hub-onb-hole {
+  position: fixed; border-radius: 999px;
+  box-shadow: 0 0 0 1.5px rgb(120 160 255 / 70%), 0 0 26px 6px rgb(59 109 240 / 50%), 0 0 0 200vmax rgb(3 7 18 / 62%);
+  animation: hub-onb-breathe 2.8s ease-in-out infinite;
+}
+.hub-onb-hole::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid rgb(120 160 255 / 60%); animation: hub-onb-ripple 2.8s cubic-bezier(.2, .6, .3, 1) infinite; }
+@keyframes hub-onb-breathe { 50% { box-shadow: 0 0 0 1.5px rgb(150 182 255 / 85%), 0 0 34px 10px rgb(59 109 240 / 62%), 0 0 0 200vmax rgb(3 7 18 / 62%); } }
+@keyframes hub-onb-ripple { from { transform: scale(1); opacity: .7; } 70%, to { transform: scale(1.7); opacity: 0; } }
+.hub-onb-card { position: fixed; width: min(300px, calc(100vw - 96px)); pointer-events: auto; }
+.hub-onb-glass {
+  display: grid; gap: 6px; padding: 18px 18px 16px; border-radius: 24px; color: #f2f6ff;
+  background: rgb(10 17 34 / 82%); -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5);
+}
+.hub-onb-glass strong { font-size: 1.05rem; font-weight: 600; letter-spacing: -.01em; }
+.hub-onb-glass p { margin: 0 0 8px; font-size: .9rem; line-height: 1.45; color: rgb(242 246 255 / 72%); }
+.hub-onb-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .hub-onb-hole, .hub-onb-hole::after { animation: none; } .hub-onb-hole::after { display: none; } }
+
+/* Service tiles arrive one after another when the Hub opens. */
+.product-sheet-grid > .product-sheet-tile { animation: hub-tile-in .42s cubic-bezier(.2, .8, .2, 1) both; }
+.product-sheet-grid > .product-sheet-tile:nth-child(2) { animation-delay: 50ms; }
+.product-sheet-grid > .product-sheet-tile:nth-child(3) { animation-delay: 100ms; }
+.product-sheet-grid > .product-sheet-tile:nth-child(4) { animation-delay: 150ms; }
+@keyframes hub-tile-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .product-sheet-grid > .product-sheet-tile { animation: none; } }

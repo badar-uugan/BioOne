@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     palm_verify_threshold: float | None = None
     palm_identify_threshold: float | None = None
     face_verify_threshold: float | None = None
+    # Face liveness: minimum MiniFASNet "real" probability. None = the ai-engine default; 0 switches the check off.
+    face_liveness_threshold: float | None = None
 
     @field_validator("database_url")
     @classmethod

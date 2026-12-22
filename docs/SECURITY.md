@@ -2,7 +2,7 @@
 
 ## Current behavior
 
-The app requests camera permission for registration, login and the B1Pay POS. Palm ROIs and face JPEG frames (long side 640 px) are sent to the backend, turned into vectors in memory and discarded; only vectors are stored in Postgres. Payments move fictional money in a demo wallet and need palm, face and explicit confirmation (see [PAYMENT_FLOW.md](PAYMENT_FLOW.md)). There is **no liveness detection**; see the limitations in [AI_MODELS.md](AI_MODELS.md). Biometric endpoints fail closed (503) when the face weights are missing. The POS endpoints require the terminal key.
+The app requests camera permission for registration, login and the B1Pay POS. Palm ROIs and face JPEG frames (long side 640 px) are sent to the backend, turned into vectors in memory and discarded; only vectors are stored in Postgres. Payments move fictional money in a demo wallet and need palm, face and explicit confirmation (see [PAYMENT_FLOW.md](PAYMENT_FLOW.md)). Liveness is **basic** (a pretrained face model on the server, a browser-only palm gesture); see the limitations in [AI_MODELS.md](AI_MODELS.md). Biometric endpoints fail closed (503) when the face weights are missing. The POS endpoints require the terminal key.
 
 ## Requirements for future workflows
 

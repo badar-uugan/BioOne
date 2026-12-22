@@ -38,7 +38,7 @@ const QUICK = [5_000, 10_000, 20_000, 100_000] // 100,000 is exactly the PIN thr
 const IDLE_AFTER_MS = 15_000 // the receipt returns to the amount screen on its own
 const RECOGNIZED_MS = 2_200 // how long a palm-recognized customer's name stays before the payment is taken
 // Reasons where the customer can simply try again (image problems or a non-match); everything else ends the payment.
-const RETRY = new Set(['poor_quality', 'flat', 'no_face', 'multiple_faces', 'face_too_small', 'too_dark', 'too_bright', 'blurry',
+const RETRY = new Set(['poor_quality', 'flat', 'no_face', 'multiple_faces', 'face_too_small', 'spoof_suspected', 'too_dark', 'too_bright', 'blurry',
   'invalid_sample', 'unknown_user', 'ambiguous_match', 'network'])
 const reasonOf = (e: unknown) => (e instanceof ApiError ? e.reason : 'network')
 

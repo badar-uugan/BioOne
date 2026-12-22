@@ -19,6 +19,8 @@ const errorText: Record<string, string> = {
   poor_quality: 'The images were too dark, flat or blurry. Try again with better light.',
   inconsistent_samples: 'The samples did not look like the same person. Hold still and try again.',
   palm_consent_required: 'Palm consent is required.',
+  spoof_suspected: 'This looks like a photo or a screen. Show your real face to the camera.',
+  liveness_model_unavailable: 'The liveness model is not available on the server.',
   face_consent_required: 'Face consent is required.',
   too_many_requests: 'Too many attempts. Wait a minute and try again.',
   login_required: 'Your sign-in has expired. Log in again.',

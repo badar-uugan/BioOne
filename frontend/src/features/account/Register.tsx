@@ -48,6 +48,8 @@ const errorText: Record<string, string> = {
   inconsistent_samples: 'The samples did not look like the same palm. Hold still and try again.',
   face_consent_required: 'Face consent is required for each selected service.',
   face_model_unavailable: 'The face model is not available on the server.',
+  spoof_suspected: 'This looks like a photo or a screen. Show your real face to the camera.',
+  liveness_model_unavailable: 'The liveness model is not available on the server.',
   palm_model_unavailable: 'The palm model is not available on the server.',
   enrollment_session_expired: 'The enrollment session expired. Start again.',
   enrollment_session_required: 'The enrollment session expired. Start again.',

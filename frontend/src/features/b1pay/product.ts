@@ -31,7 +31,7 @@ export const product = {
     { title: 'Confirm', text: 'You approve the amount and the demo wallet is debited on the server.' },
   ],
   signals: ['Queue time', 'Card-free counters', 'Consent-first enrollment'],
-  boundaries: ['No real payment rails', 'No liveness detection', 'Biometric vectors only, no photos stored'],
+  boundaries: ['No real payment rails', 'Basic liveness check only', 'Biometric vectors only, no photos stored'],
   boundary:
-    'B1Pay is a research prototype. It uses an RGB camera without liveness detection, so a printed photo could fool it. Only a demo wallet with fictional money is used: no card, bank or payment network is connected.',
+    'B1Pay is a research prototype. It uses an RGB camera with only a basic liveness check (a pretrained face model and a fist-and-open palm gesture), so a good photo or video could still fool it. Only a demo wallet with fictional money is used: no card, bank or payment network is connected.',
 } satisfies Product

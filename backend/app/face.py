@@ -3,7 +3,8 @@
 Samples are base64 JPEG frames, long side <= 640 px, straight from the camera. The server detects, quality-checks,
 aligns and embeds. Raw frames are decoded in memory and never stored: only the averaged embedding template is.
 Failure reasons are returned as the HTTP detail (no_face, multiple_faces, face_too_small, too_dark, too_bright,
-blurry) so the terminal can tell the customer how to retry.
+blurry, spoof_suspected) so the terminal can tell the customer how to retry. Every frame also passes the
+MiniFASNet liveness check (bioone_ai.face.liveness) before it is embedded.
 """
 import base64
 import json
@@ -14,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from bioone_ai.face import infer
+from bioone_ai.face import infer, liveness
 
 from .api import Service, client_ip, eligible_gallery, ensure_change_allowed, event, mask_name, rank
 from .config import settings
@@ -44,6 +45,10 @@ def face_verify_threshold() -> float:
     return settings.face_verify_threshold if settings.face_verify_threshold is not None else infer.VERIFY_THRESHOLD
 
 
+def face_liveness_threshold() -> float:
+    return settings.face_liveness_threshold if settings.face_liveness_threshold is not None else liveness.REAL_THRESHOLD
+
+
 def load_model() -> infer.FaceModel:
     try:
         return infer.load_model()
@@ -62,6 +67,14 @@ def frame_vector(encoded: str, model: infer.FaceModel) -> np.ndarray:
     result = infer.assess(image, model)
     if not result.ok:
         raise HTTPException(422, result.reason)
+    threshold = face_liveness_threshold()
+    if threshold > 0:  # 0 switches the check off (tests on web photos, or a camera that fails it)
+        try:
+            live = liveness.real_score(image, result.face)
+        except liveness.LivenessModelUnavailable:
+            raise HTTPException(503, "liveness_model_unavailable")  # fail closed: never skip the check silently
+        if live < threshold:
+            raise HTTPException(422, "spoof_suspected")
     return infer.embed(image, result.face, model)
 
 

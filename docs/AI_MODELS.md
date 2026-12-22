@@ -58,11 +58,11 @@ SFace on LFW: EER 5.5%; at FAR 0.1% (threshold calibrated on the other 9 folds e
 | Face identify / margin | 0.45 / 0.08 | GUESS |
 | Enrollment consistency | palm 0.70, face 0.55 | GUESS (palm: relative to the Tongji impostor tail) |
 
-Override per deployment with `PALM_VERIFY_THRESHOLD`, `PALM_IDENTIFY_THRESHOLD`, `FACE_VERIFY_THRESHOLD` (see `backend/.env.example`).
+Override per deployment with `PALM_VERIFY_THRESHOLD`, `PALM_IDENTIFY_THRESHOLD`, `FACE_VERIFY_THRESHOLD`, `FACE_LIVENESS_THRESHOLD` (see `backend/.env.example`).
 
 ## Known limitations
 
 - Both thresholds come from public datasets, not from the demo webcam. Palm ROIs from a dedicated Tongji device differ from a laptop camera; real webcam FAR/FRR is **unmeasured**. Collect a consented webcam set (`face.evaluate --webcam DIR`) before claiming accuracy.
-- No liveness detection. A printed photo or screen replay of a palm or face may be accepted. The payment flow reduces risk by requiring palm AND face AND an explicit customer confirmation, but this is not presentation-attack detection.
+- Liveness is basic. Face: every frame passes the pretrained MiniFASNetV2 + V1SE ensemble (Minivision Silent-Face-Anti-Spoofing, Apache-2.0, ONNX from huggingface.co/yakhyo/uniface-weights, `bioone_ai/face/liveness.py`); a real-probability below 0.5 (GUESS, `FACE_LIVENESS_THRESHOLD`, 0 = off) returns 422 `spoof_suspected`, missing weights 503 `liveness_model_unavailable`. Not calibrated on our webcams: false rejects of real people and accepted high-quality replays are both possible (1 of 14 LFW photos already scored as spoof). Palm: no public pretrained RGB palm PAD model exists, so the terminals (`AutoCapture`) ask for a fist and an open hand before taking samples. That runs in the browser only; the server cannot check it, and enrollment (`PalmCapture`) does not ask for it. Neither is spoof-proof.
 - RGB palmprint/face are not production-grade payment authentication. This is a demonstration with fictional money.
 - Image-quality gates (blur, brightness, face size) are heuristic.

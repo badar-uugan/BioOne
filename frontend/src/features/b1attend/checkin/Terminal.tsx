@@ -34,6 +34,7 @@ const errorHelp: Record<string, string> = {
   poor_quality: 'The image was too dark, flat or blurry. Try again with better light.',
   no_face: 'No face was found. Look straight at the camera.',
   multiple_faces: 'Only one person at a time, please.',
+  spoof_suspected: 'This looks like a photo or a screen. Show your real face to the camera.',
   inconsistent_samples: 'Hold still and try again.',
   network: 'Cannot reach the BioOne backend.',
 }

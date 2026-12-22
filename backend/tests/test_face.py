@@ -87,3 +87,32 @@ def test_face_identify_is_scoped_to_service_and_consent(client):
     # The same face must not be found in a service the user never joined.
     other = client.post("/api/biometric/face/identify", json={"samples": [photo(a, 4)], "service": "b1pay"}).json()
     assert other["matched"] is False or other["user_id"] != hit["user_id"]
+
+
+@needs_data
+def test_face_liveness_rejects_a_spoof_and_fails_closed(client, monkeypatch):
+    from bioone_ai.face import liveness
+    from app.config import settings
+    client.post("/api/auth/register", json=body(services=["b1pay"], face_consent=True))
+    monkeypatch.setattr(settings, "face_liveness_threshold", 0.5)
+    monkeypatch.setattr(liveness, "real_score", lambda image, face, model=None: 0.1)
+    r = client.post("/api/biometric/face/enroll", json={"samples": [photo(PEOPLE[0], k) for k in range(3)]})
+    assert r.status_code == 422 and r.json()["detail"] == "spoof_suspected"
+
+    def missing(image, face, model=None):
+        raise liveness.LivenessModelUnavailable("gone")
+    monkeypatch.setattr(liveness, "real_score", missing)
+    r = client.post("/api/biometric/face/enroll", json={"samples": [photo(PEOPLE[0], k) for k in range(3)]})
+    assert r.status_code == 503 and r.json()["detail"] == "liveness_model_unavailable"
+
+
+@pytest.mark.skipif(not all(p.is_file() for p, _ in __import__("bioone_ai.face.liveness", fromlist=["MODELS"]).MODELS),
+                    reason="MiniFASNet weights missing")
+@needs_data
+def test_real_liveness_model_scores_a_photo_and_a_blank():
+    from bioone_ai.face import liveness
+    image = cv2.imdecode(np.frombuffer(base64.b64decode(photo(PEOPLE[0], 3)), np.uint8), cv2.IMREAD_COLOR)
+    face = infer.assess(image).face
+    score = liveness.real_score(image, face)
+    assert 0.0 <= score <= 1.0
+    assert score > 0.5  # an ordinary camera photo of a person, not a screen or print

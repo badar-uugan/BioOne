@@ -18,6 +18,7 @@ const reasonEnglish: Record<string, string> = {
   face_consent_required: 'There is no face consent on record.',
   no_face: 'No face found.',
   multiple_faces: 'More than one face is in view.',
+  spoof_suspected: 'This looks like a photo or a screen. Show your real face to the camera.',
   face_too_small: 'The face is too small. Move closer.',
   face_model_unavailable: 'The face model is not available.',
   error: 'Something went wrong. Try again.',

@@ -28,6 +28,7 @@ const captureHelp: Record<string, [string, string]> = {
   poor_quality: ['The image was too dark, flat or blurry. Try again with better light.', 'Зураг харанхуй эсвэл бүдэг байна. Гэрэлтэй газар дахин оролдоно уу.'],
   no_face: ['No face was found. Look straight at the camera.', 'Нүүр олдсонгүй. Камер луу шууд харна уу.'],
   multiple_faces: ['Only one person at a time, please.', 'Нэг дор нэг хүн л харагдах ёстой.'],
+  spoof_suspected: ['This looks like a photo or a screen. Show your real face to the camera.', 'Зураг эсвэл дэлгэц шиг харагдаж байна. Камерт өөрийн нүүрээ шууд харуулна уу.'],
   inconsistent_samples: ['Hold still and try again.', 'Хөдлөхгүй байж дахин оролдоно уу.'],
   network: ['Cannot reach the BioOne backend.', 'BioOne backend-тэй холбогдож чадсангүй.'],
 }

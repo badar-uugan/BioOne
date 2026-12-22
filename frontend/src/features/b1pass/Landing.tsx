@@ -33,7 +33,7 @@ export function Landing() {
           { icon: ScanFace, to: '/b1pass/demo-gate', title: tx('Try the demo gate', 'Demo хаалга турших'), text: tx('Pick an event, show a palm or a face and watch the gate decide.', 'Арга хэмжээ сонгож, алга эсвэл нүүрээ харуулаад хаалга хэрхэн шийддэгийг хараарай.') },
           { icon: KeyRound, to: '/b1pass/demo-organizer', title: tx('Organizer demo', 'Зохион байгуулагчийн demo'), text: tx('See who bought passes and who came in.', 'Хэн пасс авсан, хэн нэвтэрснийг харна.') },
         ],
-        foot: tx('Fictional events and demo money. Recognition is real but has no liveness check.', 'Зохиомол арга хэмжээ, туршилтын мөнгө. Танилт жинхэнэ боловч liveness шалгалтгүй.'),
+        foot: tx('Fictional events and demo money. Recognition is real, the liveness check is basic.', 'Зохиомол арга хэмжээ, туршилтын мөнгө. Танилт жинхэнэ, liveness шалгалт энгийн.'),
       }}
     />
   )

@@ -14,6 +14,15 @@ const MAX_YAW = 0.28
 const MAX_ROLL = 18
 const WARMUP_MS = 1200
 const SWITCH_FRAMES = 6 // a palm or face must be seen this many frames in a row before the camera switches to it
+// Palm liveness (demo, browser only): a print or a still screen cannot make a fist and open again, so no palm sample
+// is taken before that. The server cannot check it. Average fingertip-to-wrist distance in palm widths. GUESS: an
+// open hand is about 2, a fist about 1; tune on real hands.
+const FIST = 1.25
+const OPEN = 1.7
+function extension(points: { x: number; y: number }[], width: number, height: number, palmWidth: number): number {
+  const wx = points[0].x * width, wy = points[0].y * height
+  return [8, 12, 16, 20].reduce((sum, i) => sum + Math.hypot(points[i].x * width - wx, points[i].y * height - wy), 0) / 4 / palmWidth
+}
 
 type Mode = 'palm' | 'face'
 
@@ -33,7 +42,7 @@ function releaseShared() {
   shared.hands.close(); shared.faces.close()
   shared = null
 }
-type Hint = 'loading' | 'none' | 'many' | 'palm_far' | 'palm_tilted' | 'face_far' | 'turned' | 'level' | 'move' | 'dark' | 'bright' | 'blurry' | 'poor' | 'hold'
+type Hint = 'loading' | 'none' | 'fist' | 'open' | 'many' | 'palm_far' | 'palm_tilted' | 'face_far' | 'turned' | 'level' | 'move' | 'dark' | 'bright' | 'blurry' | 'poor' | 'hold'
 type Status = 'loading' | 'denied' | 'unavailable' | 'running'
 
 function frameJpeg(video: HTMLVideoElement, canvas: HTMLCanvasElement): string {
@@ -70,6 +79,7 @@ export function AutoCapture({ needed, onDone, onCancel }: { needed: number; onDo
     const jpegCanvas = document.createElement('canvas')
     let samples: string[] = []
     let current: Mode = 'palm'
+    let palmLive: 'fist' | 'open' | 'done' = 'fist'
     let seenPalm = 0, seenFace = 0
     let last = { x: 0, y: 0, at: 0 }
     let steadySince = 0
@@ -145,11 +155,11 @@ export function AutoCapture({ needed, onDone, onCancel }: { needed: number; onDo
       seenPalm = palm ? seenPalm + 1 : 0
       seenFace = !palm && faceResult && faceResult.faceLandmarks.length > 0 ? seenFace + 1 : 0
 
-      if (!palm && !seenFace) { if (samples.length || steadySince) reset('none'); else setHint('none'); return }
+      if (!palm && !seenFace) { palmLive = 'fist'; if (samples.length || steadySince) reset('none'); else setHint('none'); return }
       const next: Mode = palm ? 'palm' : 'face'
       if (next !== current) {
         if ((next === 'palm' ? seenPalm : seenFace) < SWITCH_FRAMES) return // ignore a flicker
-        current = next; setMode(next); reset('hold')
+        current = next; setMode(next); palmLive = 'fist'; reset('hold')
       }
 
       context.fillStyle = 'rgba(255, 255, 255, .7)'
@@ -158,6 +168,12 @@ export function AutoCapture({ needed, onDone, onCancel }: { needed: number; onDo
         for (const p of handPoints) { context.beginPath(); context.arc(p.x * width, p.y * height, dot, 0, Math.PI * 2); context.fill() }
         if (palm.width / width < MIN_PALM) return reset('palm_far')
         if (palm.ratio < 0.8 || palm.ratio > 2.2) return reset('palm_tilted')
+        if (palmLive !== 'done') {
+          const reach = extension(handPoints, width, height, palm.width)
+          if (palmLive === 'fist') { if (reach < FIST) palmLive = 'open'; return setHint('fist') }
+          if (reach < OPEN) return setHint('open')
+          palmLive = 'done'
+        }
         if (now - last.at < FRAME_GAP_MS) return
         const moved = Math.hypot(palm.center.x - last.x, palm.center.y - last.y) / width
         const first = last.at === 0
@@ -197,6 +213,8 @@ export function AutoCapture({ needed, onDone, onCancel }: { needed: number; onDo
   const hints: Record<Hint, string> = {
     loading: 'Starting the camera…',
     none: 'Show your open palm or look at the camera.',
+    fist: 'Make a fist, then open your hand.',
+    open: 'Now open your hand flat.',
     many: 'Only one face may be in view.',
     palm_far: 'Move your hand closer.',
     palm_tilted: 'Hold your palm flat and facing the camera.',
@@ -213,7 +231,7 @@ export function AutoCapture({ needed, onDone, onCancel }: { needed: number; onDo
   if (status === 'denied') return <CaptureProblem message={t('Camera access was blocked. Allow the camera in your browser to check in.')} action={t('Back')} onAction={onCancel} />
   if (status === 'unavailable') return <CaptureProblem message={t('Hand and face detection could not be loaded.')} action={t('Back')} onAction={onCancel} />
   const shown: Hint = status === 'loading' ? 'loading' : hint
-  const tone: CaptureTone = shown === 'loading' ? 'loading' : shown === 'none' ? 'searching' : shown === 'hold' ? 'collecting' : 'adjust'
+  const tone: CaptureTone = shown === 'loading' ? 'loading' : shown === 'none' || shown === 'fist' || shown === 'open' ? 'searching' : shown === 'hold' ? 'collecting' : 'adjust'
   return (
     <CaptureFrame video={video} overlay={overlay} kind={mode} tone={tone} progress={count / needed} hint={t(hints[shown])}
       detail={status === 'running' && shown !== 'loading' && shown !== 'none' ? t(mode === 'palm' ? 'Palm detected' : 'Face detected') : undefined}

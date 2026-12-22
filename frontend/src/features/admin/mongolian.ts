@@ -152,6 +152,7 @@ export const adminMongolian: Record<string, string> = {
   face_consent_required: 'Нүүрний зөвшөөрөл байхгүй байна.',
   no_face: 'Нүүр олдсонгүй.',
   multiple_faces: 'Хэд хэдэн нүүр харагдаж байна.',
+  spoof_suspected: 'Зураг эсвэл дэлгэц шиг харагдаж байна. Камерт өөрийн нүүрээ шууд харуулна уу.',
   face_too_small: 'Нүүр хэт жижиг, ойртоно уу.',
   face_model_unavailable: 'Нүүр таних загвар ажиллахгүй байна.',
   error: 'Алдаа гарлаа. Дахин оролдоно уу.',

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowRight, Nfc, Hand, HeartPulse, ScanFace, Star } from 'lucide-react'
-import { useRef, type ComponentProps, type PointerEvent } from 'react'
-import { useInView } from 'motion/react'
+import { useEffect, useRef, type ComponentProps, type PointerEvent } from 'react'
+import { inView } from 'motion'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
 import { activeProducts, demoProducts } from '../../app/products'
@@ -52,9 +52,16 @@ const pointerCard = {
 
 function ProductArt({ name }: { name: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const visible = useInView(ref, { amount: 0.3 })
+  useEffect(() => {
+    const art = ref.current
+    if (!art) return
+    return inView(art, () => {
+      art.dataset.visible = 'true'
+      return () => { art.dataset.visible = 'false' }
+    }, { amount: 0.3 })
+  }, [])
   return (
-    <div ref={ref} className="solution-art" data-visible={visible} aria-hidden="true">
+    <div ref={ref} className="solution-art" aria-hidden="true">
       <div className="solution-float">
         <div className="solution-object">
           <div className="solution-face">

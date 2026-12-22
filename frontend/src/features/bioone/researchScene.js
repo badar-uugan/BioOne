@@ -206,8 +206,7 @@ export function mountResearchScene(canvas) {
   function resize() {
     const { clientWidth: width, clientHeight: height } = grid
     if (!width || !height) return
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-    renderer.setSize(width, height, false)
+    renderer.setDrawingBufferSize(width, height, Math.min(window.devicePixelRatio || 1, 1.5))
     const bounds = grid.getBoundingClientRect()
     for (const slot of slots) {
       const rect = slot.element.getBoundingClientRect()
@@ -280,7 +279,6 @@ export function mountResearchScene(canvas) {
       // This card keeps its static icon if its model could not be loaded.
     })
   }
-  resize()
 
   return () => {
     disposed = true

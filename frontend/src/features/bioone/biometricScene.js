@@ -5,13 +5,17 @@ import {
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-export async function loadSculpture(path, tiltX, height, material, signal) {
+// Keep the hero's baked meshes available while it is mounted. Each subsequent
+// scene owns its copy so its renderer can dispose it independently.
+const heroGeometry = new Map()
+
+async function bakeGeometry(path, tiltX, signal) {
   const response = await fetch(path, { signal })
   if (!response.ok) throw new Error(`Could not load ${path}`)
 
   const { scene } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '')
   scene.updateMatrixWorld(true)
-  const sculpture = new Group()
+  const geometries = []
   scene.traverse((object) => {
     if (!object.isMesh) return
 
@@ -45,8 +49,18 @@ export async function loadSculpture(path, tiltX, height, material, signal) {
     }
     geometry.setAttribute('edgeOpacity', new Float32BufferAttribute(edgeOpacity, 1))
     object.material.dispose()
-    sculpture.add(new Mesh(geometry, material))
+    geometries.push(geometry)
   })
+  return geometries
+}
+
+export async function loadSculpture(path, tiltX, height, material, signal, cacheForPage = false) {
+  const key = `${path}:${tiltX}`
+  const cached = heroGeometry.get(key)
+  const geometries = cached ?? await bakeGeometry(path, tiltX, signal)
+  if (cacheForPage && !signal.aborted) heroGeometry.set(key, geometries)
+  const sculpture = new Group()
+  for (const geometry of geometries) sculpture.add(new Mesh(cached ? geometry.clone() : geometry, material))
 
   sculpture.rotation.x = tiltX
   const bounds = new Box3().setFromObject(sculpture)
@@ -244,7 +258,7 @@ export function mountBiometricScene(canvas, onReady) {
   const pointer = new Vector2()
   const easedPointer = new Vector2()
   const uniforms = {
-    build: { value: 3 }, sweep: { value: 3 }, clock: { value: 0 }, density: { value: 1 },
+    build: { value: 3 }, sweep: { value: 3 }, clock: { value: 0 }, density: { value: 0 },
   }
   const printMap = palmPrint()
   let guides
@@ -290,15 +304,14 @@ export function mountBiometricScene(canvas, onReady) {
   }
 
   function wake() {
-    if (!frame && !disposed && visible && !lost && palm && face && !document.hidden) frame = requestAnimationFrame(paint)
+    if (!frame && !disposed && visible && !lost && uniforms.density.value && palm && face && !document.hidden) frame = requestAnimationFrame(paint)
   }
 
   function resize() {
     const { clientWidth, clientHeight } = viewport
     if (!clientWidth || !clientHeight) return
     uniforms.density.value = Math.min(window.devicePixelRatio, hoverPointer.matches ? 1.65 : 1.35)
-    renderer.setPixelRatio(uniforms.density.value)
-    renderer.setSize(clientWidth, clientHeight, false)
+    renderer.setDrawingBufferSize(clientWidth, clientHeight, uniforms.density.value)
     camera.aspect = clientWidth / clientHeight
     camera.position.z = Math.max(7.45, 10.35 / camera.aspect)
     camera.updateProjectionMatrix()
@@ -342,7 +355,7 @@ export function mountBiometricScene(canvas, onReady) {
       uniforms: { ...uniforms, hand: { value: Boolean(tiltX) }, printMap: { value: printMap } },
       vertexShader: surfaceVertex, fragmentShader: fragment, transparent: true,
     })
-    void loadSculpture(path, tiltX, height, material, controller.signal).then(sculpture => {
+    void loadSculpture(path, tiltX, height, material, controller.signal, true).then(sculpture => {
       if (disposed) {
         sculpture.traverse(object => object.geometry?.dispose())
         material.dispose()
@@ -356,7 +369,7 @@ export function mountBiometricScene(canvas, onReady) {
       scene.add(sculpture)
       if (tiltX) palm = sculpture
       else face = sculpture
-      if (palm && face) resize()
+      if (palm && face) wake()
     }).catch(() => {
       material.dispose()
       if (!disposed) onReady(false)
@@ -373,6 +386,7 @@ export function mountBiometricScene(canvas, onReady) {
       object.geometry?.dispose()
       object.material?.dispose()
     })
+    heroGeometry.clear()
     printMap.dispose()
     renderer.dispose()
   }

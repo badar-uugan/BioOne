@@ -542,7 +542,7 @@ const GradientASCII = ({
     };
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const view = { width: 1, height: 1, ratio: 1 };
+    const view = { width: 0, height: 0, ratio: 0 };
     const ramp = new Float32Array(MAX_COLORS * 3);
     const clickData = new Float32Array(MAX_CLICKS * 4);
     const clicks = [];
@@ -704,9 +704,11 @@ const GradientASCII = ({
 
     const resize = () => {
       const s = settingsRef.current;
-      view.width = Math.max(1, container.clientWidth);
-      view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      const width = Math.max(1, container.clientWidth);
+      const height = Math.max(1, container.clientHeight);
+      const ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      if (view.width === width && view.height === height && view.ratio === ratio) return;
+      Object.assign(view, { width, height, ratio });
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
       sizeTarget(
@@ -724,6 +726,7 @@ const GradientASCII = ({
     };
 
     const updateInput = dt => {
+      if (!trail.length && !clicks.length) return;
       trail.forEach(point => {
         point.age += dt;
       });
@@ -802,9 +805,9 @@ const GradientASCII = ({
     };
 
     const onPointerMove = event => {
+      if (!settingsRef.current.mouseInteraction || reduce) return;
       locate(event);
-      const s = settingsRef.current;
-      if (!pointer.inside || !s.mouseInteraction || reduce) return;
+      if (!pointer.inside) return;
       const head = trail[0];
       const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
       if (gap < TRAIL_STEP) return;
@@ -823,9 +826,9 @@ const GradientASCII = ({
     };
 
     const onPointerDown = event => {
+      if (!settingsRef.current.clickEffect || reduce) return;
       locate(event);
-      const s = settingsRef.current;
-      if (!pointer.inside || !s.clickEffect || reduce) return;
+      if (!pointer.inside) return;
       clicks.unshift({ x: pointer.x, y: pointer.y, age: 0 });
       if (clicks.length > MAX_CLICKS) clicks.pop();
       wake();

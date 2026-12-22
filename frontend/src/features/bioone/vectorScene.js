@@ -249,8 +249,7 @@ export function mountVectorScene(canvas, handlers) {
     const aspect = clientWidth / clientHeight
     vertical = aspect < 1
     current = vertical ? layouts.tall : layouts.wide
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
-    renderer.setSize(clientWidth, clientHeight, false)
+    renderer.setDrawingBufferSize(clientWidth, clientHeight, Math.min(window.devicePixelRatio, 1.75))
     camera.aspect = aspect
     camera.position.z = Math.max(current.half[1] / tan, current.half[0] / (tan * aspect))
     camera.updateProjectionMatrix()
@@ -269,6 +268,7 @@ export function mountVectorScene(canvas, handlers) {
     return index
   }
 
+  const point = new Vector3()
   function setDots(time) {
     const flowIn = clamp01(Math.min(ramp(time, 0.9, 1.6), 1 - ramp(time, 6.2, 6.6))) +
       clamp01(Math.min(ramp(time, 10.4, 10.9), 1 - ramp(time, 12.5, 13.2)))
@@ -280,7 +280,7 @@ export function mountVectorScene(canvas, handlers) {
       const outgoing = curveIndex > 1
       for (let dot = 0; dot < 6; dot += 1) {
         const progress = ((time * 0.34 + dot / 6) % 1)
-        const point = curves[curveIndex].getPoint(progress)
+        curves[curveIndex].getPoint(progress, point)
         const live = outgoing ? flowOut : flowIn
         array[write] = point.x
         array[write + 1] = point.y
@@ -340,7 +340,7 @@ export function mountVectorScene(canvas, handlers) {
   }
 
   function wake() {
-    if (!frame && !disposed && visible && loaded === 2 && !document.hidden) frame = requestAnimationFrame(paint)
+    if (!frame && !disposed && visible && curves.length && loaded === 2 && !document.hidden) frame = requestAnimationFrame(paint)
   }
 
   function restorePoster(event) {
@@ -371,7 +371,7 @@ export function mountVectorScene(canvas, handlers) {
       loaded += 1
     }))
   void Promise.all(loads).then(() => {
-    if (!disposed) resize()
+    if (!disposed) wake()
   }).catch(() => {
     if (!disposed) handlers.onReady(false)
   })

@@ -15,7 +15,8 @@ body:has(.site-shell)::after { display: none; }
 html:has(.bio-home) { overscroll-behavior-y: none; }
 .site-shell .nav { background: #fffffff7; border-bottom: 1px solid var(--line); }
 .site-shell .nav-inner { height: 70px; }
-.site-shell:has(.bio-home) { --max: 1000px; }
+/* Keep the backing surface aligned with the opaque sections while tiles rasterize. */
+.site-shell:has(.bio-home) { --max: 1000px; background-color: #060c19; }
 .site-shell:has(.bio-home) .nav-card .card-nav { max-width: var(--max); }
 .site-shell .brand { font-size: 24px; font-weight: 700; }
 .site-shell .brand-mark { color: #1f58de; }

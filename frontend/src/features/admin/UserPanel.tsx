@@ -10,7 +10,7 @@ import { useAdminLanguage } from './i18n'
 import { dateTime, initials } from './format'
 
 const universities: { id: University; label: string }[] = [
-  { id: 'num', label: 'NUM' }, { id: 'muls', label: 'MULS' }, { id: 'must', label: 'MUST' },
+  { id: 'num', label: 'NUM' }, { id: 'ufe', label: 'UFE' }, { id: 'muls', label: 'MULS' }, { id: 'must', label: 'MUST' },
 ]
 
 function PanelSkeleton() {

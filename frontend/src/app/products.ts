@@ -8,8 +8,6 @@ const features = [B1Pay, B1Attend]
 export const products = features.map(({ product }) => product)
 export const productRoutes = features.map(({ route }) => route)
 
-export const activeProducts = [B1Pay.product, B1Attend.product]
+/** The four live solutions, in the order they are shown everywhere. */
+export const solutions = [B1Pay.product, passProduct, B1Attend.product, careProduct]
 export const futureProducts: { name: string; category: string; summary: string; status: string; icon: never; tone: string }[] = []
-
-/** B1Pass is live as a demo, but it is not a registration service yet (no backend membership), so it is listed apart from activeProducts. */
-export const demoProducts = [passProduct, careProduct]

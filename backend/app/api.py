@@ -27,7 +27,7 @@ Service = Literal["b1pay", "b1attend"]
 
 
 class AttendProfile(BaseModel):
-    university: Literal["num", "muls", "must"]
+    university: Literal["num", "ufe", "muls", "must"]
     student_id: str
     program: str = Field(min_length=2, max_length=80)
 

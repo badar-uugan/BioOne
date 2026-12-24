@@ -12,7 +12,9 @@
 .login-fields { display: grid; gap: 16px; }
 .login-forgot { justify-self: end; margin-top: -8px; font-size: .86rem; color: var(--rg-blue); text-decoration: none; font-weight: 500; }
 .login-forgot:hover, .login-forgot:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-.login-submit { width: 100%; min-height: 48px; justify-content: center; }
+/* As wide as the fields, the label and its icon together in the middle (the button's own padding and icon place are for a short pill). */
+.login-submit { width: 100%; justify-content: center; padding-inline: 12px 0 !important; }
+.login-submit > [data-glass-drop] { position: static; margin-left: -6px; }
 .login-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; padding-top: 20px; border-top: 1px solid var(--rg-line); color: var(--rg-muted); font-size: .92rem; }
 .login-foot a { color: var(--rg-blue); font-weight: 600; text-decoration: none; }
 .login-foot a:hover, .login-foot a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }

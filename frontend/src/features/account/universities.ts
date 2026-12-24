@@ -1,9 +1,10 @@
 // Universities B1Attend accepts, and the shape of each one's student ID.
 // Every school numbers students differently, so the ID is checked against the chosen university.
 // CONFIRMED by the team (2026-12-03): МУИС = 2-digit year + "B1NUM" + 4 digits (e.g. 24B1NUM2065);
-// ХААИС = 7 digits. GUESS: ШУТИС format is not confirmed yet, so it only gets a loose check.
+// ХААИС = 7 digits. GUESS: the ШУТИС and СЭЗИС formats are not confirmed yet, so they only get a loose check.
+// (СЭЗИС example 202012345 is the one its own site shows on the student registration check.)
 
-export type UniversityId = 'num' | 'muls' | 'must'
+export type UniversityId = 'num' | 'ufe' | 'muls' | 'must'
 
 export type University = {
   id: UniversityId
@@ -29,6 +30,9 @@ function meaningful(digits: string) {
   return !(digits.length >= 4 && (ascending.includes(digits) || descending.includes(digits)))
 }
 
+/** GUESS until the team confirms a school's real format: letters and digits, 6–12 long, at least 4 digits. */
+const looseCode = (id: string) => /^[A-Z0-9]{6,12}$/.test(id) && (id.match(/\d/g)?.length ?? 0) >= 4 && meaningful(id.replace(/\D/g, ''))
+
 export const universities: University[] = [
   {
     id: 'num',
@@ -41,6 +45,15 @@ export const universities: University[] = [
       const match = /^(\d{2})B1NUM(\d{4})$/.exec(id)
       return Boolean(match && plausibleYear(match[1]) && meaningful(match[2]))
     },
+  },
+  {
+    id: 'ufe',
+    short: 'СЭЗИС',
+    name: 'Санхүү Эдийн Засгийн Их Сургууль',
+    example: '202012345',
+    rule: 'Student code from your UFE card, e.g. 202012345.',
+    confirmed: false,
+    check: looseCode,
   },
   {
     id: 'muls',
@@ -58,8 +71,7 @@ export const universities: University[] = [
     example: 'B241234567',
     rule: 'Student code from your MUST card (format not confirmed yet).',
     confirmed: false,
-    // GUESS until the team confirms the real MUST format: letters and digits, 6–12 long, at least 4 digits.
-    check: id => /^[A-Z0-9]{6,12}$/.test(id) && (id.match(/\d/g)?.length ?? 0) >= 4 && meaningful(id.replace(/\D/g, '')),
+    check: looseCode,
   },
 ]
 

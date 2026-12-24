@@ -3,13 +3,14 @@ import { useEffect, useRef, type ComponentProps, type PointerEvent } from 'react
 import { inView } from 'motion'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../app/language'
-import { activeProducts, demoProducts } from '../../app/products'
+import { solutions } from '../../app/products'
 import AnimatedContent from '../../components/AnimatedContent'
 import BlurText from '../../components/BlurText'
 import GradientASCII from '../../components/GradientASCII'
 import { LazyOnView } from '../../shared/LazyOnView'
 import { HeroBiometrics } from './HeroBiometrics'
 import { ResearchCards } from './ResearchCards'
+import { useSession } from '../b1pay/data/accounts'
 import { Everyday } from './Everyday'
 import { VectorExplainer } from './sections/VectorExplainer'
 import './home.css'
@@ -106,6 +107,9 @@ function ProductArt({ name }: { name: string }) {
 export function Home() {
   const { t, language } = useLanguage()
   const mn = language === 'mn'
+  // Signing in lands here, so an account holder is offered their solutions instead of a second registration.
+  const signedIn = Boolean(useSession()?.account)
+  const account = signedIn ? { to: '/profile#services', label: mn ? 'Миний шийдлүүд' : 'My solutions' } : { to: '/register', label: t('Register') }
   return <div className="bio-home">
     <section className="intro-stage" aria-labelledby="intro-heading">
       <div className="intro-ascii" aria-hidden="true">
@@ -123,7 +127,7 @@ export function Home() {
               : 'BioOne uses an ordinary camera to recognize your palmprint and face. Pay, mark attendance, enter events and check in at the clinic.'}</p>
             <div className="intro-actions">
               <Link className="action-outline" to="/#solutions">{t('Explore solutions')} <ArrowDown size={16} aria-hidden="true" /></Link>
-              <Link className="action-solid" to="/register">{t('Register')} <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link className="action-solid" to={account.to}>{account.label} <ArrowRight size={17} aria-hidden="true" /></Link>
             </div>
           </AnimatedContent>
           <HeroBiometrics />
@@ -154,7 +158,7 @@ export function Home() {
           <h2 id="solutions-heading">{t('Solutions')}</h2>
         </AnimatedContent>
         <AnimatedContent className="core-grid" distance={32} scale={0.97} stagger={0.09} threshold={0.08} duration={0.75}>
-          {[...activeProducts, ...demoProducts].map(({ name, path, category, summary }) => (
+          {solutions.map(({ name, path, category, summary }) => (
             <Link key={path} to={path} className="glass-card core-card" data-product={name} {...pointerCard}>
               <div className="core-copy">
                 <p className="core-category">{t(category)}</p>
@@ -174,11 +178,11 @@ export function Home() {
     <section className="home-cta" aria-labelledby="home-cta-heading">
       <div className="container">
         <AnimatedContent distance={18} duration={0.55}>
-          <h2 id="home-cta-heading">{t('Try it, or open an account.')}</h2>
-          <p>{t('The demo POS uses a demo wallet with fictional money. Registering creates one BioOne account; you choose which services to turn on.')}</p>
+          <h2 id="home-cta-heading">{signedIn ? (mn ? 'Одоо туршиж үзээрэй.' : 'Now try it.') : t('Try it, or open an account.')}</h2>
+          <p>{signedIn ? (mn ? 'Demo POS дээр алга эсвэл нүүрээрээ төлж үзээрэй. Хэтэвчний мөнгө зохиомол.' : 'Pay at the demo POS with your palm or face. The wallet money is fictional.') : t('The demo POS uses a demo wallet with fictional money. Registering creates one BioOne account; you choose which services to turn on.')}</p>
           <div className="home-cta-actions">
             <Link className="action-solid" to="/b1pay/demo-pos">{t('Try the demo POS')} <ArrowRight size={17} aria-hidden="true" /></Link>
-            <Link className="action-outline" to="/register">{t('Register')}</Link>
+            <Link className="action-outline" to={account.to}>{account.label}</Link>
           </div>
         </AnimatedContent>
       </div>

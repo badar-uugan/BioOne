@@ -44,13 +44,7 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 .intro-text { position: relative; z-index: 1; padding-block: 30px; }
 .intro-visual { position: relative; min-width: 0; height: clamp(420px, 43vw, 615px); }
 .intro-model { position: absolute; inset: 0 -10% 0 -6%; }
-.intro-model > :is(canvas, img) { position: absolute; inset: 0; width: 100%; height: 100%; }
-.intro-art {
-  object-fit: contain;
-  mix-blend-mode: screen;
-  filter: invert(1) hue-rotate(185deg) saturate(1.8) brightness(1.8);
-  mask-image: radial-gradient(ellipse 56% 52%, #000 56%, transparent 100%);
-}
+.intro-model > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .intro-pause {
   position: absolute;
   bottom: 5%;
@@ -79,7 +73,7 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 .intro-text h1 em {
   display: block;
   font-style: normal;
-  color: #a0caff;
+  color: inherit;
   padding-bottom: .08em;
 }
 .intro-summary { max-width: 40ch; color: #becce4; font-size: clamp(16px, 1.34vw, 19px); line-height: 1.6; text-wrap: pretty; }
@@ -170,7 +164,8 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
 @media (forced-colors: active) {
   .intro-text h1 em { color: CanvasText; }
 }
-.home-cta { position: relative; background: #060c19; color: #f3f7ff; padding-block: clamp(40px, 6vw, 80px); text-align: center; }
+/* Overlaps by 1px: the section above ends on a fraction of a pixel and would leave a light seam. */
+.home-cta { position: relative; margin-top: -1px; background: linear-gradient(#060c19 2px, transparent 40%); color: #f3f7ff; padding-block: clamp(40px, 6vw, 80px); text-align: center; }
 .home-cta h2 { margin: 0 0 12px; }
 .home-cta p { max-width: 52ch; margin: 0 auto; color: #cad9ef; font-size: clamp(14px, 1.3vw, 16px); line-height: 1.55; text-wrap: pretty; }
 .home-cta-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
@@ -565,3 +560,11 @@ html:has(.bio-home) { overscroll-behavior-y: none; }
   .home-cta-actions { flex-direction: column; align-items: stretch; max-width: 356px; margin-inline: auto; gap: 10px; }
   .home-cta-actions a { flex: none; width: 100%; min-height: 50px; padding-inline: 18px; font-size: 15px; white-space: nowrap; }
 }
+
+/* One Aurora rises from the page end behind both the closing call to action and the footer (Footer in Shell.tsx).
+   The sections above are opaque, so the part that reaches past the call to action stays hidden. */
+.site-shell:has(.bio-home) .site-main { position: relative; z-index: 1; }
+.site-shell:has(.bio-home) .footer { --footer-muted: #d3e0f5; --footer-line: #ffffff2e; position: relative; overflow: visible; border-top-color: transparent; background: none; }
+.site-shell:has(.bio-home) .footer > .container { position: relative; }
+.site-shell:has(.bio-home) .footer-col a span { color: inherit; }
+.footer-aurora { position: absolute; inset: -380px 0 0; pointer-events: none; }

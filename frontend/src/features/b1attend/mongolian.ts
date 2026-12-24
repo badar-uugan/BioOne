@@ -242,6 +242,7 @@ export const b1attendMongolian: Record<string, string> = {
   'e.g. Б. Номин': 'жишээ нь Б. Номин',
   'Choose your university.': 'Их сургуулиа сонгоно уу.',
   'Entry year + B1NUM + 4 digits, e.g. 24B1NUM2065.': 'Элссэн он + B1NUM + 4 оронтой тоо. Жишээ нь: 24B1NUM2065.',
+  'Student code from your UFE card, e.g. 202012345.': 'СЭЗИС-ийн оюутны код. Жишээ нь: 202012345.',
   'Exactly 7 digits, e.g. 2412345.': 'Яг 7 оронтой тоо. Жишээ нь: 2412345.',
   'Student code from your MUST card (format not confirmed yet).': 'ШУТИС-ийн оюутны үнэмлэх дээрх код (формат хараахан батлагдаагүй).',
   'Enter the student name.': 'Оюутны нэрийг оруулна уу.',

@@ -5,7 +5,7 @@ export const product = {
   name: 'B1Care',
   path: '/b1care',
   category: 'Clinic check-in and records',
-  summary: 'Book a visit and check in at the clinic with your palm and face. No paperwork.',
+  summary: 'Book a visit and check in at the clinic with your palm or face. No paperwork.',
   tagline: 'Your Identity. Connected Healthcare.',
   description: 'B1Care connects booking, check-in, the doctor’s queue and your visit history. The biometric only confirms who you are; it never diagnoses and it never opens your records by itself.',
   icon: HeartPulse,

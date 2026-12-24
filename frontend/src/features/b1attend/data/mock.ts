@@ -8,7 +8,7 @@ export type Modality = 'palm' | 'face'
 /** lecture / lab / seminar: each has its own attendance (backend class_sessions.kind). */
 export type SessionKind = 'lecture' | 'lab' | 'seminar'
 export const SESSION_KINDS: SessionKind[] = ['lecture', 'lab', 'seminar']
-export type UniversityId = 'num' | 'muls' | 'must'
+export type UniversityId = 'num' | 'ufe' | 'muls' | 'must'
 
 export type AttendanceRecord = {
   status: Status

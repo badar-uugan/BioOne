@@ -16,7 +16,7 @@ export type B1attendSession = {
   name: string
   email: string
   teacherId?: string // demo teacher id (T-01 …) whose classes are shown
-  university?: string // student's university (num / muls / must): decides which classes they see
+  university?: string // student's university (num / ufe / muls / must): decides which classes they see
   studentId?: string // roster id (e.g. 23B1NUM1047 … or a linked real account)
   userId?: string // backend user id, real accounts only
   enrolled: Modality[]

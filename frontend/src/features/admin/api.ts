@@ -47,7 +47,7 @@ export type UserRow = {
   role: 'user' | 'admin'; created_at: string; services: string[]; university: string | null; student_id: string | null
   palm_enrolled: boolean; face_enrolled: boolean
 }
-export type University = 'num' | 'muls' | 'must'
+export type University = 'num' | 'ufe' | 'muls' | 'must'
 export type UserDetail = {
   id: string; full_name: string; username: string; email: string | null; phone: string | null; status: UserRow['status']; role: UserRow['role']
   created_at: string; services: string[]

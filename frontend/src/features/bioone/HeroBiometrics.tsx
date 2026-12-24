@@ -37,12 +37,11 @@ export function HeroBiometrics() {
       <div className="intro-model" role="img" aria-label={language === 'mn'
         ? 'Алганы үндсэн хээ, нүүрний 2D дүрсэн дээрх нүд, хамар, амны байрлалыг харуулсан жишээ'
         : 'Illustration of palm creases and the relative positions of the eyes, nose and mouth in a 2D image'}>
-        {scene !== 'ready' && <img className="intro-art" src="/art/biometric-study.jpg" alt="" width={1536} height={1024} />}
         <canvas ref={canvas} aria-hidden="true" />
-        <div className="intro-captions" aria-hidden="true">
+        {scene !== 'fallback' && <div className="intro-captions" aria-hidden="true">
           <span>{language === 'mn' ? 'Алганы хээ' : 'Palmprint'}</span>
           <span>{language === 'mn' ? 'Нүүр таних' : 'Face recognition'}</span>
-        </div>
+        </div>}
       </div>
       {scene === 'ready' && (
         <button type="button" className="intro-pause" aria-label={label} title={label} onClick={() => {

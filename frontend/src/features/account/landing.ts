@@ -1,6 +1,4 @@
-type Service = 'b1pay' | 'b1attend'
-
-/** Where this account lands: the page it came from, else the product it came from, else the first service it has. */
+/** Where this account lands: the page it came from, else the product it came from, else the BioOne home page. */
 export function landingFor(services: string[], next: string | null, from: string | null): string {
   if (next) {
     const product = next.split('/')[1]
@@ -10,8 +8,6 @@ export function landingFor(services: string[], next: string | null, from: string
     return '/profile'
   }
   if (from === 'b1pass' || from === 'b1care') return `/${from}/dashboard`
-  const origin: Service | null = from === 'b1pay' || from === 'b1attend' ? from : null
-  if (origin && services.includes(origin)) return `/${origin}/dashboard`
-  const first = (['b1pay', 'b1attend'] as const).find(service => services.includes(service))
-  return first ? `/${first}/dashboard` : '/profile'
+  if ((from === 'b1pay' || from === 'b1attend') && services.includes(from)) return `/${from}/dashboard`
+  return '/'
 }

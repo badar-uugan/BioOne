@@ -10,18 +10,18 @@ const ParticleRays = lazy(() => import('../../components/ParticleRays'))
 const examples = [
   {
     name: 'B1Pay', image: 'pay',
-    mn: ['Кофе шопод', 'Кофеныхоо төлбөрийг алга, нүүрээрээ баталгаажуулна.'],
-    en: ['At a café', 'Confirm your coffee payment with your palm and face.'],
-  },
-  {
-    name: 'B1Attend', image: 'attend',
-    mn: ['Хичээлдээ орохдоо', 'Ангийн үүдэнд камер руу хараад ирцээ бүртгүүлнэ.'],
-    en: ['Before class', 'Look at the camera by the classroom door to record your attendance.'],
+    mn: ['Кофе шопод', 'Кофеныхоо төлбөрийг алга эсвэл нүүрээрээ баталгаажуулна.'],
+    en: ['At a café', 'Confirm your coffee payment with your palm or face.'],
   },
   {
     name: 'B1Pass', image: 'pass',
     mn: ['Тоглолтын үүдэнд', 'Тасалбараа утаснаасаа хайлгүй, алгаа харуулаад нэвтэрнэ.'],
     en: ['At a concert', 'Show your palm at the gate to check your ticket without taking out your phone.'],
+  },
+  {
+    name: 'B1Attend', image: 'attend',
+    mn: ['Хичээлдээ орохдоо', 'Ангийн үүдэнд камер руу хараад ирцээ бүртгүүлнэ.'],
+    en: ['Before class', 'Look at the camera by the classroom door to record your attendance.'],
   },
   {
     name: 'B1Care', image: 'care',

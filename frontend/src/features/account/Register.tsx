@@ -1,3 +1,5 @@
+import { GlassActionButton } from '../../components/liquid-glass/glass-action-button'
+import { useWaveNavigate } from './useWaveNavigate'
 import { SiteBackdrop } from '../../shared/SiteBackdrop'
 import { Checkbox } from 'glisse'
 import 'glisse/styles.css'
@@ -25,8 +27,8 @@ type Extra = 'b1pass' | 'b1care'
 type Choice = Service | Extra
 const choices: { id: Choice; name: string; icon: typeof Wallet; summary: string; adds?: string }[] = [
   { id: 'b1pay', name: 'B1Pay', icon: Wallet, summary: 'Pay with biometrics', adds: '' },
-  { id: 'b1attend', name: 'B1Attend', icon: GraduationCap, summary: 'Record class attendance', adds: '' },
   { id: 'b1pass', name: 'B1Pass', icon: TicketCheck, summary: 'Tickets and memberships', adds: '' },
+  { id: 'b1attend', name: 'B1Attend', icon: GraduationCap, summary: 'Record class attendance', adds: '' },
   { id: 'b1care', name: 'B1Care', icon: HeartPulse, summary: 'Clinic visits and appointments', adds: '' },
 ]
 type Step = 'services' | 'details' | 'consent' | 'reauth' | 'palm' | 'face' | 'done'
@@ -132,6 +134,7 @@ export function Register() {
   const [faceAttempt, setFaceAttempt] = useState(0)
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
+  const { button: finishButton, waveTo } = useWaveNavigate()
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState('')
   const [palmAttempt, setPalmAttempt] = useState(0)
@@ -144,7 +147,9 @@ export function Register() {
   const index = steps.indexOf(step)
   const waitUntil = only && me ? me.biometric_next_change?.[only] ?? null : null
   const fail = (code: string) => { setErrorCode(code); setError(errorText[code] ?? 'Something went wrong. Try again.') }
-  const loginPath = enrollFor === 'b1attend' || services.includes('b1attend') ? '/b1attend/login' : '/b1pay/login'
+  // Only a register opened from a product signs in to that product; otherwise sign-in lands on the home page.
+  const origin = enrollFor ?? params.get('service')
+  const loginPath = origin === 'b1pay' || origin === 'b1attend' ? `/${origin}/login` : '/login'
 
   // Errors sit at the top of the step; bring them into view once the step has animated in.
   useEffect(() => {
@@ -238,11 +243,13 @@ export function Register() {
     setFaceSaved(true)
   }
 
-  // Registration done: sign the new account in with the password just chosen, then the home page.
+  // Registration done: sign the new account in with the password just chosen. Rejects when that fails, so the button never shows success.
   async function finishRegistration() {
     setBusy(true)
     const result = await apiLogin(form.username, form.password)
-    navigate(result.ok ? '/' : '/login', { state: result.ok ? { hubOnboarding: true } : undefined })
+    if (result.ok) return waveTo('/', { state: { hubOnboarding: true } })
+    navigate('/login')
+    throw new Error(result.reason)
   }
 
   const markBlurred = (key: keyof Form) => setBlurred(b => (b[key] ? b : { ...b, [key]: true }))
@@ -258,7 +265,7 @@ export function Register() {
       </label>
     )
   }
-  const back = (to: Step) => <button type="button" className="btn btn-secondary" onClick={() => go(to)}><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</button>
+  const back = (to: Step) => <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => go(to)}><ArrowLeft size={16} aria-hidden="true" /> {t('Back')}</button>
   const errorBox = error && (
     <p className="register-error" role="alert">
       <TriangleAlert size={16} aria-hidden="true" /> {t(error)}
@@ -321,20 +328,26 @@ export function Register() {
         {services.includes('b1pay') && (
           <motion.div key="b1pay" className="form-section form-b1pay" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <h3>B1Pay <span>{t('Wallet')}</span></h3>
-            <p className="form-note">{t('A demo wallet with fictional money is created. Payments need your palm, your face and your confirmation at the POS.')}</p>
+            <p className="form-note">{t('A demo wallet with fictional money. Pay at the POS with your palm or face.')}</p>
             <div className="form-row pin-pair">
               <PinInput label="Wallet PIN" value={form.pin} onChange={v => setForm(f => ({ ...f, pin: v }))} onBlur={() => markBlurred('pin')}
-                error={touched || blurred.pin ? errors.pin : undefined} hint="4 digits. Asked at the POS for large payments." />
+                error={touched || blurred.pin ? errors.pin : undefined} hint="4 digits. Asked for large payments." />
               <PinInput label="Confirm PIN" value={form.pinConfirm} onChange={v => setForm(f => ({ ...f, pinConfirm: v }))} onBlur={() => markBlurred('pinConfirm')}
                 error={touched || blurred.pinConfirm ? errors.pinConfirm : undefined} enterKeyHint="done" />
             </div>
+          </motion.div>
+        )}
+        {extras.includes('b1pass') && (
+          <motion.div key="b1pass" className="form-section form-b1pass" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <h3>B1Pass <span>{t('Tickets')}</span></h3>
+            <p className="form-note form-note-ok"><CheckCircle2 size={16} aria-hidden="true" /> {t('Tickets are paid from your B1Pay wallet and kept in B1Pass.')}</p>
           </motion.div>
         )}
         {services.includes('b1attend') && (
           <motion.div key="b1attend" className="form-section form-b1attend" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <h3>B1Attend <span>{t('Student')}</span></h3>
             <label className={`register-field${touched && errors.university ? ' has-error' : ''}`}>
-              {t('University')}
+              <span>{t('University')}</span>
               <select name="university" value={form.university} aria-invalid={Boolean(touched && errors.university)}
                 onChange={e => setForm(f => ({ ...f, university: e.target.value }))}>
                 <option value="" disabled>{t('Choose your university')}</option>
@@ -348,7 +361,7 @@ export function Register() {
                 placeholder: findUniversity(form.university)?.example ?? '',
               }, findUniversity(form.university)?.rule ?? 'Choose your university first.')}
               <label className="register-field">
-                {t('Program')}
+                <span>{t('Program')}</span>
                 <select value={form.program} onChange={set('program')}>
                   {programGroups.map(g => (
                     <optgroup key={g.group} label={t(g.group)}>
@@ -358,12 +371,6 @@ export function Register() {
                 </select>
               </label>
             </div>
-          </motion.div>
-        )}
-        {extras.includes('b1pass') && (
-          <motion.div key="b1pass" className="form-section form-b1pass" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <h3>B1Pass <span>{t('Tickets')}</span></h3>
-            <p className="form-note form-note-ok"><CheckCircle2 size={16} aria-hidden="true" /> {t('Your passes are collected in your B1Pass wallet automatically. Tickets are paid from your B1Pay wallet.')}</p>
           </motion.div>
         )}
         {extras.includes('b1care') && (
@@ -385,13 +392,13 @@ export function Register() {
               ))}
             </fieldset>
             <label className="register-field">
-              {t('Blood type (optional)')}
+              <span>{t('Blood type (optional)')}</span>
               <select name="bloodType" value={form.bloodType} onChange={set('bloodType')}>
                 <option value="">{t('Not sure / fill in later')}</option>
                 {BLOOD_TYPES.map(b => <option key={b} value={b}>{b.replace('-', '−')}</option>)}
               </select>
             </label>
-            <p className="form-note form-note-ok"><ShieldCheck size={16} aria-hidden="true" /> {t('A demo health profile. You can add more details later, in your B1Care portal. Nothing medical is asked here.')}</p>
+            <p className="form-note form-note-ok"><ShieldCheck size={16} aria-hidden="true" /> {t('A demo profile. You can add more later in B1Care.')}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -493,7 +500,12 @@ export function Register() {
     </>
     footer = <>
       {only === 'face' ? <span /> : back('palm')}
-      <button type="button" className="btn btn-primary" disabled={!faceSaved || busy} onClick={() => void (enrollFor ? finishEnrollment() : finishRegistration())}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
+      {enrollFor
+        ? <button type="button" className="btn btn-primary" disabled={!faceSaved || busy} onClick={() => void finishEnrollment()}>{t('Finish')} <ArrowRight size={16} aria-hidden="true" /></button>
+        : <GlassActionButton ref={finishButton} joined size="lg" material="tinted" className="bg-[#0a6cff] text-white" disabled={!faceSaved}
+            pendingLabel={t('Registering…')} successLabel={t('Success')} onAction={finishRegistration}>
+            {t('Finish')}
+          </GlassActionButton>}
     </>
   } else {
     body = <div className="register-done" role="status">
@@ -532,7 +544,7 @@ export function Register() {
             {body}
           </motion.div>
         </AnimatePresence>
-        {step === 'services' && <p className="register-signin">{t('Already have an account?')} <Link to={`/${services[0] ?? 'b1pay'}/login`}>{t('Log in')}</Link></p>}
+        {step === 'services' && <p className="register-signin">{t('Already have an account?')} <Link to={loginPath}>{t('Log in')}</Link></p>}
         {footer && <div className="register-footer">{footer}</div>}
       </div>
     </section>

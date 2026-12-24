@@ -76,8 +76,8 @@ export function NavActions({ current, showLanguage = true }: { current?: 'b1pay'
     <>
       <div className="product-sheet-grid">
         {tile('b1pay', 'B1Pay', t('Payment'), <Wallet size={22} />, '#6c9cff', '/b1pay/dashboard')}
-        {tile('b1attend', 'B1Attend', t('Class attendance'), <GraduationCap size={22} />, '#46d193', '/b1attend/dashboard')}
         {tile('b1pass', 'B1Pass', t('Tickets'), <TicketCheck size={22} />, '#f0c04a', '/b1pass/dashboard')}
+        {tile('b1attend', 'B1Attend', t('Class attendance'), <GraduationCap size={22} />, '#46d193', '/b1attend/dashboard')}
         {tile('b1care', 'B1Care', t('Health'), <HeartPulse size={22} />, '#f0646f', '/b1care/dashboard')}
       </div>
       <button type="button" className="product-sheet-add" onClick={() => go('/profile#services')}><Plus size={16} aria-hidden="true" />{t('Add a solution')}</button>

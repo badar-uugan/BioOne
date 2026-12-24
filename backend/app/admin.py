@@ -195,7 +195,7 @@ def get_user(user_id: UUID, request: Request):
 
 
 class StudentPatch(BaseModel):
-    university: Literal["num", "muls", "must"]
+    university: Literal["num", "ufe", "muls", "must"]
     student_id: str
     program: str = Field(min_length=2, max_length=80)
 

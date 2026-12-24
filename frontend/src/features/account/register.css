@@ -171,6 +171,7 @@
 .pin-cell.is-active { border-color: var(--rg-blue); box-shadow: 0 0 0 3px #194ed233; }
 .has-error .pin-cell { border-color: #c2412b; }
 .register-field .pin-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; border: 0; padding: 0; min-height: 0; background: transparent; }
+.pin-row .pin-toggle { margin: 0; }
 .pin-toggle { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #6b7686; cursor: pointer; }
 .pin-toggle:hover { background: #00000008; color: #1f2a3a; }
 .pin-toggle:focus-visible { outline: 2px solid var(--rg-blue); outline-offset: 1px; }
@@ -180,7 +181,8 @@
 @media (max-width: 559px) {
   .pin-row { gap: .6rem; }
   .pin-boxes { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
-  .pin-cell { height: 50px; font-size: 1.1rem; }
+  .pin-cell { height: 46px; font-size: 1.1rem; }
+  .pin-pair .pin-field:last-child:not(.has-error) > small { display: none; }
 }
 
 /* Profile photo (account/Profile.tsx) */
@@ -337,3 +339,28 @@
 .with-ascii .form-b1attend h3 span { color: #7fe0b8; border-color: rgb(52 195 143 / 42%); }
 .with-ascii .form-b1pass h3 span { color: #f5d98a; border-color: rgb(245 197 24 / 40%); }
 .with-ascii .form-b1care .form-care-icon { color: #f4727f; border-color: rgb(244 114 127 / 42%); }
+.registration.with-ascii .btn-secondary:disabled { background: rgb(255 255 255 / 8%); color: #f3f7ff; opacity: .45; }
+/* Action Button (components/liquid-glass): the global `* { box-sizing }` beats its Tailwind class and clips the label,
+   and the light disabled-button rule above beats its own colour. */
+[data-glass-host] .box-content { box-sizing: content-box; }
+.registration.with-ascii [data-glass-host]:disabled { background: revert-layer; color: #fff; }
+/* Details step: notes are small print, not paragraphs, and every field is one height. */
+.registration .form-section .form-note { margin: 0; font-size: .84rem; line-height: 1.45; }
+.form-section .dp-field { height: 48px; }
+/* The browser draws its select arrow against the edge; ours sits inside the padding. */
+.with-ascii .register-field select {
+  appearance: none; padding-right: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239fb0cc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .85rem center;
+}
+@media (max-width: 560px) {
+  /* The choices as buttons in one row (two on the narrowest phones) instead of loose radios. */
+  .registration .form-radios { gap: .4rem; }
+  .registration .form-radios label { flex: 1 1 auto; justify-content: center; padding-inline: .3rem; border: 1px solid rgb(255 255 255 / 16%); border-radius: 11px; background: rgb(255 255 255 / 6%); font-size: .86rem; }
+  .registration .form-radios i { display: none; }
+  .registration .form-radios label.is-on { border-color: #f4727f; background: rgb(244 114 127 / 20%); font-weight: 600; }
+  .registration .form-radios label:has(input:focus-visible) { outline: 3px solid rgb(244 114 127 / 45%); outline-offset: 2px; }
+}
+/* Errors must read on the dark ground. */
+.with-ascii .register-field .field-error, .with-ascii .dp-error { color: #ff9c8f; }
+.with-ascii .register-field.has-error :is(input, select, .pin-cell), .with-ascii .dp.has-error .dp-field { border-color: #e5705f; }

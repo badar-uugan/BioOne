@@ -20,8 +20,8 @@ import './account.css'
 type ServiceId = 'b1pay' | 'b1attend' | 'b1pass' | 'b1care'
 const SERVICES: { id: ServiceId; name: string; summary: string; icon: typeof Wallet; tone: string }[] = [
   { id: 'b1pay', name: 'B1Pay', summary: 'Pay with biometrics', icon: Wallet, tone: '#194ed2' },
-  { id: 'b1attend', name: 'B1Attend', summary: 'Record class attendance', icon: GraduationCap, tone: '#0f8a7e' },
   { id: 'b1pass', name: 'B1Pass', summary: 'Tickets and memberships', icon: TicketCheck, tone: '#b8860b' },
+  { id: 'b1attend', name: 'B1Attend', summary: 'Record class attendance', icon: GraduationCap, tone: '#0f8a7e' },
   { id: 'b1care', name: 'B1Care', summary: 'Clinic visits and appointments', icon: HeartPulse, tone: '#d62839' },
 ]
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
@@ -262,7 +262,7 @@ function AddService({ id, onDone }: { id: ServiceId; onDone: (next: Profile) => 
     <form className="svc-form" onSubmit={e => void submit(e)} noValidate>
       {id === 'b1pay' && (
         <div className="pin-pair">
-          <PinInput label={t('Wallet PIN')} value={f.pin} onChange={v => setF(x => ({ ...x, pin: v }))} hint={t('4 digits. Asked at the POS for large payments.')} />
+          <PinInput label={t('Wallet PIN')} value={f.pin} onChange={v => setF(x => ({ ...x, pin: v }))} hint={t('4 digits. Asked for large payments.')} />
           <PinInput label={t('Confirm PIN')} value={f.pinConfirm} onChange={v => setF(x => ({ ...x, pinConfirm: v }))} enterKeyHint="done"
             error={bad('pin') ? t('Set a 4-digit PIN that is not a simple sequence.') : undefined} />
         </div>
@@ -313,7 +313,7 @@ function AddService({ id, onDone }: { id: ServiceId; onDone: (next: Profile) => 
               {BLOOD_TYPES.map(b => <option key={b} value={b}>{b.replace('-', '−')}</option>)}
             </select>
           </label>
-          <p className="form-note form-note-ok"><ShieldCheck size={16} aria-hidden="true" /> {t('A demo health profile. You can add more details later, in your B1Care portal. Nothing medical is asked here.')}</p>
+          <p className="form-note form-note-ok"><ShieldCheck size={16} aria-hidden="true" /> {t('A demo profile. You can add more later in B1Care.')}</p>
         </>
       )}
       {needsConsent && (

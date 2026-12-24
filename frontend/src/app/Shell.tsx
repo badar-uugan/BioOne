@@ -1,16 +1,19 @@
 import { useLanguage } from './language'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, ChevronDown, Cpu, Globe, GraduationCap, PlayCircle, HeartPulse, House, LayoutGrid, ScanLine, Stethoscope, TicketCheck, Wallet, Workflow } from 'lucide-react'
+import { LazyOnView } from '../shared/LazyOnView'
 import CardNav, { type CardNavItem } from '../components/CardNav'
 import { registrationLink } from '../features/account/registration'
 import { useSession } from '../features/b1pay/data/accounts'
 import { useB1attendSession } from '../features/b1attend/data/auth'
 import { NavActions } from '../shared/NavActions'
 import { BrandContent, Logo } from '../shared/Logo'
-import { activeProducts, demoProducts, products } from './products'
+import { solutions as allSolutions } from './products'
 import { ProductName } from '../shared/ProductName'
+
+const Aurora = lazy(() => import('../shared/Aurora'))
 
 const titles: Record<string, string> = {
   '/': 'Payments and attendance with your palm or face',
@@ -137,8 +140,8 @@ function DesktopNav({ wide }: { wide: boolean }) {
       description: t('Your everyday services.'),
       links: [
         { label: 'B1Pay', href: '/b1pay', active: currentLink === '/b1pay', content: row(<Wallet size={size} />, 'B1Pay', 'pay') },
-        { label: 'B1Attend', href: '/b1attend', active: currentLink === '/b1attend', content: row(<GraduationCap size={size} />, 'B1Attend', 'attend') },
         { label: 'B1Pass', href: '/b1pass', active: currentLink === '/b1pass', content: row(<TicketCheck size={size} />, 'B1Pass', 'pass') },
+        { label: 'B1Attend', href: '/b1attend', active: currentLink === '/b1attend', content: row(<GraduationCap size={size} />, 'B1Attend', 'attend') },
         { label: 'B1Care', href: '/b1care', active: currentLink === '/b1care', content: row(<HeartPulse size={size} />, 'B1Care', 'care') },
       ],
     },
@@ -147,8 +150,8 @@ function DesktopNav({ wide }: { wide: boolean }) {
       description: t('Try BioOne for real.'),
       links: [
         { label: t('Demo POS'), href: '/b1pay/demo-pos', active: currentLink === '/b1pay/demo-pos', content: row(<ScanLine size={size} />, t('Demo POS'), 'pay') },
-        { label: t('Teacher demo'), href: '/b1attend/demo-teacher', active: currentLink === '/b1attend/demo-teacher', content: row(<GraduationCap size={size} />, t('Teacher demo'), 'attend') },
         { label: t('Organizer demo'), href: '/b1pass/demo-organizer', active: currentLink.startsWith('/b1pass/demo-organizer'), content: row(<TicketCheck size={size} />, t('Organizer demo'), 'pass') },
+        { label: t('Teacher demo'), href: '/b1attend/demo-teacher', active: currentLink === '/b1attend/demo-teacher', content: row(<GraduationCap size={size} />, t('Teacher demo'), 'attend') },
         { label: t('Doctor demo'), href: '/b1care/demo-doctor', active: currentLink.startsWith('/b1care/demo-doctor'), content: row(<Stethoscope size={size} />, t('Doctor demo'), 'care') },
       ],
     },
@@ -162,8 +165,8 @@ function DesktopNav({ wide }: { wide: boolean }) {
   ]
   const solutions: Solution[] = [
     { id: 'pay', name: 'B1Pay', text: t('Biometric payments'), icon: <Wallet size={20} />, href: '/b1pay', demo: '/b1pay/demo-pos' },
-    { id: 'attend', name: 'B1Attend', text: t('Class attendance'), icon: <GraduationCap size={20} />, href: '/b1attend', demo: '/b1attend/demo-teacher' },
     { id: 'pass', name: 'B1Pass', text: t('Tickets and memberships'), icon: <TicketCheck size={20} />, href: '/b1pass', demo: '/b1pass/demo-organizer' },
+    { id: 'attend', name: 'B1Attend', text: t('Class attendance'), icon: <GraduationCap size={20} />, href: '/b1attend', demo: '/b1attend/demo-teacher' },
     { id: 'care', name: 'B1Care', text: t('Health services'), icon: <HeartPulse size={20} />, href: '/b1care', demo: '/b1care/demo-doctor' },
   ]
   const phoneItems: CardNavItem[] = [
@@ -237,6 +240,15 @@ function Footer() {
   const { pathname } = useLocation()
   return (
     <footer className="footer">
+      {pathname === '/' && (
+        <div className="footer-aurora" aria-hidden="true">
+          <LazyOnView>
+            <Suspense fallback={null}>
+              <Aurora direction="bottom" height={0.45} colorStops={['#0d2c96', '#1a48cc', '#0f5cab']} brightness={0.8} blend={0.65} layers={2} dpr={1} mouseInteraction={false} />
+            </Suspense>
+          </LazyOnView>
+        </div>
+      )}
       <div className="container">
         <div className="footer-top">
           <div className="footer-brand">
@@ -245,7 +257,7 @@ function Footer() {
           </div>
           <div className="footer-col">
             <p className="footer-label">{t("Products")}</p>
-            {[...activeProducts, ...demoProducts].map((product) => (
+            {allSolutions.map((product) => (
               <Link key={product.path} to={product.path}>
                 <ProductName name={product.name} />
               </Link>
@@ -278,7 +290,7 @@ export function Shell() {
 
   useEffect(() => {
     const path = pathname.toLowerCase().replace(/\/$/, '') || '/'
-    const product = [...products, ...demoProducts].find((item) => path === item.path || path.startsWith(item.path + '/'))
+    const product = allSolutions.find((item) => path === item.path || path.startsWith(item.path + '/'))
     document.title = `${t(titles[path] ?? product?.name ?? 'Page not found')} | BioOne`
   }, [pathname, t])
 
